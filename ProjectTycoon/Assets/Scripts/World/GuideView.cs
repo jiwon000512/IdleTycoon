@@ -63,7 +63,8 @@ namespace ZooTycoon.World
         {
             Guide guide = m_mall?.Guide;
 
-            if (guide == null || !guide.Active || guide.Pointed == null)
+            // 둑에 닿으면 행동 단추가 안내를 이어받는다. 물 위에 선 웜뱃의 얼굴은 가리지 않는다.
+            if (guide == null || !guide.Active || guide.Pointed == null || (guide.Arrived && guide.Pointed is DamInteractable))
             {
                 Hide();
                 return;

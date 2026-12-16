@@ -160,14 +160,22 @@ namespace ZooTycoon.World
         private void Bus_Dug(Events.Dug e)
         {
             m_dugFrame = Time.frameCount;
+            if (e.Grid == m_mall.Plaza.Grid && m_mall.Plaza.InShaft(e.Cell))
+            {
+                return;
+            }
+
             // 설계 64 · 65: 광장 칸도 판다(전엔 빵집 소리로 들어가 광장에서는 안 났다)
             PlayIn((WombatArea)m_mall.Farms.FirstOrDefault(farm => farm.Grid == e.Grid) ?? (m_mall.Plaza.Grid == e.Grid ? m_mall.Plaza : (WombatArea)m_mall.Bakery), SoundTable.k_Dig);
         }
 
-        // 설계 65: 둑을 칠 때마다 파기 소리, 터지는 타는 쿵
+        // 첫 칸의 LayoutChanged가 여기의 Dug보다 먼저 온다. 둑 소리는 PlazaView가 타격에 맞춰 한 번 낸다.
         private void Bus_DamStruck(Events.DamStruck e)
         {
-            PlayIn(e.Dam.Area, e.Dam.Left <= 0 ? SoundTable.k_Thump : SoundTable.k_Dig);
+            if (e.Dam.Left == 0)
+            {
+                m_dugFrame = Time.frameCount;
+            }
         }
 
         // 설계 39: 계단 파기도 파기 소리(배치가 바뀐 소리는 빼고)

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using GameKit.Audio;
 using GameKit.Events;
 using GameKit.Tables;
 using ZooTycoon.Core;
@@ -77,6 +78,8 @@ namespace ZooTycoon.World
         private const float k_GateTagRise = 0.9f;
         // 설계 65 냇물: 물은 굴 그림 바로 위(낚시터와 같은 순서) · 물결 한 칸 초 · 둑이 터진 뒤 물이 한 줄 내려가는 초 · 물보라
         private const int k_WaterOrder = -1985;
+        // 얕은 냇물 위를 직접 걸어 둑에 붙어도 웜뱃의 얼굴은 가지 앞에 보인다.
+        private const int k_DamOrder = -1;
         private const float k_WaterFrameSeconds = 0.35f;
         private const float k_FlowSeconds = 0.6f;
         private const int k_SplashCount = 14;
@@ -84,7 +87,7 @@ namespace ZooTycoon.World
         private const float k_SplashLift = 3.5f;
         private const float k_SplashGravity = 12f;
         private const float k_SplashSeconds = 0.5f;
-        private const int k_SplashCells = 10;
+        private const int k_SplashCells = 5;
         private const int k_SplashOrder = 1000;
         private static readonly Color k_Splash = new Color32(184, 214, 220, 255);
         private static readonly Color k_Closed = new Color(0.45f, 0.45f, 0.45f, 1f);
@@ -98,7 +101,6 @@ namespace ZooTycoon.World
         private bool m_editing;
         private IPlaced m_held;
         private IDisposable[] m_subscriptions;
-        // 설계 62: 봉투 떨어지기(초 · 출발 높이 · 꽂히는 높이 · 좌우 흔들림 · 기울기 · 봉투 크기)
         private PoopViews m_poopViews;
         private DigView m_dig;
         private Sprite m_square;
@@ -109,7 +111,7 @@ namespace ZooTycoon.World
         private SpriteRenderer m_dam;
         // 지금 물이 보이는 아랫변(터진 뒤 냇물 끝까지 내려간다)
         private float m_flowBottom;
-        private Coroutine m_flow;
+        private Coroutine m_strike;
 
         // 설계 64: 굴을 팠다(카메라 경계를 다시 잰다)
         public event Action Expanded;
@@ -143,7 +145,7 @@ namespace ZooTycoon.World
             m_waterMask = new GameObject("WaterMask").AddComponent<SpriteMask>();
             m_waterMask.transform.SetParent(transform, false);
             m_waterMask.sprite = m_square;
-            m_dam = NewRenderer("Dam", 0);
+            m_dam = NewRenderer("Dam", k_DamOrder);
             m_dam.spriteSortPoint = SpriteSortPoint.Pivot;
             m_flowBottom = layout.Stream.YMin;
             Repaint();
@@ -179,6 +181,7 @@ namespace ZooTycoon.World
                 bus.Subscribe<Events.StarsChanged>(Bus_StarsChanged),
                 bus.Subscribe<Events.Dug>(Bus_Dug),
                 bus.Subscribe<Events.DamStruck>(Bus_DamStruck),
+                bus.Subscribe<Events.AreaChanged>(Bus_AreaChanged),
             };
         }
 
@@ -249,37 +252,50 @@ namespace ZooTycoon.World
             }
         }
 
-        // 설계 65: 둑을 쳤다 — 웜뱃이 흙을 던질 때 둑이 한 단계 작아지고 흙덩이가 튄다. 터지는 타는 Bus_Dug가 물을 흘린다
+        // Core는 즉시 비용과 칸을 확정한다. 화면에서는 앞발이 올라오는 프레임에 한 줄을 한 번만 연다.
         private void Bus_DamStruck(Events.DamStruck e)
         {
-            if (!isActiveAndEnabled)
+            if (!isActiveAndEnabled || e.Dam.Area != m_plaza)
             {
                 return;
             }
 
-            StartCoroutine(Struck(m_wombat.Dig(), e.Dam.Left <= 0, m_dam.transform.position));
+            // 프레임이 느려 앞 타의 반동이 남아도 새 타격을 덮어쓰지 않게 한다.
+            if (m_strike != null)
+            {
+                StopCoroutine(m_strike);
+                m_dam.transform.localScale = Vector3.one;
+            }
+
+            m_strike = StartCoroutine(Struck(m_wombat.Dig(), e.Dam.Left <= 0));
         }
 
-        private IEnumerator Struck(float delay, bool burst, Vector3 at)
+        private IEnumerator Struck(float delay, bool burst)
         {
             yield return new WaitForSeconds(delay);
-            m_dig.Clods(at);
+            Vector3 at = m_dam.transform.position;
+            SoundManager.Instance.Play(burst ? SoundTable.k_Thump : SoundTable.k_Dig);
 
             if (burst)
             {
+                m_dam.enabled = false;
+                Repaint();
+                Expanded?.Invoke();
                 StartCoroutine(Fx.Burst(transform, m_square, at, k_SplashCount, k_SplashSpread, k_SplashLift, k_SplashGravity, k_SplashSeconds, k_SplashCells, k_Splash, k_SplashOrder));
-                yield break;
+                yield return Flow();
             }
-
-            ShowDam();
-            StartCoroutine(Fx.Bounce(m_dam.transform));
+            else
+            {
+                ShowDam();
+                m_dig.Clods(at);
+                yield return Fx.Bounce(m_dam.transform);
+            }
+            m_strike = null;
         }
 
-        // 둑이 터졌다: 옛 둑이 사라지고 물이 새 냇물 끝까지 내려간 뒤 다음 둑이 보인다
-        private IEnumerator Flow(float delay)
+        // 새 둑에는 작은 물결만 남긴다. 마지막 줄에서는 다음 둑이 없다.
+        private IEnumerator Flow()
         {
-            yield return new WaitForSeconds(delay);
-            m_dam.enabled = false;
             float from = m_flowBottom;
             float to = m_plaza.Layout.Stream.YMin;
 
@@ -291,14 +307,28 @@ namespace ZooTycoon.World
 
             SetFlow(to);
             ShowDam();
-            m_flow = null;
 
             if (m_dam.enabled)
             {
-                Vector3 at = m_dam.transform.position;
-                StartCoroutine(Fx.Burst(transform, m_square, at, k_SplashCount, k_SplashSpread, k_SplashLift, k_SplashGravity, k_SplashSeconds, k_SplashCells, k_Splash, k_SplashOrder));
-                StartCoroutine(Fx.Bounce(m_dam.transform));
+                Vector3 at = m_dam.transform.position + Vector3.up * m_dam.sprite.bounds.size.y;
+                StartCoroutine(Fx.Ripple(transform, m_square, at, m_plaza.Layout.Stream.XMax, k_SplashSeconds, k_SplashCount, k_Splash, k_WaterOrder + 1));
             }
+        }
+
+        // 도중에 광장을 떠나면 늦은 효과음 없이 확정된 모습으로 맞춰 둔다.
+        private void Bus_AreaChanged(Events.AreaChanged e)
+        {
+            if (e.Active == m_plaza || m_strike == null)
+            {
+                return;
+            }
+
+            StopCoroutine(m_strike);
+            m_strike = null;
+            m_dam.transform.localScale = Vector3.one;
+            SetFlow(m_plaza.Layout.Stream.YMin);
+            Repaint();
+            ShowDam();
         }
 
         // 설계 64: 굴 파기 연출 — 다시 칠하고 새 칸이 흙빛에서 밝아진다. 석상 주머니면 석상이 보인다
@@ -309,24 +339,22 @@ namespace ZooTycoon.World
                 return;
             }
 
-            bool flows = m_plaza.Layout.Stream.YMin < m_flowBottom - 0.01f;
-            Repaint();
-            float delay = flows ? m_wombat.DigThrowSeconds : m_wombat.Dig();
-            m_dig.Play(e.Cell, delay);
-
-            if (flows && isActiveAndEnabled)
+            // 둑의 굴길 칸마다 바닥을 다시 칠하거나 흙을 튀기지 않는다.
+            bool shaft = m_plaza.InShaft(e.Cell);
+            if (shaft && m_strike != null)
             {
-                if (m_flow != null)
-                {
-                    StopCoroutine(m_flow);
-                }
-
-                m_flow = StartCoroutine(Flow(delay));
+                return;
             }
-            else if (m_flow == null)
+
+            Repaint();
+            if (shaft)
             {
                 SetFlow(m_plaza.Layout.Stream.YMin);
                 ShowDam();
+            }
+            else
+            {
+                m_dig.Play(e.Cell, m_wombat.Dig());
             }
 
             m_statue.gameObject.SetActive(m_plaza.StatueOpen);

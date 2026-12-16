@@ -237,9 +237,10 @@ namespace ZooTycoon.Editor
             Import(k_SpriteDir + "wall_face.png", new Vector2(0f, 1f), k_TagPpu, true);
             // 설계 39: 농장 6층부터 붉은 흙(아트방 C, 빵집 타일과 크기 · 결이 같다)
             Import(k_FarmDir + "floor_tile_red.png", new Vector2(0f, 1f), k_TagPpu, true);
-            // 설계 44: 낚시터 물길 재료(굴 타일처럼 픽셀을 읽는다) · 물속 물고기(가운데 피벗, 아트방 「둥근 귀염」)
+            // 광장 냇물과 낚시터 호수는 서로 다른 물결을 쓰고 흙 면은 공유한다.
             foreach (string tile in WaterTiles)
             {
+                Import(k_PlazaDir + tile + ".png", new Vector2(0f, 1f), k_TagPpu, true);
                 Import(k_FishingDir + tile + ".png", new Vector2(0f, 1f), k_TagPpu, true);
             }
             Import(k_FishingDir + "stream_face.png", new Vector2(0f, 1f), k_TagPpu, true);
@@ -713,8 +714,8 @@ namespace ZooTycoon.Editor
             Set(view, "m_burrow", burrow);
             Set(view, "m_digTagPrefab", digTag);
             SetBurrowTextures(view);
-            // 설계 65 냇물: 낚시터의 물결 · 흙 면 · 댐 그림(큰 것부터)을 다시 쓴다
-            SetArray(view, "m_waterTiles", WaterTiles.Select(tile => AssetDatabase.LoadAssetAtPath<Texture2D>(k_FishingDir + tile + ".png")).ToArray());
+            // 설계 65 냇물은 광장 전용 물결에 기존 흙 면과 둑을 조합한다.
+            SetArray(view, "m_waterTiles", WaterTiles.Select(tile => AssetDatabase.LoadAssetAtPath<Texture2D>(k_PlazaDir + tile + ".png")).ToArray());
             Set(view, "m_streamFace", AssetDatabase.LoadAssetAtPath<Texture2D>(k_FishingDir + "stream_face.png"));
             SetArray(view, "m_damSprites", new[] { "dam_3", "dam_2", "dam_1" }.Select(name => AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + name + ".png")).ToArray());
             SerializedObject so = new SerializedObject(view);
