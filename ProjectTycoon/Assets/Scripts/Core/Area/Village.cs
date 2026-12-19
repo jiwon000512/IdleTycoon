@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GameKit.Tables;
+
+namespace ZooTycoon.Core
+{
+    // 입주 순서가 곧 집 번호다. 고르지 않은 이웃은 대기 명단에 남는다.
+    public sealed class Resident
+    {
+        private readonly Village m_village;
+
+        public string Id { get; }
+        public string Name { get; }
+        public VisitorTable Look { get; }
+        public int Skill { get; internal set; }
+        public TraitTable Trait { get; }
+        public string Favorite { get; }
+        public int Level { get; internal set; }
+        public int Bonus => Level * m_village.Config.SkillStep;
+        public bool IsShopping { get; internal set; }
+        public bool IsWorking => m_village.Job(Id) != null;
+
+        internal Resident(Village village, TableSet tables, NeighborData row)
+        {
+            m_village = village;
+            Id = row.Id;
+            Name = tables.Text(row.Id);
+            Look = tables.Get<VisitorTable>(row.Look);
+            Skill = row.Skill;
+            Trait = tables.Get<TraitTable>(row.Trait);
+            Favorite = row.Favorite;
+        }
+    }
+
+    public sealed class Village
+    {
+        private readonly Mall m_mall;
+        private readonly List<Resident> m_roster;
+        private readonly List<Resident> m_residents = new List<Resident>();
+        private readonly ZooState m_wallet;
+
+        public VillageTable Config { get; }
+        public VillageArea First { get; }
+        public VillageArea Second { get; }
+        public bool Enabled { get; internal set; }
+        public bool Open => Enabled && (Count > 0 || m_mall.ClerksOpen);
+        public bool Connected { get; private set; }
+        public int DecorCount => Math.Min(Config.DecorLimit, m_mall.Plaza.Decor.Count);
+        public IReadOnlyList<Resident> Residents => m_residents;
+        public IReadOnlyList<Resident> Roster => m_roster;
+        public int Count => m_residents.Count;
+        public int TotalUpgrades => m_residents.Sum(r => r.Level);
+        public IEnumerable<Resident> Waiting => m_roster.Where(r => !m_residents.Contains(r)).Take(VillageArea.k_Lots);
+        public int Stars => m_wallet.Stars.Count(BakeryArea.k_Id);
+        public bool RestaurantOpen => m_mall.Restaurant.GateOpen;
+
+        internal Village(Mall mall)
+        {
+            m_mall = mall;
+            m_wallet = mall.Bakery.Wallet;
+            TableSet tables = mall.Bakery.Tables;
+            Config = tables.Get<VillageTable>(VillageTable.k_Main);
+            m_roster = Config.Neighbors.Select(row => new Resident(this, tables, row)).ToList();
+            First = new VillageArea(this, mall.Bakery, false);
+            Second = new VillageArea(this, mall.Bakery, true);
+        }
+
+        public Resident Find(string id)
+        {
+            return m_residents.Find(r => r.Id == id);
+        }
+
+        public Clerk Job(string id)
+        {
+            for (int i = 0; i < m_mall.Areas.Count; i++)
+            {
+                IReadOnlyList<Clerk> clerks = m_mall.Areas[i].Clerks;
+                for (int j = 0; j < clerks.Count; j++)
+                {
+                    if (clerks[j].ResidentId == id)
+                    {
+                        return clerks[j];
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        public bool Ready(int index)
+        {
+            if (!Open || index != Count || index >= Config.Lots.Count || index >= VillageArea.k_Lots && !Connected)
+            {
+                return false;
+            }
+
+            LotData lot = Config.Lots[index];
+            return Stars >= lot.Stars && (!lot.Restaurant || RestaurantOpen);
+        }
+
+        public bool TryMoveIn(int index, string id)
+        {
+            if (!Ready(index))
+            {
+                return false;
+            }
+
+            Resident resident = Waiting.FirstOrDefault(r => r.Id == id);
+            if (resident == null || !m_wallet.TrySpendCoins(Config.Lots[index].Cost))
+            {
+                return false;
+            }
+
+            m_residents.Add(resident);
+            m_mall.Guide.Stop();
+            m_mall.Bakery.Bus.Publish(new Events.QuestChanged(m_mall.Quests));
+            return true;
+        }
+
+        public bool TryImprove(int index)
+        {
+            if (index < 0 || index >= Count)
+            {
+                return false;
+            }
+
+            Resident resident = Residents[index];
+            if (resident.Level >= Config.Improvements.Count || !m_wallet.TrySpendCoins(Config.Improvements[resident.Level]))
+            {
+                return false;
+            }
+
+            resident.Level++;
+            return true;
+        }
+
+        public bool TryConnect()
+        {
+            if (Connected || Count < VillageArea.k_Lots || !m_wallet.TrySpendCoins(Config.TunnelCost))
+            {
+                return false;
+            }
+
+            Connected = true;
+            m_mall.Guide.Stop();
+            return true;
+        }
+
+        internal void Restore(VillageSave save)
+        {
+            // StartNew로 시작한 게임은 구버전 저장에서도 입주를 연다. 단독 가게에서 쓰던 고용 방식은 그대로 둔다.
+            Enabled = Enabled || save?.Enabled == true || save?.Homes?.Count > 0;
+            m_residents.Clear();
+            foreach (Resident resident in m_roster)
+            {
+                resident.Level = 0;
+                resident.IsShopping = false;
+            }
+
+            if (save?.Homes != null)
+            {
+                foreach (HomeSave home in save.Homes)
+                {
+                    Resident resident = m_roster.Find(r => r.Id == home?.ResidentId);
+                    if (resident != null && !m_residents.Contains(resident))
+                    {
+                        resident.Level = Math.Clamp(home.Level, 0, Config.Improvements.Count);
+                        resident.Skill = Math.Clamp(home.Skill, resident.Skill, 100);
+                        m_residents.Add(resident);
+                    }
+                }
+            }
+
+            Connected = Count > VillageArea.k_Lots || Count == VillageArea.k_Lots && save?.Connected == true;
+        }
+    }
+}

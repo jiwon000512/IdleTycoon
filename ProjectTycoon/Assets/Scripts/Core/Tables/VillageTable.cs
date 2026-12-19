@@ -1,0 +1,44 @@
+using System.Collections.Generic;
+using GameKit.Tables;
+
+namespace ZooTycoon.Core
+{
+    // 집터는 순서대로 열고, 누구부터 들일지는 따로 고른다.
+    public sealed class VillageTable : Table<string>
+    {
+        public const string k_Main = "main";
+        public List<NeighborData> Neighbors { get; set; }
+        public List<LotData> Lots { get; set; }
+        public List<double> Improvements { get; set; }
+        public int SkillStep { get; set; }
+        public double TunnelCost { get; set; }
+        public double VisitSeconds { get; set; }
+        public int BagSize { get; set; }
+        public double RestBonus { get; set; }
+        public double ExtraVisitChance { get; set; }
+        public int DecorLimit { get; set; }
+        public int DeliveryLimit { get; set; }
+        public int Reserve { get; set; }
+        public double DeliverySeconds { get; set; }
+        public double WholesaleRate { get; set; }
+        public double QualityStep { get; set; }
+        public int BatchStep { get; set; }
+        public int HarvestStep { get; set; }
+    }
+
+    public sealed class NeighborData
+    {
+        public string Id { get; set; }
+        public string Look { get; set; }
+        public string Trait { get; set; }
+        public int Skill { get; set; }
+        public string Favorite { get; set; }
+    }
+
+    public sealed class LotData
+    {
+        public int Stars { get; set; }
+        public bool Restaurant { get; set; }
+        public double Cost { get; set; }
+    }
+}

@@ -92,6 +92,8 @@ namespace ZooTycoon.World
             m_units[clerk] = unit;
             Action<Interactable> handler = _ => unit.ShowCarry(clerk.Worker.Hands.Bread != null ? m_frames.Get(clerk.Worker.Hands.Bread.Sprite)[0] : null);
             clerk.Worker.Hands.Changed += handler;
+            // 불러오기 전에 이미 손에 든 빵은 변경 알림이 오지 않는다.
+            handler(null);
             m_hands[clerk] = handler;
             return unit;
         }

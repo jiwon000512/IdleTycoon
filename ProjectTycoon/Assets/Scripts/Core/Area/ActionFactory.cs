@@ -10,7 +10,7 @@ namespace ZooTycoon.Core
         // 코드에 행동 클래스가 있는 id 전부(검증기가 표와 맞춘다)
         public static readonly string[] Ids =
         {
-            ActionTable.k_Open, ActionTable.k_OpenDig, ActionTable.k_Exit, ActionTable.k_Enter, ActionTable.k_Upgrade,
+            ActionTable.k_Open, ActionTable.k_OpenDig, ActionTable.k_Exit, ActionTable.k_Enter, ActionTable.k_Upgrade, ActionTable.k_Settle,
             ActionTable.k_TakeOut, ActionTable.k_Fill, ActionTable.k_Serve, ActionTable.k_Bake,  ActionTable.k_Dig,
             ActionTable.k_Wake, ActionTable.k_Clean, ActionTable.k_OpenPlant, ActionTable.k_Plant, ActionTable.k_Harvest, ActionTable.k_Till, ActionTable.k_Statue,
             ActionTable.k_Talk, ActionTable.k_DigFloor, ActionTable.k_Evaluate,
@@ -22,6 +22,7 @@ namespace ZooTycoon.Core
         {
             switch (table.Id)
             {
+                case ActionTable.k_Settle: return new Settle(table);
                 case ActionTable.k_Open:
                 case ActionTable.k_OpenDig: return new Open(table);
                 case ActionTable.k_Exit:

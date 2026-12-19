@@ -16,9 +16,11 @@ namespace ZooTycoon.Core
         public bool CanAdmit => IsOpen && m_visitors.Count < m_config.MaxCustomers;
 
         // 광장 빵집 문에서 톡 들어온 손님이 구멍에서 나온다(자리 확인은 CanAdmit으로 부르는 쪽이)
-        public void Admit(VisitorTable look)
+        public void Admit(VisitorTable look) => Admit(look, null);
+
+        internal void Admit(VisitorTable look, PlazaVisitor from)
         {
-            BakeryVisitor visitor = new BakeryVisitor(++m_nextVisitorId, look, this);
+            BakeryVisitor visitor = new BakeryVisitor(++m_nextVisitorId, look, this, from);
             m_visitors.Add(visitor);
             Bus.Publish(new Events.BakeryVisitorArrived(visitor));
         }

@@ -101,6 +101,14 @@ namespace ZooTycoon.Core
             }
         }
 
+        // 매장과 납품 모두 같은 한 개 값을 쓴다. 주판과 팁은 매장 계산에만 붙는다.
+        internal static double UnitPrice(BakeryArea bakery, BreadTable bread)
+        {
+            double quality = bakery.Delivery?.Quality() ?? 1d;
+            double price = bread.Price * bakery.Wallet.Scale(BlessingTable.k_Price);
+            return quality == 1d ? Math.Round(price) : Math.Round(price * quality, MidpointRounding.AwayFromZero);
+        }
+
         // 줄 머리 계산: 값을 받고 줄을 한 칸 당긴다
         public void Serve()
         {
@@ -109,7 +117,7 @@ namespace ZooTycoon.Core
             Served++;
             head.Pay();
             // 황금 축복 · 행운 동전(반올림, 코인은 정수), 설계 31 낡은 주판이면 N번째 계산마다 ×2
-            double price = Math.Round(head.Bread.Price * Bakery.Wallet.Scale(BlessingTable.k_Price));
+            double price = UnitPrice(Bakery, head.Bread) * head.Quantity;
             bool doubled = Bakery.Wallet.Relics.CountSale();
             price *= doubled ? 2d : 1d;
             m_till.AddCoins(price);

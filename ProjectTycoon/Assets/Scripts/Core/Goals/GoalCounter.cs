@@ -53,7 +53,7 @@ namespace ZooTycoon.Core
         {
             bus.Subscribe<Events.BakeStarted>(e => counted(k_Bake, e.Bread.Id, 1));
             bus.Subscribe<Events.Stocked>(e => counted(k_Stock, e.Bread.Id, e.Count));
-            bus.Subscribe<Events.BakeryVisitorPaid>(_ => counted(k_Sell, null, 1));
+            bus.Subscribe<Events.BakeryVisitorPaid>(e => counted(k_Sell, null, Math.Max(1, e.Visitor?.Quantity ?? 1)));
             bus.Subscribe<Events.Tilled>(_ => counted(k_Till, null, 1));
             bus.Subscribe<Events.Planted>(e => counted(k_Plant, e.Crop.Id, 1));
             bus.Subscribe<Events.Harvested>(e => counted(k_Harvest, e.Crop.Id, e.Count));
@@ -187,6 +187,9 @@ namespace ZooTycoon.Core
                 case DamInteractable dam:
                     return kind == k_Dig && (param == null || ((PlazaArea)dam.Area).DamOnWayTo(param));
                 // 설계 59: 광장 문은 가게마다 하나(빵집 · 횟집 · 낚시터)
+                case HomeInteractable home:
+                    return home.Index == (home.Village.Count == VillageArea.k_Lots && !home.Village.Connected
+                        ? HomeInteractable.k_Tunnel : home.Village.Count);
                 case ShopGateInteractable gate:
                     return param == null || gate.Shop.Id == param;
                 case PlotInteractable plot:

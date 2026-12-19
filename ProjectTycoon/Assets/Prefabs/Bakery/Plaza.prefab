@@ -2518,6 +2518,12 @@ MonoBehaviour:
   m_traderBoat: {fileID: 21300000, guid: 8b853d1247a9d694da4766b7f0b986d5, type: 3}
   m_mooring: {fileID: 21300000, guid: 8df335b28a972154ea99af116ebc1be5, type: 3}
   m_shoreHome: {fileID: 21300000, guid: 34861af68162f184ca810f7c8771a8af, type: 3}
+  m_homeBoard: {fileID: 21300000, guid: 12fc22abbeb85024599dbac3afa38b89, type: 3}
+  m_homePaper: {fileID: 21300000, guid: f2444d4365443d54db08c651d41fcea6, type: 3}
+  m_homeStair: {fileID: 21300000, guid: 069ae5a4631377a4aaf358d7d17153c5, type: 3}
+  m_homeShadow: {fileID: 21300000, guid: 5ca553988f1db504588f7db38b5bdb21, type: 3}
+  m_cartCrate: {fileID: 21300000, guid: 301dc43ac8a853a4bb5ab177b3be04eb, type: 3}
+  m_cartWheel: {fileID: 21300000, guid: dde7b22cb3758b1438787be4e55b5bdb, type: 3}
   m_shoreLamp: {fileID: 21300000, guid: cf98d8f1d1aee9648b84a22e00dffe63, type: 3}
   m_springHead: {fileID: 21300000, guid: 8be4af85f0c291e4fb4366550e916783, type: 3}
   m_bankBloom: {fileID: 21300000, guid: c7f9e874a2745c94c986a46ceeab5aaf, type: 3}

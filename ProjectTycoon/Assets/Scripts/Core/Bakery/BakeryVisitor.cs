@@ -20,6 +20,7 @@ namespace ZooTycoon.Core
         // 지금 찾는 빵과 그 진열대
         public BreadTable Bread { get; private set; }
         public ShelfInteractable Shelf { get; private set; }
+        public int Quantity { get; private set; }
         public bool CarriesBread { get; private set; }
         public bool Angry { get; private set; }
         // 설계 24: 똥에 길이 막혀 빵을 포기했다
@@ -29,7 +30,8 @@ namespace ZooTycoon.Core
         public bool HasSpot { get; private set; }
         public Vector2 Spot { get; private set; }
 
-        internal BakeryVisitor(int id, VisitorTable look, BakeryArea bakery) : base(id, look, bakery.Layout.HoleInside, bakery.Tables)
+        internal BakeryVisitor(int id, VisitorTable look, BakeryArea bakery, PlazaVisitor from)
+            : base(id, look, bakery.Layout.HoleInside, bakery.Tables, from?.Resident, from?.ExtraVisit ?? false)
         {
             Bakery = bakery;
             m_patience = bakery.Config.PatienceSeconds;
@@ -125,7 +127,7 @@ namespace ZooTycoon.Core
             return TickHop(dt) ? BtStatus.Success : BtStatus.Running;
         }
 
-        // 안 가 본 빵 중 가중치 난수. 재고는 보지 않는다(가 봐야 안다). 다 가 봤으면 지금 빵 그대로.
+        // 단골은 좋아하는 빵부터, 그다음은 안 가 본 빵 중 가중치 난수. 재고는 가 봐야 안다.
         // 설계 17: 진열대는 그 빵 재고가 있는 가장 가까운 곳, 없으면 가장 가까운 진열대(거기서 기다린다)
         private BtStatus ChooseBread()
         {
@@ -133,7 +135,17 @@ namespace ZooTycoon.Core
 
             foreach (BreadTable bread in Bakery.UnlockedBreads)
             {
-                weightSum += m_tried.Contains(bread.Id) ? 0 : bread.Weight;
+                if (m_tried.Contains(bread.Id))
+                {
+                    continue;
+                }
+
+                if (Resident != null && bread.Id == Resident.Favorite)
+                {
+                    return Choose(bread);
+                }
+
+                weightSum += bread.Weight;
             }
 
             if (weightSum == 0)
@@ -166,6 +178,11 @@ namespace ZooTycoon.Core
                 }
             }
 
+            return Choose(chosen);
+        }
+
+        private BtStatus Choose(BreadTable chosen)
+        {
             Bread = chosen;
             Shelf = Bakery.ShelfFor(chosen, Position);
             m_tried.Add(chosen.Id);
@@ -200,10 +217,16 @@ namespace ZooTycoon.Core
             return Moving ? BtStatus.Running : BtStatus.Success;
         }
 
-        // 내 빵의 재고가 있으면 하나 집는다(pickSeconds 동안 빵이 손으로). 기다리는 사이 다른 빵으로 바뀐 진열대에서는 집지 않는다
+        // 단골은 봉지에 들어갈 만큼만 집는다. 계산은 실제로 집은 개수로 한 번 한다.
         private bool StartPick()
         {
-            if (Shelf.Bread != Bread || !Shelf.TryPick())
+            int limit = Resident == null ? 1 : Bakery.Wallet.Village.Config.BagSize;
+            while (Quantity < limit && Shelf.Bread == Bread && Shelf.TryPick())
+            {
+                Quantity++;
+            }
+
+            if (Quantity == 0)
             {
                 return false;
             }

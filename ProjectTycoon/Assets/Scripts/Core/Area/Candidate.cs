@@ -7,13 +7,15 @@ namespace ZooTycoon.Core
         public readonly int Skill;
         public readonly VisitorTable Look;
         public readonly TraitTable Trait;
+        public readonly string ResidentId;
 
-        public Candidate(string name, int skill, VisitorTable look, TraitTable trait = null)
+        public Candidate(string name, int skill, VisitorTable look, TraitTable trait = null, string residentId = null)
         {
             Name = name;
             Skill = skill;
             Look = look;
             Trait = trait;
+            ResidentId = residentId;
         }
     }
 }

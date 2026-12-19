@@ -19,6 +19,7 @@ namespace ZooTycoon.Core
         // 가게 id → 별
         public Dictionary<string, int> Stars = new Dictionary<string, int>();
         public double UntilPayday;
+        public double OfflineOrderProgress;
         // 빵집 · 광장 · 농장 층마다 하나(곳 id)
         public List<AreaSave> Areas = new List<AreaSave>();
         // 설계 54: 퀘스트 걸음(id, 사슬이 끝났으면 null · 행 번호) · 사건 종류 진행, 오늘의 일. 없으면(옛 저장) 사슬 처음부터 · 다음 틱에 새로 뽑는다
@@ -32,6 +33,24 @@ namespace ZooTycoon.Core
         public string Area;
         public MailSave Mail;
         public List<RequestSave> Requests;
+        public VillageSave Village;
+    }
+
+    public sealed class VillageSave
+    {
+        public bool Enabled;
+        public List<HomeSave> Homes = new List<HomeSave>();
+        public bool Connected;
+        public double DeliveryElapsed;
+        public int Shipped;
+        public double Revenue;
+    }
+
+    public sealed class HomeSave
+    {
+        public string ResidentId;
+        public int Skill;
+        public int Level;
     }
 
     // 설계 59 ⓒ: 점원의 부탁(곳 id · 점원 차례 · 종류 · 남은 초 · 부탁 때 단계)
@@ -118,11 +137,15 @@ namespace ZooTycoon.Core
     public sealed class ClerkSave
     {
         public int Thing;
+        public string ResidentId;
         public string Name;
         public int Skill;
         public int Wage;
         public string Look;
         public string Product;
+        // 손에 든 빵은 다음에 구울 빵(Product)과 다를 수 있다.
+        public string CarriedBread;
+        public int CarriedCount;
         // 설계 59: 특기(TraitTable id, 없으면 null)
         public string Trait;
         // 설계 59 ⓒ: 기분(옛 저장은 1)

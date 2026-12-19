@@ -21,6 +21,7 @@ namespace ZooTycoon.Core
         // 외형 2단계(굽기 속도 lookLevel 이상)
         public bool LookUpgraded => Table.Upgrade.LookLevel > 0 && UpgradeLevel >= Table.Upgrade.LookLevel;
         public IPlacedKind Kind => Table;
+        internal double Speed => UpgradeValue(UpgradeLevel) * Bakery.Wallet.Scale(BlessingTable.k_Bake) * (Bakery.ClerkOf(this)?.Boost(TraitTable.k_Speed) ?? 1d);
 
         public OvenInteractable(InteractableTable table, Vector2 position, BakeryArea bakery) : base(table, bakery)
         {
@@ -38,8 +39,26 @@ namespace ZooTycoon.Core
             Position = position;
         }
 
+        public int BatchSize(BreadTable bread)
+        {
+            Village village = Bakery.Wallet.Village;
+            return bread.BatchSize + (village?.Count > 0 ? UpgradeLevel * village.Config.BatchStep : 0);
+        }
+
         // 설계 25: 레시피 재료를 창고에서 꺼내야 굽는다
         public bool TryStart(BreadTable bread)
+        {
+            if (!TryLoad(bread))
+            {
+                return false;
+            }
+
+            Area.Bus.Publish(new Events.BakeStarted(this, bread));
+            return true;
+        }
+
+        // 오프라인 생산은 플레이어의 굽기 퀘스트를 진행하지 않는다.
+        internal bool TryLoad(BreadTable bread)
         {
             if (!IsEmpty || !Bakery.Wallet.TrySpendItems(bread.Ingredients))
             {
@@ -50,7 +69,6 @@ namespace ZooTycoon.Core
             LastBread = bread;
             Remaining = bread.BakeSeconds;
             OnChanged();
-            Area.Bus.Publish(new Events.BakeStarted(this, bread));
             return true;
         }
 
@@ -73,12 +91,11 @@ namespace ZooTycoon.Core
 
             double before = Math.Ceiling(Remaining);
             // 설계 59 특기: 맡은 점원이 손이 빠르면 굽기도 빠르다
-            double speed = UpgradeValue(UpgradeLevel) * Bakery.Wallet.Scale(BlessingTable.k_Bake) * (Bakery.ClerkOf(this)?.Boost(TraitTable.k_Speed) ?? 1d);
-            Remaining = Math.Max(0d, Remaining - dt * speed);
+            Remaining = Math.Max(0d, Remaining - dt * Speed);
 
             if (Remaining == 0d)
             {
-                Ready = Bread.BatchSize;
+                Ready = BatchSize(Bread);
             }
 
             if (Math.Ceiling(Remaining) != before)

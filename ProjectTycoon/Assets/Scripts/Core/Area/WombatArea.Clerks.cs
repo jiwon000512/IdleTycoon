@@ -5,8 +5,8 @@ using System.Numerics;
 
 namespace ZooTycoon.Core
 {
-    // 설계 21 → 설계 38: 곳의 점원 명부(빵집 · 농장 공용, 똥과 같은 방식). 자리(ClerkSlots: 오븐 · 계산대 · 농장 작업대)마다 점원 하나, 곳마다 대기 후보 N명.
-    // 후보는 처음 볼 때 채운다(생성자에서 난수를 쓰지 않는다). 월급날은 모든 곳 공통이라 Payroll(Mall)이, 점원 한 명의 할 일은 Clerk
+    // 설계 21 → 설계 38: 자리마다 점원 하나. 일할 수 있는 주민은 모든 곳이 공유한다.
+    // 마을을 쓰지 않을 때만 곳마다 외부 후보를 뽑는다. 월급날은 Payroll(Mall)이, 점원 한 명의 할 일은 Clerk
     public abstract partial class WombatArea
     {
         private readonly List<Clerk> m_clerks = new List<Clerk>();
@@ -23,6 +23,8 @@ namespace ZooTycoon.Core
 
         public ClerkConfigTable ClerkConfig => m_clerkConfig;
         public IReadOnlyList<Clerk> Clerks => m_clerks;
+        private Village Village => Wombat.Worker.Wallet.Village;
+        public bool HiresResidents => Village?.Enabled == true;
 
         // 설계 44: 놓지 않는 고정 점원 자리(농장 작업대 · 낚시터 오두막). 저장은 자리 번호 대신 이것으로 되살린다
         internal virtual Interactable FixedClerkSlot => null;
@@ -46,9 +48,30 @@ namespace ZooTycoon.Core
         {
             get
             {
+                if (HiresResidents)
+                {
+                    return Village.Residents.Where(CanHire).Select(AsCandidate).ToList();
+                }
+
                 FillCandidates();
                 return m_candidates;
             }
+        }
+
+        private static bool CanHire(Resident resident)
+        {
+            return !resident.IsWorking && !resident.IsShopping;
+        }
+
+        private static Candidate AsCandidate(Resident resident)
+        {
+            return new Candidate(resident.Name, resident.Skill, resident.Look, resident.Trait, resident.Id);
+        }
+
+        // 집 개선은 일할 때만 적용한다. 월급과 협상은 원래 일머리 기준이다.
+        public int SkillFor(Candidate candidate)
+        {
+            return Clerk.SkillWithHouse(candidate.Skill, Village?.Find(candidate.ResidentId));
         }
 
         // 이 점원이 낀 대화. 없으면 null
@@ -135,6 +158,19 @@ namespace ZooTycoon.Core
         // 고용: 첫 월급을 내고 구멍에서 나온다. 다음부터는 공통 월급날(Payroll). 자리가 찼거나 코인이 모자라면 실패
         public bool TryHire(Candidate candidate, Interactable thing, int wage)
         {
+            if (HiresResidents)
+            {
+                // 협상 중 다른 곳에 취직하거나 장을 보러 갔을 수 있다.
+                Resident resident = Village.Find(candidate.ResidentId);
+
+                if (resident == null || !CanHire(resident) || wage <= 0 || !ClerkSlots.Contains(thing))
+                {
+                    return false;
+                }
+
+                candidate = AsCandidate(resident);
+            }
+
             if (!CanStaff(thing) || ClerkOf(thing) != null || !Wombat.Worker.Wallet.TrySpendCoins(wage))
             {
                 return false;
@@ -142,8 +178,13 @@ namespace ZooTycoon.Core
 
             Clerk clerk = new Clerk(++m_nextClerkId, candidate, thing, wage, this);
             m_clerks.Add(clerk);
-            m_candidates.Remove(candidate);
-            FillCandidates();
+
+            if (!HiresResidents)
+            {
+                m_candidates.Remove(candidate);
+                FillCandidates();
+            }
+
             Bus.Publish(new Events.ClerkHired(clerk));
             Bus.Publish(new Events.CandidatesChanged(this));
             return true;
@@ -153,10 +194,10 @@ namespace ZooTycoon.Core
         internal IReadOnlyList<Candidate> WaitingCandidates => m_candidates;
 
         // 저장한 점원을 값 없이 들인다(구멍에서 나와 자리로 간다. ClerkHired를 내지 않아 줌인 · 소리 · 이름 말하기가 없다)
-        internal void RestoreClerk(Candidate candidate, Interactable thing, int wage, string product, double mood = 1d)
+        internal void RestoreClerk(Candidate candidate, Interactable thing, int wage, string product, double mood, BreadTable carriedBread, int carriedCount)
         {
             Clerk clerk = new Clerk(++m_nextClerkId, candidate, thing, wage, this);
-            clerk.Restore(mood);
+            clerk.Restore(mood, carriedBread, carriedCount);
 
             if (product != null)
             {
@@ -172,7 +213,7 @@ namespace ZooTycoon.Core
             m_candidates.AddRange(candidates);
         }
 
-        // 자리는 바로 비고, 점원은 구멍으로 걸어 나간 뒤 사라진다(ClerkLeft)
+        // 주민은 바로 다시 고용할 수 있으므로 이전 그림도 즉시 지운다. 외부 점원만 구멍까지 걸어 나간다.
         public void Fire(Clerk clerk, FireReason reason)
         {
             if (!m_clerks.Remove(clerk))
@@ -181,13 +222,25 @@ namespace ZooTycoon.Core
             }
 
             clerk.Leave();
-            m_leavingClerks.Add(clerk);
+            if (clerk.ResidentId == null)
+            {
+                m_leavingClerks.Add(clerk);
+            }
+            else if (m_clerkThings.Remove(clerk))
+            {
+                OnClerkThingsChanged();
+            }
+
             Bus.Publish(new Events.ClerkFired(clerk, reason));
+            if (clerk.ResidentId != null)
+            {
+                Bus.Publish(new Events.ClerkLeft(clerk));
+            }
         }
 
         public bool TryRefreshCandidates()
         {
-            if (!Wombat.Worker.Wallet.TrySpendCoins(m_clerkConfig.RefreshCost))
+            if (HiresResidents || !Wombat.Worker.Wallet.TrySpendCoins(m_clerkConfig.RefreshCost))
             {
                 return false;
             }

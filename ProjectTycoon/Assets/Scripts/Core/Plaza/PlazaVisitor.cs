@@ -49,7 +49,9 @@ namespace ZooTycoon.Core
         private readonly Vector2 m_doorInside;
 
         // inside에서 floor로 톡 나온다(계단·빵집 문)
-        internal PlazaVisitor(int id, VisitorTable look, PlazaArea plaza, Vector2 inside, Vector2 floor, int visits, bool wantsShop, Clerk clerk = null, Vector2? stall = null, IShop shop = null) : base(id, look, inside, plaza.Tables)
+        internal PlazaVisitor(int id, VisitorTable look, PlazaArea plaza, Vector2 inside, Vector2 floor, int visits, bool wantsShop,
+            Clerk clerk = null, Vector2? stall = null, IShop shop = null, Resident resident = null, bool extraVisit = false)
+            : base(id, look, inside, plaza.Tables, resident, extraVisit)
         {
             Plaza = plaza;
             Clerk = clerk;
@@ -72,9 +74,9 @@ namespace ZooTycoon.Core
                 Bubble.Show(BubbleTable.k_Note);
             }
 
-            // 계단에서 새로 오는 손님과 행상만 탄다. 가게에서 나온 손님과 점원은 원래 문 앞에서 걷는다.
+            // 배는 외부 손님과 행상만 탄다. 마을에서 나온 단골은 계단에서부터 걷는다.
             PlazaLayout layout = plaza.Layout;
-            if (layout.StreamVillage && inside == layout.StairsInside && layout.Stream.YMax - layout.Stream.YMin > 1f)
+            if (resident == null && layout.StreamVillage && inside == layout.StairsInside && layout.Stream.YMax - layout.Stream.YMin > 1f)
             {
                 Vector2 destination = stall ?? m_doorFloor;
                 if (!stall.HasValue && !plaza.Grid.Contains(door.Cell))
@@ -130,7 +132,8 @@ namespace ZooTycoon.Core
             ReleaseSpot();
             Timer = 0d;
 
-            if (!Hopping)
+            // 주민은 광장에서 바로 지우므로 퇴장 경로를 잡지 않는다.
+            if (!Hopping && Clerk?.ResidentId == null)
             {
                 Next();
             }
@@ -148,17 +151,13 @@ namespace ZooTycoon.Core
 
                 if (Phase == VisitorPhase.Exiting)
                 {
-                    // ponytail: 문 앞에서 자리를 확인하고 톡 뛰는 사이에 다른 손님이 먼저 들어가면 한 명 넘칠 수 있다
-                    if (m_heading == Goal.Door)
+                    // 뛰어드는 사이 마지막 자리가 찼으면 문 앞에서 다시 판단한다.
+                    if (m_heading == Goal.Door && Clerk == null && !m_shop.CanAdmit)
                     {
-                        if (Clerk != null)
-                        {
-                            Plaza.Bus.Publish(new Events.ClerkCameBack(Clerk));
-                        }
-                        else
-                        {
-                            m_shop.Admit(Look);
-                        }
+                        Phase = VisitorPhase.Walking;
+                        Mover.Place(m_doorFloor);
+                        Next();
+                        return true;
                     }
 
                     ReleaseSpot();
@@ -217,6 +216,31 @@ namespace ZooTycoon.Core
 
             Arrive();
             return true;
+        }
+
+        // 광장 명단에서 빠진 뒤에만 가게에 넘긴다. 계단으로 귀가하면 다시 고용할 수 있다.
+        internal void Depart()
+        {
+            if (m_heading != Goal.Door)
+            {
+                Plaza.SetShopping(Resident, false);
+            }
+            else if (Clerk != null)
+            {
+                Plaza.Bus.Publish(new Events.ClerkCameBack(Clerk));
+            }
+            else if (m_shop is BakeryArea bakery)
+            {
+                bakery.Admit(Look, this);
+            }
+            else if (m_shop is RestaurantArea restaurant)
+            {
+                restaurant.Admit(Look, this);
+            }
+            else
+            {
+                m_shop.Admit(Look);
+            }
         }
 
         // 다음 갈 곳: 들를 곳이 남았으면 빈 들를 곳, 아니면 빵집(자리가 있을 때) 또는 계단.
@@ -287,8 +311,8 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            // 점원 그림은 들를 곳이 없으면 그 자리에서 잠시 기다렸다 다시 찾는다
-            if (Clerk != null)
+            // 자리가 모두 차면 외출 점원과 다음 가게로 가는 손님은 제자리에서 쉰다.
+            if (Clerk != null || ExtraVisit && m_visitsLeft > 0)
             {
                 m_heading = Goal.Spot;
                 Timer = Plaza.VisitSeconds();

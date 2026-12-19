@@ -74,6 +74,9 @@ namespace ZooTycoon.World
             plazaView.Expanded += View_Expanded;
             m_views[mall.Bakery] = m_shopView;
             m_views[mall.Plaza] = plazaView;
+            m_views[mall.Village.First] = plazaView.CreateNeighborhood(mall.Village.First, m_plazaPrefab, new Vector3(-60f, 60f, 0f));
+            m_views[mall.Village.Second] = plazaView.CreateNeighborhood(mall.Village.Second, m_plazaPrefab, new Vector3(-120f, 60f, 0f));
+            plazaView.BindDeliveries(mall);
 
             for (int i = 0; i < mall.Farms.Count; i++)
             {
@@ -188,6 +191,10 @@ namespace ZooTycoon.World
         {
             IAreaView view = m_views[m_mall.Active];
             Func<Vector2, Vector2> framing = view is PlazaView plaza ? plaza.FrameShore : null;
+            if (m_mall.Active is VillageArea)
+            {
+                framing = at => new Vector2(view.Origin.x, at.y);
+            }
             m_camera.Follow(view.Wombat, view.Bounds, framing);
         }
 

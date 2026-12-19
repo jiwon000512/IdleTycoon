@@ -21,6 +21,7 @@ namespace ZooTycoon.Core
         public Relics Relics { get; private set; }
         // 설계 40: 가게 별(별마다 능력 · 마일스톤 상한)
         public Stars Stars { get; private set; }
+        public Village Village { get; internal set; }
 
         private ZooState(double coins, EventBus bus)
         {

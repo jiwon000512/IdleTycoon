@@ -464,6 +464,11 @@ namespace ZooTycoon.World
                 subscription.Dispose();
             }
 
+            foreach (Neighborhood neighborhood in m_neighborhoods)
+            {
+                neighborhood.Dispose();
+            }
+
             m_poopViews.Dispose();
             foreach (Sprite frame in m_waterFrames)
             {
@@ -598,7 +603,7 @@ namespace ZooTycoon.World
         {
             if (e.Area == m_plaza && m_plaza.Target is PassageInteractable passage)
             {
-                StartCoroutine(Fx.Bounce(Art(passage.To).Root));
+                StartCoroutine(Fx.Bounce(passage.To == VillageArea.k_Id ? m_stairs : Art(passage.To).Root));
             }
 
             if (e.Area == m_plaza && m_plaza.Target is ShopGateInteractable gate && m_gateTags.TryGetValue(gate, out MarkerView tag))
@@ -649,6 +654,7 @@ namespace ZooTycoon.World
 
             SyncGateTags();
             AnimateVillage();
+            UpdateNeighborhood();
 
             if (m_waterFrames.Length > 0)
             {

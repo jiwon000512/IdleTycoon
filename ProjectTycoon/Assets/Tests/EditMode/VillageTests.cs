@@ -1,0 +1,186 @@
+using System.Linq;
+using System.Numerics;
+using GameKit.Tables;
+using Newtonsoft.Json;
+using NUnit.Framework;
+using ZooTycoon.Core;
+
+namespace ZooTycoon.Tests
+{
+    public sealed class VillageTests
+    {
+        private static TestGame FirstLetter(string area = PlazaArea.k_Id)
+        {
+            TestGame game = new TestGame();
+            game.Mall.StartNew();
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.QuestId = "q31";
+            save.QuestRevealed = true;
+            save.Area = area;
+            save.Areas.Single(a => a.Id == BakeryArea.k_Id).Open = true;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            return game;
+        }
+
+        private static void Step(Mall mall, Vector2 at)
+        {
+            mall.Wombat.Mover.Place(at);
+            mall.Tick(1d / 60d);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Stairs_UnlockWithQueueAndReturnWithoutLoop(bool stream)
+        {
+            TableSet tables = TestTables.Load();
+            tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).StreamVillage = stream;
+            TestGame game = new TestGame(tables, openPlaza: false);
+            Mall mall = game.Mall;
+            mall.StartNew();
+            Vector2 stairs = mall.Plaza.Layout.StairsFloor;
+            Step(mall, stairs + new Vector2(0f, 0.35f));
+            Assert.That(mall.Active, Is.SameAs(mall.Plaza));
+            Assert.That(mall.Village.Open, Is.False);
+            SaveData save = GameSave.Capture(game.State, mall);
+            save.QuestId = "q31";
+            save.QuestRevealed = true;
+            GameSave.Apply(save, game.State, mall, game.Tables);
+            Assert.That(mall.Quests.Go(), Is.True);
+            Assert.That(mall.Guide.Pointed, Is.TypeOf<PassageInteractable>());
+            Step(mall, stairs + new Vector2(0f, 0.35f));
+            VillageArea village = mall.Village.First;
+            Assert.That(mall.Active, Is.SameAs(village));
+            Assert.That(mall.Guide.Pointed, Is.SameAs(village.Sites[0]));
+            mall.Tick(0.1d);
+            Assert.That(mall.Active, Is.SameAs(village));
+            Step(mall, village.Gate + new Vector2(0f, 0.35f));
+            Assert.That(mall.Active, Is.SameAs(mall.Plaza));
+            Assert.That(mall.Wombat.Mover.Position, Is.EqualTo(stairs));
+        }
+
+        [Test]
+        public void Queue_RevealsLetterAndGuidesToFirstHouseBeforeHiring()
+        {
+            TestGame game = new TestGame();
+            Mall mall = game.Mall;
+            mall.StartNew();
+            SaveData save = GameSave.Capture(game.State, mall);
+            save.QuestId = "q31";
+            save.QuestRevealed = false;
+            save.Areas.Single(a => a.Id == BakeryArea.k_Id).Open = true;
+            GameSave.Apply(save, game.State, mall, game.Tables);
+            Assert.That(mall.Village.Open, Is.False);
+            Assert.That(mall.Mailbox.Letters.Any(l => l.Id == "l09"), Is.False);
+            VisitorTable look = game.Tables.GetAll<VisitorTable>().First(v => v.Role == VisitorRole.Customer);
+            ShelfInteractable shelf = game.Bakery.Shelves[0];
+            shelf.Put(game.Bakery.UnlockedBreads[0], shelf.Capacity);
+            for (int i = 0; i < 3; i++)
+            {
+                game.Bakery.Admit(look);
+            }
+
+            for (int i = 0; i < 600 && mall.Quests.Hidden; i++)
+            {
+                mall.Tick(0.05d);
+            }
+
+            Assert.That(game.Bakery.Counter.Queue.Count, Is.GreaterThanOrEqualTo(3));
+            Assert.That(mall.Mailbox.Letters.Count(l => l.Id == "l09"), Is.EqualTo(1));
+            Assert.That(mall.Quests.NeedsHome, Is.True);
+            Assert.That(mall.Quests.Go(), Is.True);
+            Assert.That(mall.Guide.Pointed, Is.TypeOf<PassageInteractable>());
+        }
+
+        [Test]
+        public void FirstHouse_IsFreeAndWaitingListPersists()
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            Village village = game.Mall.Village;
+            HomeInteractable home = village.First.Sites[0];
+            Assert.That(home.Area.TryChoose(ActionTable.k_Settle, home, village.Waiting.First().Id), Is.False);
+            Step(game.Mall, home.Position - new Vector2(0f, 0.5f));
+            Assert.That(game.Mall.Active.Target, Is.SameAs(home));
+            Assert.That(game.Mall.Active.TargetAction.Id, Is.EqualTo(ActionTable.k_Open));
+            double coins = game.State.Coins;
+            Resident[] waiting = village.Waiting.ToArray();
+            Assert.That(waiting.Length, Is.EqualTo(3));
+            Assert.That(village.TryMoveIn(1, waiting[1].Id), Is.False);
+            Assert.That(village.TryMoveIn(0, village.Roster.Last().Id), Is.False);
+            Assert.That(home.Area.TryChoose(ActionTable.k_Settle, home, waiting[1].Id), Is.True);
+            Assert.That(home.Area.TryChoose(ActionTable.k_Settle, home, waiting[1].Id), Is.False);
+            Assert.That(village.TryMoveIn(1, waiting[1].Id), Is.False);
+            Assert.That(game.State.Coins, Is.EqualTo(coins));
+            Assert.That(home.Owner, Is.SameAs(waiting[1]));
+            Assert.That(village.Waiting.Take(2), Is.EqualTo(new[] { waiting[0], waiting[2] }));
+            Assert.That(game.Mall.Quests.NeedsHome, Is.False);
+            game.Mall.Tick(village.Config.VisitSeconds);
+            Assert.That(home.Owner.IsShopping, Is.False);
+            Assert.That(game.Bakery.Candidates.Single().ResidentId, Is.EqualTo(home.Owner.Id));
+        }
+
+        [Test]
+        public void Tunnel_RequiresThreeHomes_ChargesOnce_AndPreservesBothSettlements()
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            Mall mall = game.Mall;
+            Village village = mall.Village;
+            game.State.AddCoins(100000d);
+            Assert.That(village.TryConnect(), Is.False);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(village.TryMoveIn(i, village.Waiting.First().Id), Is.True);
+            }
+
+            Assert.That(village.TryImprove(1), Is.True);
+            Assert.That(village.TryImprove(1), Is.True);
+            Assert.That(village.TryImprove(1), Is.False);
+            Vector2 crossing = village.First.Tunnel - new Vector2(0f, 0.4f);
+            Step(mall, crossing);
+            Assert.That(mall.Active.Target, Is.SameAs(village.First.Sites.Last()));
+            double coins = game.State.Coins;
+            Assert.That(mall.Active.TryChoose(ActionTable.k_Settle, mall.Active.Target, null), Is.True);
+            Assert.That(village.TryConnect(), Is.False);
+            Assert.That(game.State.Coins, Is.EqualTo(coins - village.Config.TunnelCost));
+            Step(mall, crossing);
+            Assert.That(mall.Active, Is.SameAs(village.Second));
+            Assert.That(village.TryMoveIn(3, village.Waiting.First().Id), Is.False);
+            SaveData save = GameSave.Capture(game.State, mall);
+            save.Stars[BakeryArea.k_Id] = 5;
+            TestGame next = new TestGame();
+            GameSave.Apply(save, next.State, next.Mall, next.Tables);
+            Village hill = next.Mall.Village;
+            Assert.That(next.Mall.Active, Is.SameAs(hill.Second));
+            Assert.That(hill.TryMoveIn(3, hill.Waiting.Last().Id), Is.True);
+            Assert.That(hill.TryMoveIn(4, hill.Waiting.Last().Id), Is.True);
+            Assert.That(hill.TryMoveIn(5, hill.Waiting.Last().Id), Is.False);
+            save = JsonConvert.DeserializeObject<SaveData>(JsonConvert.SerializeObject(GameSave.Capture(next.State, next.Mall)));
+            save.Areas.Single(a => a.Id == RestaurantArea.k_Id).Open = true;
+            TestGame loaded = new TestGame();
+            GameSave.Apply(save, loaded.State, loaded.Mall, loaded.Tables);
+            Village both = loaded.Mall.Village;
+            Assert.That(both.TryMoveIn(5, both.Waiting.Single().Id), Is.True);
+            Assert.That(both.Waiting, Is.Empty);
+            Assert.That(both.TotalUpgrades, Is.EqualTo(2));
+            Assert.That(both.Residents.Select(r => r.Id).Distinct().Count(), Is.EqualTo(6));
+            Step(loaded.Mall, both.Second.Gate + new Vector2(0f, 0.35f));
+            Assert.That(loaded.Mall.Active, Is.SameAs(both.First));
+            Assert.That(loaded.Mall.Wombat.Mover.Position, Is.EqualTo(both.First.Tunnel));
+        }
+
+        [Test]
+        public void OldSave_KeepsClerkAndOffersAFreeHouse()
+        {
+            TestGame previous = new TestGame();
+            previous.Hire(previous.Bakery, previous.Bakery.Counter, 71);
+            SaveData save = GameSave.Capture(previous.State, previous.Mall);
+            save.Village = null;
+            TestGame loaded = new TestGame();
+            loaded.Mall.StartNew();
+            GameSave.Apply(save, loaded.State, loaded.Mall, loaded.Tables);
+            Assert.That(loaded.Bakery.Clerks.Single().Skill, Is.EqualTo(71));
+            Assert.That(loaded.Mall.Village.Open, Is.True);
+            Assert.That(loaded.Mall.Village.TryMoveIn(0, loaded.Mall.Village.Waiting.First().Id), Is.True);
+            Assert.That(loaded.Bakery.Candidates.Count, Is.EqualTo(1));
+        }
+    }
+}

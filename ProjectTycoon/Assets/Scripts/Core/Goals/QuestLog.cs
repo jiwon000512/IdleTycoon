@@ -72,6 +72,10 @@ namespace ZooTycoon.Core
         }
 
         // 가기: 지금 걸음의 대상으로. 메뉴가 대상이면 그 버튼을 반짝이고(웜뱃은 그대로, 2026-10-08 사용자), 아니면 길잡이가 가리킨다(데려가지 않음, 2026-10-12 사용자). 갈 곳이 없으면 false
+        public bool NeedsHome => Current?.Kind == GoalCounter.k_Hire && !Hidden && !IsDone
+            && m_mall.Village.Open && m_mall.Village.Count < m_mall.Village.Config.Lots.Count
+            && !m_mall.Village.Residents.Any(r => !r.IsWorking);
+
         public bool Go()
         {
             QuestTable step = Current;
@@ -79,6 +83,14 @@ namespace ZooTycoon.Core
             if (step == null || IsDone || Hidden)
             {
                 return false;
+            }
+
+            if (NeedsHome)
+            {
+                Village village = m_mall.Village;
+                bool tunnel = village.Count == VillageArea.k_Lots && !village.Connected;
+                string destination = village.Count < VillageArea.k_Lots || tunnel ? village.First.Id : village.Second.Id;
+                return m_guide.TryStart(destination, HomeInteractable.k_Id, step.Kind, step.Param);
             }
 
             if (step.Menu != null)
@@ -157,7 +169,8 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            Progress = Math.Min(step.Count, Progress + count);
+            // 퀘스트는 계산한 손님 수, 오늘의 일은 판매한 빵 수를 센다.
+            Progress = Math.Min(step.Count, Progress + (kind == GoalCounter.k_Sell ? 1 : count));
             Refresh();
         }
 

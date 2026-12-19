@@ -20,7 +20,7 @@ namespace ZooTycoon.Data
             PlotInteractable.k_Id, StatueInteractable.k_Id, MerchantInteractable.k_Id, BarnInteractable.k_Id, StairInteractable.k_Id,
             WaterInteractable.k_Id,
             TankInteractable.k_Id, CuttingBoardInteractable.k_Id, DiningTableInteractable.k_Id, ShopGateInteractable.k_Id, DamInteractable.k_Id,
-            ShoreInteractable.k_Home, ShoreInteractable.k_Jetty,
+            ShoreInteractable.k_Home, ShoreInteractable.k_Jetty, HomeInteractable.k_Id,
         };
         // 설계 22: 코드가 부르는 말풍선·대화
         private static readonly string[] k_BubbleIds =
@@ -45,6 +45,7 @@ namespace ZooTycoon.Data
             List<string> errors = new List<string>();
 
             ValidateVisitors(tables, errors);
+            ValidateVillage(tables, errors);
             ValidateClerks(tables, errors);
             ValidateClerkConfig(tables, errors);
             ValidateBubbles(tables, errors);
@@ -72,6 +73,44 @@ namespace ZooTycoon.Data
             ValidateTraits(tables, errors);
 
             return errors;
+        }
+
+        private static void ValidateVillage(TableSet tables, List<string> errors)
+        {
+            CheckRequired<VillageTable>(tables, new[] { VillageTable.k_Main }, errors);
+            HashSet<string> looks = new HashSet<string>(tables.GetAll<VisitorTable>().Where(v => v.Role == VisitorRole.Clerk).Select(v => v.Id));
+            HashSet<string> foods = Ids<BreadTable>(tables);
+            foods.UnionWith(Ids<DishTable>(tables));
+            HashSet<string> traits = Ids<TraitTable>(tables);
+            HashSet<string> labels = Ids<StringTable>(tables);
+            foreach (VillageTable row in tables.GetAll<VillageTable>())
+            {
+                HashSet<string> ids = new HashSet<string>();
+                int capacity = VillageArea.k_Lots * 2;
+                if (row.Neighbors?.Count != capacity || row.Neighbors.Any(n => n == null || !labels.Contains(n.Id)
+                    || !ids.Add(n.Id) || !looks.Contains(n.Look) || !foods.Contains(n.Favorite) || !traits.Contains(n.Trait)
+                    || n.Skill < 1 || n.Skill > 100))
+                {
+                    errors.Add("VillageTable neighbors 주민 수와 이름·외형·메뉴·특기·일머리를 확인하세요.");
+                }
+
+                if (row.Lots?.Count != capacity || row.Lots.Any(l => l == null || l.Cost < 0 || l.Stars < 0
+                    || !tables.GetAll<StarMilestoneTable>().Any(s => s.Shop == BakeryArea.k_Id && s.Star == l.Stars))
+                    || row.Lots[0].Cost != 0d || row.Lots[0].Stars != 0 || row.Lots[0].Restaurant
+                    || row.Improvements == null || row.Improvements.Count == 0 || row.Improvements.Any(c => c <= 0d)
+                    || row.SkillStep <= 0 || row.TunnelCost <= 0d)
+                {
+                    errors.Add("VillageTable lots 첫 집은 조건 없이 무료이며 집터와 개선 비용, 입주 조건이 필요합니다.");
+                }
+
+                if (row.DecorLimit < 1 || row.DeliveryLimit < 1 || row.VisitSeconds <= 0d || row.BagSize < 1 || row.RestBonus < 0d || row.RestBonus > 1d
+                    || row.ExtraVisitChance < 0d || row.ExtraVisitChance > 1d || row.Reserve < 1
+                    || row.DeliverySeconds <= 0d || row.WholesaleRate <= 0d || row.WholesaleRate >= 1d
+                    || row.QualityStep <= 0d || row.BatchStep < 1 || row.HarvestStep < 1)
+                {
+                    errors.Add("VillageTable economy 방문·휴식·생산 수치와 진열 보호량, 납품 간격·단가를 확인하세요.");
+                }
+            }
         }
 
         private static void ValidateVisitors(TableSet tables, List<string> errors)

@@ -84,7 +84,15 @@ namespace ZooTycoon.Core
         {
             bool jetty = FromJetty && from?.Id == FishingArea.k_Id && JettyOpen;
             FromJetty = false;
-            return jetty ? Layout.Jetty : from == null ? Entrance : DoorOf(from).Floor;
+            return jetty ? Layout.Jetty : from == null || from is VillageArea ? Entrance : DoorOf(from).Floor;
+        }
+
+        internal void ConnectVillage(Village village)
+        {
+            Placed.Add(new PassageInteractable(Tables.Get<InteractableTable>(PassageInteractable.k_Door), this, Layout.StairsFloor, village.First.Id)
+            {
+                Gate = () => village.Open,
+            });
         }
 
         internal void SailToFishing()
@@ -494,6 +502,12 @@ namespace ZooTycoon.Core
             if (m_clerkFigures.TryGetValue(e.Clerk, out PlazaVisitor figure))
             {
                 figure.Dismiss();
+                if (e.Clerk.ResidentId != null)
+                {
+                    m_visitors.Remove(figure);
+                    ForgetFigure(figure);
+                    Bus.Publish(new Events.PlazaVisitorLeft(figure));
+                }
             }
         }
 
@@ -585,17 +599,34 @@ namespace ZooTycoon.Core
             Spawn(new PlazaVisitor(++m_nextVisitorId, look, this, Layout.StairsInside, Layout.StairsFloor, visits, wantsShop, null, null, NextShop()));
         }
 
-        // 빵집에서 나간 손님은 문에서 톡 나와 0 ~ visitsMax곳 들르고 계단으로. 화나서 나갔으면 곧장
-        private void Bus_BakeryVisitorLeft(Events.BakeryVisitorLeft e)
+        internal bool TryWelcome(Resident resident, IShop shop)
         {
-            if (e.Visitor.Bakery != Bakery)
+            if (m_visitors.Count >= m_config.MaxVisitors || !shop.CanAdmit)
             {
-                return;
+                return false;
             }
 
-            BakeryVisitor customer = e.Visitor;
-            int visits = customer.Angry ? 0 : RandomIndex(m_config.VisitsMax + 1);
-            Spawn(new PlazaVisitor(++m_nextVisitorId, customer.Look, this, BakeryDoor.Inside, BakeryDoor.Floor, visits, false));
+            SetShopping(resident, true);
+            Spawn(new PlazaVisitor(++m_nextVisitorId, resident.Look, this, Layout.StairsInside, Layout.StairsFloor, 0, true,
+                shop: shop, resident: resident));
+            return true;
+        }
+
+        internal void SetShopping(Resident resident, bool shopping)
+        {
+            if (resident != null)
+            {
+                resident.IsShopping = shopping;
+                Bus.Publish(new Events.CandidatesChanged(this));
+            }
+        }
+
+        private void Bus_BakeryVisitorLeft(Events.BakeryVisitorLeft e)
+        {
+            if (e.Visitor.Bakery == Bakery)
+            {
+                ReturnFrom(Bakery, e.Visitor, e.Visitor.Angry);
+            }
         }
 
         // 설계 53: 문이 늘 열린 곳도 손님을 받는 가게가 된다(낚시터는 좌대를 놓으면 IsOpen). 연 가게를 번갈아 손님을 보낸다
@@ -654,19 +685,45 @@ namespace ZooTycoon.Core
         // 횟집 · 낚시터에서 나간 손님도 문에서 톡 나와 들를 곳을 들르고 계단으로
         private void Bus_RestaurantVisitorLeft(Events.RestaurantVisitorLeft e)
         {
-            ReturnFrom(e.Visitor.Restaurant, e.Visitor.Look, e.Visitor.Angry);
+            ReturnFrom(e.Visitor.Restaurant, e.Visitor, e.Visitor.Angry);
         }
 
         private void Bus_FishingVisitorLeft(Events.FishingVisitorLeft e)
         {
-            ReturnFrom(e.Visitor.Fishing, e.Visitor.Look, e.Visitor.Angry);
+            ReturnFrom(e.Visitor.Fishing, e.Visitor, e.Visitor.Angry);
         }
 
-        private void ReturnFrom(IShop shop, VisitorTable look, bool angry)
+        private void ReturnFrom(IShop shop, Visitor customer, bool angry)
         {
+            if (m_visitors.Count >= m_config.MaxVisitors)
+            {
+                SetShopping(customer.Resident, false);
+                return;
+            }
+
             PlazaDoor door = Layout.DoorTo(shop.Id);
+            IShop next = angry || customer.ExtraVisit ? null : OtherShop(shop);
             int visits = angry ? 0 : RandomIndex(m_config.VisitsMax + 1);
-            Spawn(new PlazaVisitor(++m_nextVisitorId, look, this, door.Inside, door.Floor, visits, false, null, null, shop));
+            if (next != null)
+            {
+                visits = Math.Max(1, visits);
+            }
+
+            Spawn(new PlazaVisitor(++m_nextVisitorId, customer.Look, this, door.Inside, door.Floor, visits, next != null,
+                shop: next ?? shop, resident: customer.Resident, extraVisit: next != null));
+        }
+
+        // 한 나들이에 빵집과 횟집을 한 번씩만 잇는다. 장식이 없으면 난수도 쓰지 않는다.
+        private IShop OtherShop(IShop shop)
+        {
+            Village village = Bakery.Wallet.Village;
+            if (village == null || village.DecorCount == 0 || shop is FishingArea)
+            {
+                return null;
+            }
+
+            IShop next = m_shops.FirstOrDefault(other => other != shop && (other is BakeryArea || other is RestaurantArea) && other.CanAdmit);
+            return next != null && m_random.NextDouble() < village.DecorCount * village.Config.ExtraVisitChance ? next : null;
         }
 
         private void Spawn(PlazaVisitor visitor)
@@ -688,6 +745,7 @@ namespace ZooTycoon.Core
 
                 m_visitors.RemoveAt(i);
                 i--;
+                visitor.Depart();
                 ForgetFigure(visitor);
                 Bus.Publish(new Events.PlazaVisitorLeft(visitor));
             }

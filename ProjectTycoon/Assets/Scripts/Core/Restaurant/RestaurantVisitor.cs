@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
     public sealed class RestaurantVisitor : Visitor
     {
         private readonly BtNode<RestaurantVisitor> m_brain;
+        private readonly DishTable m_favorite;
         private double m_patience;
         private bool m_blocked;
 
@@ -31,9 +32,11 @@ namespace ZooTycoon.Core
         // 접시를 받아 먹는 중(탁자 위 접시)
         public bool Eating => Served && !Paid;
 
-        internal RestaurantVisitor(int id, VisitorTable look, RestaurantArea restaurant) : base(id, look, restaurant.Layout.HoleInside, restaurant.Tables)
+        internal RestaurantVisitor(int id, VisitorTable look, RestaurantArea restaurant, PlazaVisitor from)
+            : base(id, look, restaurant.Layout.HoleInside, restaurant.Tables, from?.Resident, from?.ExtraVisit ?? false)
         {
             Restaurant = restaurant;
+            m_favorite = restaurant.FavoriteOf(Resident);
             m_patience = restaurant.Config.PatienceSeconds;
             m_brain = BuildBrain();
         }
@@ -115,7 +118,7 @@ namespace ZooTycoon.Core
         // 물고기가 있는 가장 가까운 수조(없으면 가장 가까운 수조)의 빈 서는 자리로
         private bool StartWalkToTank()
         {
-            Tank = Restaurant.TankFor(Position);
+            Tank = Restaurant.TankFor(Position, m_favorite);
 
             if (Tank == null)
             {
@@ -169,7 +172,7 @@ namespace ZooTycoon.Core
         // 물고기 하나를 잡아 두고(웜뱃이 꺼낼 때까지 수조에 있다) 주문하고(도마 줄) 탁자 자리를 잡는다. pickSeconds 동안 수조 앞에 선다
         private bool StartPick()
         {
-            if (!Restaurant.FindSeat(out DiningTableInteractable table, out int seat) || !(Tank.TakeRandom(Restaurant.Random) is DishTable dish))
+            if (!Restaurant.FindSeat(out DiningTableInteractable table, out int seat) || !(PickDish() is DishTable dish))
             {
                 return false;
             }
@@ -182,6 +185,38 @@ namespace ZooTycoon.Core
             Restaurant.ShortestBoard(Position).Add(this);
             Restaurant.Bus.Publish(new Events.DishOrdered(this));
             return true;
+        }
+
+        // 수조는 메뉴 순서대로 남은 마리 수를 센다. 선호 회가 남아 있으면 그 구간의 가운데를 고른다.
+        private DishTable PickDish()
+        {
+            if (m_favorite != null && Tank.FreeOf(m_favorite) > 0)
+            {
+                int before = 0;
+                foreach (DishTable dish in Restaurant.Dishes)
+                {
+                    if (dish == m_favorite)
+                    {
+                        return Tank.TakeRandom(new DishRoll((before + Tank.FreeOf(dish) * 0.5d) / Tank.Free));
+                    }
+
+                    before += Tank.FreeOf(dish);
+                }
+            }
+
+            return Tank.TakeRandom(Restaurant.Random);
+        }
+
+        private readonly struct DishRoll : IRandom
+        {
+            private readonly double m_roll;
+
+            public DishRoll(double roll)
+            {
+                m_roll = roll;
+            }
+
+            public double NextDouble() => m_roll;
         }
 
         private BtStatus TickPick(double dt)

@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 68,
+  "version": 69,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -71,7 +71,8 @@
     "version 65 (2026-10-14, 설계 61 지하 호수의 섬들): 바위 · 잔해 글 삭제(sheet_rock_* · row_break_rock* · tag_rock · fishing_debris_left · fishing_flooded) → 다리 시트(sheet_bridge_* · row_place_bridge* · tag_bridge) · 섬에 닿음(fishing_reached) · 섬 이름(island_<id>), quest_q20 · q21 글 바꿈",
     "version 66 (2026-10-14, 설계 62): kind_mailbox 「우체통」",
     "version 67 (2026-10-15, 설계 63): kind_mailbox 삭제(우체통 사물 없음)",
-    "version 68 (2026-10-15, 설계 64 가지 굴 광장): quest_q32~q37 · letter_l12_1 · 2 추가, quest_q18 「낚시터 가기」, letter_l01_1 · l07_2 · 소문 글을 굴길 파기로"
+    "version 68 (2026-10-15, 설계 64 가지 굴 광장): quest_q32~q37 · letter_l12_1 · 2 추가, quest_q18 「낚시터 가기」, letter_l01_1 · l07_2 · 소문 글을 굴길 파기로",
+    "version 69 (2026-12-19): 주민 입주·집 개선·도감·굴길·납품(설계 66)"
   ],
   "rows": [
     {
@@ -1384,7 +1385,7 @@
     },
     {
       "id": "quest_q10",
-      "ko": "오븐 점원 뽑기"
+      "ko": "오븐 맡기기"
     },
     {
       "id": "quest_q11",
@@ -1596,11 +1597,11 @@
     },
     {
       "id": "quest_q31",
-      "ko": "계산 점원 뽑기"
+      "ko": "계산 맡기기"
     },
     {
       "id": "quest_q30",
-      "ko": "농장 점원 뽑기"
+      "ko": "농장 맡기기"
     },
     {
       "id": "sender_agency",
@@ -1608,19 +1609,19 @@
     },
     {
       "id": "letter_l09_1",
-      "ko": "빵집 줄이 길다고 들었습니다. 계산을 맡길 일손을 소개합니다."
+      "ko": "빵집에 줄이 길다던데요. 계산을 도와줄 이웃이 왔어요."
     },
     {
       "id": "letter_l09_2",
-      "ko": "점원 단추에서 후보를 보세요. 월급은 협상할 수 있어요."
+      "ko": "광장 위 계단으로 오세요. 첫 집은 무료예요. 입주하면 점원 단추로 일을 맡겨요."
     },
     {
       "id": "letter_l10_1",
-      "ko": "밭이 넷이면 혼자 돌보기 벅찹니다. 농장 일손을 소개합니다."
+      "ko": "밭이 넷이면 바쁘겠어요. 빈 집터에 이웃을 맞아 농장을 맡겨 보세요."
     },
     {
       "id": "letter_l11_1",
-      "ko": "오븐이 둘이군요. 굽는 손도 둘이면 좋지요. 오븐 일손을 소개합니다."
+      "ko": "오븐이 두 대가 됐네요. 새 이웃에게 빵 굽는 일을 맡겨 보세요."
     },
     {
       "id": "say_rumor_q31_1",
@@ -1773,6 +1774,59 @@
     {
       "id": "letter_l12_2",
       "ko": "마당을 더 파고 장식을 놓아 보세요. 석상과 행상도 자리를 잡을 겁니다."
-    }
+    },
+    {"id":"neighbor_cloud","ko":"구름"},
+    {"id":"neighbor_moss","ko":"이끼"},
+    {"id":"neighbor_pebble","ko":"자갈"},
+    {"id":"neighbor_dew","ko":"이슬"},
+    {"id":"neighbor_acorn","ko":"도토리"},
+    {"id":"neighbor_mist","ko":"안개"},
+    {"id":"loc_village","ko":"냇물 마을"},
+    {"id":"loc_hill","ko":"솔바람 산"},
+    {"id":"v_book","ko":"주민 도감  {0}/{1}"},
+    {"id":"v_book_page","ko":"{0} / 2"},
+    {"id":"v_next","ko":"다음 쪽"},
+    {"id":"v_prev","ko":"앞 쪽"},
+    {"id":"v_tunnel","ko":"솔바람 산 굴길"},
+    {"id":"v_tunnel_hint","ko":"세 집에 이웃이 살면 열려요"},
+    {"id":"v_families","ko":"집 {0}/{1}"},
+    {"id":"v_dig","ko":"길 잇기"},
+    {"id":"v_home","ko":"{0}네 집  {1}단계"},
+    {"id":"v_improve","ko":"집 고치기"},
+    {"id":"v_bonus","ko":"일머리 +{0}"},
+    {"id":"v_lot","ko":"{0}번 집터"},
+    {"id":"v_first","ko":"{0}번 집부터 지어요"},
+    {"id":"v_stars","ko":"빵집 별 {0}개가 필요해요"},
+    {"id":"v_fish","ko":"횟집을 열면 이사 와요"},
+    {"id":"v_skill","ko":"{0}  일머리 {1}  {2}"},
+    {"id":"v_invite","ko":"집 짓기"},
+    {"id":"v_welcome","ko":"{0} 입주"},
+    {"id":"v_lives","ko":"입주"},
+    {"id":"v_waits","ko":"대기"},
+    {"id":"v_ability","ko":"일머리 {0}"},
+    {"id":"v_out","ko":"장보기"},
+    {"id":"v_rest","ko":"집에서 쉼"},
+    {"id":"v_status","ko":"{0}  {1}  일머리 {2}"},
+    {"id":"v_free","ko":"무료"},
+    {"id":"quest_move_in","ko":"광장 아래 집 짓기"},
+    {"id":"v_address","ko":"{0}네"},
+    {"id":"v_lot_tag","ko":"집터 {0}"},
+    {"id":"v_register","ko":"주민 도감"},
+    {"id":"v_exit","ko":"광장"},
+    {"id":"v_path","ko":"굴길"},
+    {"id":"v_deliver","ko":"빵 {0}개 납품"},
+    {"id":"v_up","ko":"냇물 마을"},
+    {"id":"v_gate","ko":"이웃 집터"},
+    {"id":"v_sign","ko":"{0}번 집"},
+    {"id":"clerk_first_wage","ko":"첫 월급 정하기"},
+    {"id":"clerk_first_wage_short","ko":"첫 월급이 모자라요"},
+    {"id":"clerk_need_home","ko":"입주"},
+    {"id":"clerk_no_residents","ko":"지금은 일할 이웃이 없어요"},
+    {"id":"clerk_village_hint","ko":"광장 계단에서 이웃을 맞아요"},
+    {"id":"clerk_rest","ko":"쉬게 하기"},
+    {"id":"clerk_rest_ask","ko":"잠시 쉴까?"},
+    {"id":"clerk_rest_hint","ko":"집에서 쉬다가 다시 일할 수 있어요"},
+    {"id":"clerk_rest_toast","ko":"{0} 집에서 쉬는 중"},
+    {"id":"v_batch","ko":"{0}초 ×{1}"}
   ]
 }

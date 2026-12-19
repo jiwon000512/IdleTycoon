@@ -33,10 +33,27 @@ namespace ZooTycoon.UI
         {
             // 코인 칸은 번 것이 있거나 월급 줄이 뜰 때만(판매 없이 「+0」은 왜 떴나 싶다)
             List<InfoTile.Data> tiles = new List<InfoTile.Data>();
+            bool onlyDelivery = report.Shipped > 0 && report.Sales == report.Revenue;
+            string shipped = report.Shipped > 0 ? m_tables.Format("v_deliver", report.Shipped) : null;
 
             if (report.Coins > 0d || report.Wages > 0d)
             {
-                tiles.Add(new InfoTile.Data { Icon = k_CoinIcon, Value = "+" + BigNumberFormatter.Format(report.Coins), Caption = m_tables.Text("offline_coins") });
+                tiles.Add(new InfoTile.Data
+                {
+                    Icon = k_CoinIcon,
+                    Value = "+" + BigNumberFormatter.Format(report.Coins),
+                    Caption = onlyDelivery && report.Wages == 0d ? shipped : m_tables.Text("offline_coins"),
+                });
+            }
+
+            if (report.Shipped > 0 && !onlyDelivery)
+            {
+                tiles.Add(new InfoTile.Data
+                {
+                    Icon = k_CoinIcon,
+                    Value = BigNumberFormatter.Format(report.Revenue),
+                    Caption = shipped,
+                });
             }
 
             foreach (ItemTable item in m_tables.GetAll<ItemTable>())
@@ -55,8 +72,8 @@ namespace ZooTycoon.UI
 
             OfflineView.Pay pay = report.Wages > 0d ? new OfflineView.Pay
             {
-                SalesName = m_tables.Text("offline_sales"),
-                Sales = "+" + BigNumberFormatter.Format(report.Sales),
+                SalesName = onlyDelivery ? shipped : m_tables.Text("offline_sales"),
+                Sales = "+" + BigNumberFormatter.Format(onlyDelivery ? report.Revenue : report.Sales - report.Revenue),
                 WagesName = m_tables.Text("offline_wages"),
                 Wages = "-" + BigNumberFormatter.Format(report.Wages),
             } : null;

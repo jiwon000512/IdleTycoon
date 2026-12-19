@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -25,9 +26,19 @@ namespace ZooTycoon.Core
                 RelicSales = state.Relics.Sales,
                 Stars = new Dictionary<string, int>(state.Stars.Counts),
                 UntilPayday = mall.Payroll.UntilPayday,
+                OfflineOrderProgress = mall.OfflineOrderProgress,
                 QuestId = mall.Quests.Current?.Id,
                 QuestRevealed = mall.Quests.Revealed,
                 Area = mall.Active.Id,
+                Village = new VillageSave
+                {
+                    Homes = mall.Village.Residents.Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill, Level = r.Level }).ToList(),
+                    Enabled = mall.Village.Enabled,
+                    Connected = mall.Village.Connected,
+                    DeliveryElapsed = mall.Delivery.Elapsed,
+                    Shipped = mall.Delivery.Shipped,
+                    Revenue = mall.Delivery.Revenue,
+                },
                 Mail = new MailSave { Arrived = mall.Mailbox.Letters.Select(letter => letter.Key).ToList(), Read = mall.Mailbox.Letters.Where(mall.Mailbox.IsRead).Select(letter => letter.Key).ToList() },
                 Requests = mall.Requests.Pending.Select(r => new RequestSave { Area = r.Clerk.Home.Id, Clerk = r.Clerk.Index, Kind = r.Kind, Left = r.Left, LevelAt = r.LevelAt }).ToList(),
                 QuestIndex = mall.Quests.Index,
@@ -60,6 +71,11 @@ namespace ZooTycoon.Core
                 data.RelicSlots.Select(id => Find<RelicTable>(tables, id)).ToList(), data.RelicSales);
             state.Stars.Restore(data.Stars);
             mall.Payroll.UntilPayday = data.UntilPayday;
+            mall.OfflineOrderProgress = data.OfflineOrderProgress >= 0d && data.OfflineOrderProgress < 1d ? data.OfflineOrderProgress : 0d;
+            mall.Village.Restore(data.Village);
+            mall.Delivery.Elapsed = Math.Clamp(data.Village?.DeliveryElapsed ?? 0d, 0d, mall.Village.Config.DeliverySeconds);
+            mall.Delivery.Shipped = Math.Max(0, data.Village?.Shipped ?? 0);
+            mall.Delivery.Revenue = Math.Max(0d, data.Village?.Revenue ?? 0d);
 
             foreach (AreaSave save in data.Areas)
             {
@@ -79,7 +95,9 @@ namespace ZooTycoon.Core
             // 설계 59: 새 모양 저장이면 있던 곳으로(옛 저장은 빵집에서)
             if (data.Mail != null)
             {
-                mall.Start(data.Area ?? BakeryArea.k_Id);
+                string area = data.Area ?? BakeryArea.k_Id;
+                bool locked = area == mall.Village.First.Id && !mall.Village.Open || area == mall.Village.Second.Id && !mall.Village.Connected;
+                mall.Start(locked ? PlazaArea.k_Id : area);
             }
 
             if (data.Missions != null)
@@ -128,10 +146,13 @@ namespace ZooTycoon.Core
                 {
                     Thing = things.IndexOf((IPlaced)clerk.Thing),
                     Name = clerk.Name,
-                    Skill = clerk.Skill,
+                    ResidentId = clerk.ResidentId,
+                    Skill = clerk.BaseSkill,
                     Wage = clerk.Wage,
                     Look = clerk.Look.Id,
                     Product = clerk.Product,
+                    CarriedBread = clerk.Worker.Hands.Bread?.Id,
+                    CarriedCount = clerk.Worker.Hands.Count,
                     Trait = clerk.Trait?.Id,
                     Mood = clerk.Mood,
                 });
@@ -291,7 +312,12 @@ namespace ZooTycoon.Core
 
                 if (thing != null && look != null && area.CanStaff(thing) && area.ClerkOf(thing) == null)
                 {
-                    area.RestoreClerk(new Candidate(c.Name, c.Skill, look, Find<TraitTable>(tables, c.Trait)), thing, c.Wage, c.Product, c.Mood);
+                    Resident resident = area.Wombat.Worker.Wallet.Village.Find(c.ResidentId);
+                    if (resident == null || !resident.IsWorking)
+                    {
+                        area.RestoreClerk(new Candidate(c.Name, c.Skill, look, Find<TraitTable>(tables, c.Trait), resident?.Id),
+                            thing, c.Wage, c.Product, c.Mood, Find<BreadTable>(tables, c.CarriedBread), c.CarriedCount);
+                    }
                 }
             }
 

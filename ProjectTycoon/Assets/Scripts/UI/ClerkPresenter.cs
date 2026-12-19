@@ -7,7 +7,7 @@ using ZooTycoon.Core;
 
 namespace ZooTycoon.UI
 {
-    // 설계 21: 점원 팝업. 자리 목록(오븐·계산대마다 줄: 고용/해고) → 후보 5명 목록(선택) → 고용할까 창(그냥 고용/협상하기/취소) → 협상(탭 한 번) → 고용.
+    // 설계 21: 자리 목록 → 후보 선택 → 고용할까 창(그냥 고용/협상하기/취소) → 협상(탭 한 번) → 고용.
     // 규칙(후보·월급·협상 결과·해고)은 전부 WombatArea.Clerks·Payroll·Negotiation이 정하고 여기는 글자와 흐름만.
     // 설계 38: 가게 탭(점원 자리가 있는 곳: 빵집 · 농장, 탭마다 그 곳의 자리 · 후보). 월급날 게이지 · 월급 합 · 버튼 배지는 모든 곳 합계.
     // 오븐 · 농장 점원 줄의 만들 것 칩(구울 빵 · 심을 작물)을 누르면 해금된 것 중 다음 것으로 바뀐다(고르는 곳은 사용자 고민 중, 2026-10-01)
@@ -38,6 +38,7 @@ namespace ZooTycoon.UI
         // 지금 탭의 곳
         private WombatArea m_area;
         private Interactable m_slot;
+        private IReadOnlyList<Candidate> m_candidates;
         private Candidate m_candidate;
         private bool m_editing;
         private IDisposable m_quest;
@@ -57,7 +58,11 @@ namespace ZooTycoon.UI
             RefreshShops();
             m_area = m_shops[0];
 
-            m_quest = bus.Subscribe<Events.QuestChanged>(_ => RefreshButton());
+            m_quest = bus.Subscribe<Events.QuestChanged>(_ =>
+            {
+                RefreshButton();
+                RefreshIfOpen();
+            });
             RefreshButton();
             m_view.OpenClicked += View_OpenClicked;
             m_view.CloseClicked += View_CloseClicked;
@@ -175,7 +180,7 @@ namespace ZooTycoon.UI
                         BadgeText = m_tables.Text("clerk_empty"),
                         Name = slotName,
                         Slot = null,
-                        Button = m_tables.Text("clerk_hire"),
+                        Button = m_tables.Text(m_area.HiresResidents && m_mall.Village.Residents.Count == 0 ? "clerk_need_home" : "clerk_hire"),
                         Enabled = true,
                     });
                     continue;
@@ -193,7 +198,7 @@ namespace ZooTycoon.UI
                     WageHeader = m_tables.Text("clerk_col_wage"),
                     Skill = clerk.Skill,
                     Wage = Wage(clerk.Wage),
-                    Button = m_tables.Text("clerk_fire"),
+                    Button = m_tables.Text(clerk.ResidentId != null ? "clerk_rest" : "clerk_fire"),
                     Enabled = true,
                     ProductIcon = clerk.Product != null ? ProductIcon(clerk, clerk.Product) : null,
                 });
@@ -254,8 +259,9 @@ namespace ZooTycoon.UI
         {
             m_mode = Mode.Candidates;
             m_rows.Clear();
+            m_candidates = m_area.Candidates;
 
-            foreach (Candidate candidate in m_area.Candidates)
+            foreach (Candidate candidate in m_candidates)
             {
                 m_rows.Add(new ClerkPopupView.RowData
                 {
@@ -266,16 +272,33 @@ namespace ZooTycoon.UI
                     Slot = candidate.Trait != null ? m_tables.Text("trait_" + candidate.Trait.Id) : null,
                     SkillHeader = m_tables.Text("clerk_col_skill"),
                     WageHeader = m_tables.Text("clerk_col_base_wage"),
-                    Skill = candidate.Skill,
+                    Skill = m_area.SkillFor(candidate),
                     Wage = Wage(m_area.WageFor(candidate, m_slot)),
                     Button = m_tables.Text("clerk_select"),
                     Enabled = true,
                 });
             }
 
-            double refresh = m_area.ClerkConfig.RefreshCost;
-            m_view.ShowList(m_tables.Format("clerk_candidates_title", m_tables.Format("clerk_slot", m_tables.Text("kind_" + m_slot.Table.Id), IndexAmongKind(m_slot))), null, -1, null, null, null,
-                m_rows, null, m_tables.Text("clerk_refresh"), BigNumberFormatter.Format(refresh), m_area.Wombat.Worker.Wallet.Coins >= refresh);
+            string slot = m_tables.Format("clerk_slot", m_tables.Text("kind_" + m_slot.Table.Id), IndexAmongKind(m_slot));
+            string title = m_tables.Format("clerk_candidates_title", slot);
+
+            if (m_area.HiresResidents)
+            {
+                bool empty = m_candidates.Count == 0;
+                m_view.ShowList(empty ? m_tables.Text("clerk_no_residents") : title, null, -1, null, null, null, m_rows,
+                    m_tables.Text(empty ? "clerk_village_hint" : "clerk_first_wage"), null, null, false);
+
+                if (m_asking && !m_candidates.Any(c => c.ResidentId == m_candidate.ResidentId))
+                {
+                    View_AskCancelClicked();
+                }
+            }
+            else
+            {
+                double refresh = m_area.ClerkConfig.RefreshCost;
+                m_view.ShowList(title, null, -1, null, null, null, m_rows, null,
+                    m_tables.Text("clerk_refresh"), BigNumberFormatter.Format(refresh), m_area.Wombat.Worker.Wallet.Coins >= refresh);
+            }
 
             if (m_asking)
             {
@@ -286,24 +309,39 @@ namespace ZooTycoon.UI
         private void ShowAsk()
         {
             m_asking = true;
+            int wage = m_area.WageFor(m_candidate, m_slot);
             m_view.ShowAsk(m_candidate.Look.Sprite, m_tables.Text("clerk_ask"), m_candidate.Name,
                 m_tables.Format("clerk_slot", m_tables.Text("kind_" + m_slot.Table.Id), IndexAmongKind(m_slot)),
-                m_tables.Text("clerk_col_skill"), m_tables.Text("clerk_col_base_wage"), m_candidate.Skill, Wage(m_area.WageFor(m_candidate, m_slot)),
+                m_tables.Text("clerk_col_skill"), m_tables.Text("clerk_col_base_wage"), m_area.SkillFor(m_candidate), Wage(wage),
                 m_tables.Text("clerk_hire_plain"), m_tables.Text("clerk_negotiate"), m_tables.Text("clerk_nego_risk"));
         }
 
-        // 해고는 되돌릴 수 없어 한 번 묻는다(기획서 v0.14). 고용할까 창과 같은 틀: 왼쪽 취소 · 오른쪽 해고
+        // 주민은 집에서 쉬다가 다시 일을 맡을 수 있다.
         private void ShowFireAsk()
         {
-            m_view.ShowAsk(m_firing.Look.Sprite, m_tables.Text("clerk_fire_ask"), m_firing.Name,
+            bool resident = m_firing.ResidentId != null;
+            m_view.ShowAsk(m_firing.Look.Sprite, m_tables.Text(resident ? "clerk_rest_ask" : "clerk_fire_ask"), m_firing.Name,
                 m_tables.Format("clerk_slot", m_tables.Text("kind_" + m_firing.Thing.Table.Id), IndexAmongKind(m_firing.Thing)),
                 m_tables.Text("clerk_col_skill"), m_tables.Text("clerk_col_wage"), m_firing.Skill, Wage(m_firing.Wage),
-                m_tables.Text("clerk_fire_cancel"), m_tables.Text("clerk_fire"), m_tables.Text("clerk_fire_hint"));
+                m_tables.Text("clerk_fire_cancel"), m_tables.Text(resident ? "clerk_rest" : "clerk_fire"),
+                m_tables.Text(resident ? "clerk_rest_hint" : "clerk_fire_hint"));
         }
 
         private void Hire(int wage)
         {
-            m_area.TryHire(m_candidate, m_slot, wage);
+            if (!m_area.TryHire(m_candidate, m_slot, wage) && m_area.HiresResidents)
+            {
+                if (m_area.Wombat.Worker.Wallet.Coins < wage)
+                {
+                    m_view.ShowToast(m_candidate.Name, m_tables.Text("clerk_first_wage_short"));
+                }
+
+                m_negotiation = null;
+                View_AskCancelClicked();
+                RefreshIfOpen();
+                return;
+            }
+
             Close();
         }
 
@@ -395,7 +433,7 @@ namespace ZooTycoon.UI
                 return;
             }
 
-            m_candidate = m_area.Candidates[index];
+            m_candidate = m_candidates[index];
             ShowAsk();
         }
 
@@ -537,7 +575,7 @@ namespace ZooTycoon.UI
             }
         }
 
-        // 설계 57 레드닷: 손봐야 할 점원 수 — 월급이 모자라면 점원 전부(해고는 되돌릴 수 없다), 아니면 딴짓 · 외출 중인 수
+        // 설계 57 레드닷: 월급이 모자라면 점원 전부, 아니면 딴짓 · 외출 중인 수
         private void RefreshBadge()
         {
             int badge = 0;
@@ -599,7 +637,8 @@ namespace ZooTycoon.UI
         {
             if (e.Reason == FireReason.Unpaid)
             {
-                m_view.ShowToast(m_tables.Format("clerk_fired_toast", e.Clerk.Name), m_tables.Text("clerk_fired_reason"));
+                string key = e.Clerk.ResidentId != null ? "clerk_rest_toast" : "clerk_fired_toast";
+                m_view.ShowToast(m_tables.Format(key, e.Clerk.Name), m_tables.Text("clerk_fired_reason"));
             }
 
             if (m_view.IsVisible && m_mode == Mode.Slots && m_negotiation == null && e.Clerk.Home == m_area && m_slots.Contains(e.Clerk.Thing))

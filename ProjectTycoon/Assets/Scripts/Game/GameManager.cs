@@ -197,7 +197,7 @@ namespace ZooTycoon.Game
         // 팝업을 띄울 만한가: offlineMinSeconds 넘게 비웠고 번 것이 있다
         private bool Worth(OfflineReport report)
         {
-            return report.Seconds >= m_offlineMinSeconds && (report.Coins > 0d || report.Items.Count > 0);
+            return report.Seconds >= m_offlineMinSeconds && (report.Coins > 0d || report.Shipped > 0 || report.Items.Count > 0);
         }
     }
 }

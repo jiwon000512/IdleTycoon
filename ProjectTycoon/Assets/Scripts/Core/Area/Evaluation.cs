@@ -170,9 +170,10 @@ namespace ZooTycoon.Core
             {
                 if (goal.Kind == GoalKind.Serve || goal.Kind == GoalKind.Sell && goal.Bread == e.Visitor.Bread)
                 {
-                    goal.Progress++;
+                    bool done = goal.Done;
+                    goal.Progress += goal.Kind == GoalKind.Sell ? Math.Max(1, e.Visitor.Quantity) : 1;
 
-                    if (goal.Progress == goal.Target)
+                    if (!done && goal.Done)
                     {
                         m_bus.Publish(new Events.EvaluationProgressed(this, true));
                     }

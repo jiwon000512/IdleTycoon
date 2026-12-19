@@ -12,15 +12,16 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
+        [TestCase("VillageTable", 1)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 68)]
+        [TestCase("StringTable", 69)]
         [TestCase("ClerkTable", 4)]
         [TestCase("ClerkConfigTable", 8)]
         [TestCase("BubbleTable", 4)]
         [TestCase("DialogueTable", 7)]
         [TestCase("BreadTable", 4)]
-        [TestCase("ActionTable", 31)]
-        [TestCase("InteractableTable", 30)]
+        [TestCase("ActionTable", 32)]
+        [TestCase("InteractableTable", 31)]
         [TestCase("DecorationTable", 4)]
         [TestCase("SoundTable", 19)]
         [TestCase("BgmTable", 2)]
@@ -52,6 +53,21 @@ namespace ZooTycoon.Tests
 
             Assert.That(file.Table, Is.EqualTo(table));
             Assert.That(file.Version, Is.EqualTo(version));
+        }
+
+        [Test]
+        public void Validate_VillageRejectsInvalidRows()
+        {
+            TableSet tables = TestTables.Load();
+            VillageTable config = tables.Get<VillageTable>(VillageTable.k_Main);
+            config.Neighbors[0].Favorite = "missing";
+            config.Lots[0].Cost = 1d;
+            config.WholesaleRate = 1d;
+            IReadOnlyList<string> errors = TableValidator.Validate(tables);
+            foreach (string field in new[] { "neighbors", "lots", "economy" })
+            {
+                Assert.That(errors.Any(e => e.Contains("VillageTable " + field)), Is.True, field);
+            }
         }
 
         [Test]

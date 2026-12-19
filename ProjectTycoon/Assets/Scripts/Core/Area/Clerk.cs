@@ -80,7 +80,10 @@ namespace ZooTycoon.Core
         public Interactable Thing { get; }
         public ClerkTable Role { get; }
         public string Name { get; }
-        public int Skill { get; private set; }
+        public string ResidentId => Resident?.Id;
+        // 부탁으로 얻은 일머리는 저장하고 집을 고친 효과는 그때그때 더한다.
+        public int BaseSkill { get; private set; }
+        public int Skill => SkillWithHouse(BaseSkill, Resident);
         // 설계 59 ⓒ: 기분. 부탁을 넘기면 딴짓 확률에 곱한다(1 = 보통)
         public double Mood { get; private set; } = 1d;
         // 곳 안의 차례(저장 키용. 이름은 겹칠 수 있다)
@@ -108,13 +111,14 @@ namespace ZooTycoon.Core
 
         public Vector2 WorkerSpot => Placement.SpotOf((IPlaced)Thing, SpotRole.Worker);
 
-        internal Clerk(int id, Candidate candidate, Interactable thing, int wage, WombatArea home) : base(id, candidate.Look, home.HoleInside, home.Tables)
+        internal Clerk(int id, Candidate candidate, Interactable thing, int wage, WombatArea home)
+            : base(id, candidate.Look, home.HoleInside, home.Tables, home.Wombat.Worker.Wallet.Village?.Find(candidate.ResidentId))
         {
             Home = home;
             Thing = thing;
             Role = home.Tables.Get<ClerkTable>(thing.Table.Id);
             Name = candidate.Name;
-            Skill = candidate.Skill;
+            BaseSkill = candidate.Skill;
             Trait = candidate.Trait;
             Wage = wage;
             Worker = new Worker(new Hands((int)home.Tables.Get<ConfigTable>(ConfigTable.k_CarryCapacity).Value), home.Wombat.Worker.Wallet);
@@ -145,7 +149,11 @@ namespace ZooTycoon.Core
                 new BtAction<Clerk>(c => c.StartExit(), (c, dt) => c.TickHopStatus(dt)));
         }
 
-        // 그만둔다: 하던 일을 놓고 구멍으로. 외출 중이면 다음 틱에 그대로 사라진다(광장 그림은 광장이 계단으로 보낸다)
+        internal static int SkillWithHouse(int skill, Resident resident)
+        {
+            return Math.Min(100, skill + (resident?.Bonus ?? 0));
+        }
+
         public double Boost(string effect)
         {
             return ZooTycoon.Core.Trait.Boost(Trait, effect);
@@ -154,7 +162,13 @@ namespace ZooTycoon.Core
         // 설계 59 ⓒ 부탁을 들어줬다: 일머리가 오르고(100까지) 기분이 풀린다
         internal void Grow(int skill)
         {
-            Skill = Math.Min(100, Skill + skill);
+            BaseSkill = Math.Min(100, BaseSkill + skill);
+
+            if (Resident != null)
+            {
+                Resident.Skill = BaseSkill;
+            }
+
             Mood = 1d;
         }
 
@@ -164,11 +178,17 @@ namespace ZooTycoon.Core
             Mood *= mood;
         }
 
-        internal void Restore(double mood)
+        internal void Restore(double mood, BreadTable carriedBread, int carriedCount)
         {
             Mood = mood;
+
+            if (Thing is OvenInteractable && carriedBread != null && carriedCount > 0)
+            {
+                Worker.Hands.Add(carriedBread, Math.Min(carriedCount, Worker.Hands.Capacity), null);
+            }
         }
 
+        // 그만둔다: 하던 일을 놓고 구멍으로. 외출 중이면 다음 틱에 그대로 사라진다(광장 그림은 광장이 계단으로 보낸다)
         internal void Leave()
         {
             EndChat();
@@ -305,9 +325,7 @@ namespace ZooTycoon.Core
         {
             return new BtSequence<Clerk>(
                 new BtAction<Clerk>(c => c.StartWalkToSpot(), (c, dt) => c.TickWalk()),
-                new BtAction<Clerk>(null, (c, dt) => c.Bake()),
-                new BtAction<Clerk>(null, (c, dt) => c.TickWaitReady()),
-                new BtAction<Clerk>(null, (c, dt) => c.TakeOut()),
+                new BtAction<Clerk>(null, (c, dt) => c.TickTakeOut()),
                 new BtAction<Clerk>(null, (c, dt) => c.TickWaitShelf()),
                 new BtAction<Clerk>(c => c.StartWalkToShelf(), (c, dt) => c.TickWalk()),
                 new BtAction<Clerk>(null, (c, dt) => c.Fill()),
@@ -370,13 +388,13 @@ namespace ZooTycoon.Core
 
         // 빈 오븐이면 고른 빵을 굽는다(2026-09-26 사용자: 기다리지 말고 일해야 한다).
         // 설계 25: 재료가 모자라 못 구우면 「…」를 띄우고, 구우면 지운다
-        private BtStatus Bake()
+        private void Bake()
         {
             OvenInteractable oven = (OvenInteractable)Thing;
 
             if (!oven.IsEmpty)
             {
-                return BtStatus.Success;
+                return;
             }
 
             BreadTable bread = Home.Tables.Get<BreadTable>(Product);
@@ -386,7 +404,7 @@ namespace ZooTycoon.Core
                 IngredientData lacking = bread.Ingredients.Find(i => oven.Bakery.Wallet.Count(i.Item) < i.Count);
                 Missing = lacking != null ? Home.Tables.Get<ItemTable>(lacking.Item) : null;
                 Bubble.Show(BubbleTable.k_Wait);
-                return BtStatus.Success;
+                return;
             }
 
             Missing = null;
@@ -395,27 +413,33 @@ namespace ZooTycoon.Core
             {
                 Bubble.Clear();
             }
-
-            return BtStatus.Success;
         }
 
-        // 재료가 들어올 때까지 빈 오븐을 다시 굽는다
-        private BtStatus TickWaitReady()
+        // 복원했거나 지난번에 다 놓지 못한 빵은 새 빵이나 재료를 기다리지 않고 먼저 진열한다.
+        private BtStatus TickTakeOut()
         {
-            OvenInteractable oven = (OvenInteractable)Thing;
-
-            if (oven.IsEmpty)
+            if (Worker.Hands.Count > 0)
             {
-                Bake();
+                return BtStatus.Success;
             }
 
-            return oven.Ready > 0 ? BtStatus.Success : BtStatus.Running;
+            Bake();
+            return Home.TryDo(ActionTable.k_TakeOut, Worker, Thing) ? BtStatus.Success : BtStatus.Running;
         }
 
-        private BtStatus TakeOut()
+        // 오프라인에도 같은 진열대를 고른다. 퀘스트 사건 없이 실제로 올린 만큼만 손에서 뺀다.
+        internal bool TryStockCarriedBread()
         {
-            Home.TryDo(ActionTable.k_TakeOut, Worker, Thing);
-            return BtStatus.Success;
+            Hands hands = Worker.Hands;
+            ShelfInteractable shelf = ShelfFor(hands.Bread);
+            if (shelf == null)
+            {
+                return false;
+            }
+
+            int placed = shelf.Put(hands.Bread, hands.Count);
+            hands.Remove(placed, shelf);
+            return placed > 0;
         }
 
         // 든 빵을 받을 진열대(채우기 규칙과 같다: 그 빵 진열대에 자리, 없으면 빈 진열대)가 생길 때까지 자리에서 기다린다
@@ -698,7 +722,10 @@ namespace ZooTycoon.Core
                 return BtStatus.Success;
             }
 
-            m_idleLeft -= dt;
+            // 외출해 광장에서 쉬는 동안만 장식의 회복 효과를 받는다.
+            Village village = Worker.Wallet.Village;
+            double bonus = Away && village != null ? village.DecorCount * village.Config.RestBonus : 0d;
+            m_idleLeft -= dt * (1d + bonus);
 
             if (m_partner != null)
             {

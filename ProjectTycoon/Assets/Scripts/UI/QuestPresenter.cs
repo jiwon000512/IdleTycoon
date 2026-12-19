@@ -54,7 +54,7 @@ namespace ZooTycoon.UI
             m_card.Show(new QuestCard.Data
             {
                 Icon = Resources.Load<Sprite>(step.Icon),
-                Text = m_tables.Text(step.Text),
+                Text = m_tables.Text(m_quests.NeedsHome ? "quest_move_in" : step.Text),
                 Have = m_quests.Count,
                 Count = step.Count,
                 Progress = m_tables.Format(k_Count, m_quests.Count, step.Count),

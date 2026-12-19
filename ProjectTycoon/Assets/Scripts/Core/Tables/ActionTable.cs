@@ -18,6 +18,7 @@ namespace ZooTycoon.Core
         public const string k_Fill = "fill";
         public const string k_Serve = "serve";
         public const string k_Open = "open";
+        public const string k_Settle = "settle";
         public const string k_OpenDig = "open_dig";
         public const string k_Exit = "exit";
         public const string k_Enter = "enter";

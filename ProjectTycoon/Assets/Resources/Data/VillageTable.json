@@ -1,0 +1,106 @@
+{
+  "table": "VillageTable",
+  "version": 1,
+  "notes": [
+    "설계 66 (2026-12-19). 집터는 입주 순서. 후보 셋 중 고르지 않은 이웃은 다음에 다시 만난다. 입주와 집 고치기, 단골, 납품에 함께 쓴다."
+  ],
+  "rows": [
+    {
+      "id": "main",
+      "neighbors": [
+        {
+          "id": "neighbor_cloud",
+          "look": "v05",
+          "trait": "speed",
+          "skill": 80,
+          "favorite": "b01"
+        },
+        {
+          "id": "neighbor_moss",
+          "look": "v08",
+          "trait": "diligent",
+          "skill": 82,
+          "favorite": "b02"
+        },
+        {
+          "id": "neighbor_pebble",
+          "look": "v09",
+          "trait": "frugal",
+          "skill": 84,
+          "favorite": "b03"
+        },
+        {
+          "id": "neighbor_dew",
+          "look": "v10",
+          "trait": "charm",
+          "skill": 82,
+          "favorite": "dish_minnow"
+        },
+        {
+          "id": "neighbor_acorn",
+          "look": "v08",
+          "trait": "speed",
+          "skill": 85,
+          "favorite": "b01"
+        },
+        {
+          "id": "neighbor_mist",
+          "look": "v09",
+          "trait": "diligent",
+          "skill": 85,
+          "favorite": "dish_crucian"
+        }
+      ],
+      "lots": [
+        {
+          "stars": 0,
+          "restaurant": false,
+          "cost": 0
+        },
+        {
+          "stars": 0,
+          "restaurant": false,
+          "cost": 150
+        },
+        {
+          "stars": 0,
+          "restaurant": false,
+          "cost": 200
+        },
+        {
+          "stars": 3,
+          "restaurant": false,
+          "cost": 300
+        },
+        {
+          "stars": 5,
+          "restaurant": false,
+          "cost": 450
+        },
+        {
+          "stars": 5,
+          "restaurant": true,
+          "cost": 1000
+        }
+      ],
+      "improvements": [
+        120,
+        360
+      ],
+      "skillStep": 5,
+      "tunnelCost": 200,
+      "visitSeconds": 60,
+      "bagSize": 2,
+      "restBonus": 0.05,
+      "extraVisitChance": 0.03,
+      "decorLimit": 5,
+      "reserve": 6,
+      "deliverySeconds": 60,
+      "deliveryLimit": 4,
+      "wholesaleRate": 0.5,
+      "qualityStep": 0.05,
+      "batchStep": 1,
+      "harvestStep": 1
+    }
+  ]
+}

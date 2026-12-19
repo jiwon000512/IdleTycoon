@@ -5,251 +5,397 @@ using GameKit.Tables;
 
 namespace ZooTycoon.Core
 {
-    // 설계 43: 자리를 비운 동안 번 것(팝업이 보인다). 코인은 판 돈에서 낸 월급을 뺀 만큼, 재료는 늘어난(줄어든) 개수
     public sealed class OfflineReport
     {
         public double Seconds;
+        // 총매출 중 납품한 개수와 금액은 따로도 보여 준다.
         public double Sales;
+        public int Shipped;
+        public double Revenue;
         public double Wages;
         public Dictionary<string, int> Items = new Dictionary<string, int>();
 
         public double Coins => Sales - Wages;
     }
 
-    // 설계 43 D1: 오프라인 정산 = 공식 근사(한 번에 계산). 웜뱃이 하던 일은 멈추고 점원 자리만 돈다.
-    // 점원 한 바퀴 = 일 + 딴짓 몫(확률 (100 − 일머리)/100 × 평균 딴짓 초). 빵집은 손님 · 계산 · 진열 공급 중 좁은 곳으로 팔고,
-    // 재료가 모자라면 바닥난 때부터 농장이 거두는 만큼만 굽는다. 월급은 판 돈 안에서만(D3), 상한은 offlineMaxSeconds(D2).
-    // ponytail: 빈 진열대 앞에서 기다리다 지쳐 나가는 손님 · 오프라인 거름 · 행상 방문 · 평가는 셈하지 않는다. 시뮬과 크게 벌어지면 OfflineTests 대조부터
+    // 설계 43·66: 손님 간격과 점원 딴짓은 평균으로 잡는다. 생산·판매·납품은 시간순으로 같은 재고를 쓴다.
     public static class Offline
     {
         public static OfflineReport Settle(ZooState state, Mall mall, TableSet tables, double seconds)
         {
-            double t = Math.Max(0d, Math.Min(seconds, tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value));
+            double t = Math.Clamp(seconds, 0d, tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value);
             OfflineReport report = new OfflineReport { Seconds = t };
-
             if (t <= 0d)
             {
                 return report;
             }
 
-            // 축복은 떠날 때 남은 시간 비율만큼만 건다
-            Blessing blessing = state.Blessing;
-            double share = blessing.Active == null ? 0d : Math.Min(1d, blessing.Remaining / t);
-            Func<string, double> scale = effect => state.Scale(effect) / (1d + blessing.Boost(effect)) * (1d + blessing.Boost(effect) * share);
+            Dictionary<string, int> before = state.Items.ToDictionary(item => item.Key, item => item.Value);
+            BakeryArea bakery = mall.Bakery;
+            Delivery delivery = mall.Delivery;
+            int shipped = delivery.Shipped;
+            double revenue = delivery.Revenue;
+            PlazaConfigTable plaza = tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main);
             double trip = tables.Get<ConfigTable>(ConfigTable.k_OfflineTripSeconds).Value;
-            ClerkConfigTable clerkConfig = tables.Get<ClerkConfigTable>(ClerkConfigTable.k_Main);
-            double alarm = state.Relics.Value(RelicTable.k_Clock);
-            // 수다는 딴짓 시간이 아니라 대화가 끝나면 끝난다(상대에게 걸어가는 몫 + 줄 수 × 줄 간격의 평균)
-            double chat = clerkConfig.ChatDialogues.Count == 0 ? 0d : trip + clerkConfig.ChatDialogues.Select(id => tables.Get<DialogueTable>(id)).Average(d => d.Lines.Count * d.LineSeconds);
-            Func<Clerk, double> idle = clerk => IdleShare(clerk, clerkConfig, alarm, chat);
+            Dictionary<Clerk, double> idle = IdleTimes(mall, tables, trip, t);
+            List<Baker> bakers = new List<Baker>();
+            List<Farmer> farmers = new List<Farmer>();
 
-            // 농장: 층마다 점원이 갈아 둔 밭을 돌며 거둔다(초당 거두는 밭 수)
-            Dictionary<string, double> made = new Dictionary<string, double>();
-            double bonuses = 0d;
-            FarmConfigTable farmConfig = tables.Get<FarmConfigTable>(FarmConfigTable.k_Main);
-            double basket = state.Relics.Value(RelicTable.k_Basket);
-
-            foreach (FarmArea farm in mall.Farms)
+            foreach (Clerk clerk in mall.Payroll.Clerks)
             {
-                Clerk clerk = farm.ClerkOf(farm.Barn);
-                CropTable crop = clerk == null ? null : tables.GetAll<CropTable>().FirstOrDefault(c => c.Id == clerk.Product);
+                if (clerk.Thing is OvenInteractable oven)
+                {
+                    bakers.Add(new Baker(oven, clerk, trip + idle[clerk]));
+                }
+                else if (clerk.Thing is BarnInteractable barn)
+                {
+                    farmers.Add(new Farmer(barn.Farm, tables.Get<CropTable>(clerk.Product), trip + idle[clerk]));
+                }
+            }
 
-                if (crop == null)
+            // 축복이 끝나는 시점에 속도와 단가를 다시 읽는다. 판매와 납품이 겹치면 손님 먼저.
+            double customers = mall.OfflineOrderProgress;
+            Dictionary<BreadTable, double> weights = new Dictionary<BreadTable, double>();
+            double blessed = Math.Min(t, state.Blessing.Remaining);
+            Run(blessed);
+            Run(t - blessed);
+            mall.OfflineOrderProgress = customers;
+
+            void Run(double duration)
+            {
+                if (duration <= 0d)
+                {
+                    return;
+                }
+
+                // 비율을 초로 되돌릴 때 생기는 잔차를 틱으로 재시도하지 않는다. 횟수와 시각을 먼저 정한다.
+                double rate = SalesRate(bakery, plaza, idle, out double tipChance);
+                double start = customers;
+                customers += duration * rate;
+                int orders = (int)Math.Floor(customers + 1e-10d);
+                customers = Math.Max(0d, customers - orders);
+                double offset = delivery.Elapsed;
+                int trips = delivery.AdvanceClock(duration);
+                double period = trips > 0 ? mall.Village.Config.DeliverySeconds : 0d;
+                int order = 1;
+                int cart = 1;
+                double elapsed = 0d;
+                while (elapsed < duration)
+                {
+                    double checkout = order <= orders ? Math.Min(duration, (order - start) / rate) : double.PositiveInfinity;
+                    double shipping = cart <= trips ? Math.Min(duration, cart * period - offset) : double.PositiveInfinity;
+                    double next = Math.Min(duration, Math.Min(checkout, shipping));
+                    foreach (Farmer farmer in farmers)
+                    {
+                        next = Math.Min(next, farmer.NextHarvest);
+                    }
+
+                    double dt = next - elapsed;
+                    foreach (Baker baker in bakers)
+                    {
+                        baker.Work(dt);
+                    }
+
+                    foreach (Farmer farmer in farmers)
+                    {
+                        farmer.Work(dt, next);
+                    }
+
+                    if (next == checkout)
+                    {
+                        report.Sales += Sell(bakery, weights, tipChance);
+                        order++;
+                    }
+
+                    if (next == shipping)
+                    {
+                        delivery.Ship();
+                        cart++;
+                    }
+
+                    elapsed = next;
+                }
+
+                foreach (OvenInteractable oven in bakery.Ovens.Where(o => bakery.ClerkOf(o) == null))
+                {
+                    oven.Tick(duration);
+                }
+
+                foreach (FarmArea farm in mall.Farms.Where(f => f.ClerkOf(f.Barn) == null))
+                {
+                    foreach (PlotInteractable plot in farm.Plots)
+                    {
+                        plot.Tick(duration);
+                    }
+                }
+
+                state.Blessing.Tick(duration);
+                foreach (Farmer farmer in farmers)
+                {
+                    farmer.NextHarvest -= duration;
+                }
+            }
+
+            report.Shipped = delivery.Shipped - shipped;
+            report.Revenue = delivery.Revenue - revenue;
+            report.Sales = Math.Round(report.Sales) + report.Revenue;
+            foreach (KeyValuePair<string, int> item in state.Items)
+            {
+                before.TryGetValue(item.Key, out int count);
+                if (item.Value != count)
+                {
+                    report.Items[item.Key] = item.Value - count;
+                }
+            }
+
+            // 월급은 판 돈 안에서 한 번만. 온라인 월급날에는 남은 시간부터 이어 간다.
+            Payroll payroll = mall.Payroll;
+            int paydays = t < payroll.UntilPayday ? 0 : 1 + (int)Math.Floor((t - payroll.UntilPayday) / payroll.Period);
+            report.Wages = Math.Min(report.Sales, paydays * payroll.Clerks.Sum(clerk => clerk.Wage));
+            payroll.UntilPayday += paydays * payroll.Period - t;
+            state.AddCoins(report.Coins);
+
+            RelicMerchant merchant = mall.Plaza.Merchant;
+            double until = merchant.UntilNext - t;
+            merchant.Restore(until > 0d ? until : plaza.MerchantEvery - (-until % plaza.MerchantEvery));
+            bakery.Evaluation.Cooldown = Math.Max(0d, bakery.Evaluation.Cooldown - t);
+            return report;
+        }
+
+        private static double SalesRate(BakeryArea bakery, PlazaConfigTable plaza, Dictionary<Clerk, double> idle, out double tipChance)
+        {
+            ZooState state = bakery.Wallet;
+            double demand = state.Scale(BlessingTable.k_Visitors) / plaza.ArrivalSeconds * (1d - plaza.BrowseChance);
+            double checkout = 0d;
+            double tips = 0d;
+            foreach (CounterInteractable counter in bakery.Counters)
+            {
+                Clerk clerk = bakery.ClerkOf(counter);
+                if (clerk == null)
                 {
                     continue;
                 }
 
-                double harvests = farm.Plots.Count(p => p.IsTilled) / (crop.GrowSeconds / scale(BlessingTable.k_Grow) + trip + idle(clerk));
-                Add(made, crop.Item, harvests * (crop.Yield + basket));
-                bonuses += harvests * farmConfig.BonusChance * (1d + blessing.Boost(BlessingTable.k_Bonus) * share);
+                double speed = counter.UpgradeValue(counter.UpgradeLevel) * state.Scale(BlessingTable.k_Checkout) * clerk.Boost(TraitTable.k_Speed);
+                double rate = 1d / (bakery.Config.CheckoutSeconds / speed + idle[clerk]);
+                checkout += rate;
+                tips += rate * Math.Min(1d, state.Stars.TipChance(bakery.Id) * clerk.Boost(TraitTable.k_Tip));
             }
 
-            // 빵집: 손님(광장에서 가게로 오는 몫) · 계산 점원 · 오븐 점원(빵마다)
-            BakeryArea bakery = mall.Bakery;
-            PlazaConfigTable plazaConfig = tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main);
-            double demand = scale(BlessingTable.k_Visitors) / plazaConfig.ArrivalSeconds * (1d - plazaConfig.BrowseChance);
-            double checkout = 0d;
+            tipChance = checkout > 0d ? tips / checkout : 0d;
+            return bakery.IsOpen ? Math.Min(demand, checkout) : 0d;
+        }
 
-            foreach (CounterInteractable counter in bakery.Counters)
+        // 진열한 빵의 비중만 쌓아 가장 밀린 빵부터 하나씩 판다. 품절된 동안 주문을 쌓지 않는다.
+        private static double Sell(BakeryArea bakery, Dictionary<BreadTable, double> weights, double tipChance)
+        {
+            BreadTable chosen = null;
+            double total = 0d;
+            foreach (BreadTable bread in bakery.UnlockedBreads)
             {
-                Clerk clerk = bakery.ClerkOf(counter);
-
-                if (clerk != null)
+                if (bakery.StockOf(bread) == 0)
                 {
-                    checkout += 1d / (bakery.Config.CheckoutSeconds / (counter.UpgradeValue(counter.UpgradeLevel) * scale(BlessingTable.k_Checkout)) + idle(clerk));
+                    continue;
+                }
+
+                weights.TryGetValue(bread, out double score);
+                weights[bread] = score + bread.Weight;
+                total += bread.Weight;
+                if (chosen == null || weights[bread] > weights[chosen])
+                {
+                    chosen = bread;
                 }
             }
 
-            Dictionary<BreadTable, double> supply = new Dictionary<BreadTable, double>();
-
-            foreach (OvenInteractable oven in bakery.Ovens)
+            if (chosen == null)
             {
-                Clerk clerk = bakery.ClerkOf(oven);
-                BreadTable bread = clerk == null ? null : bakery.UnlockedBreads.FirstOrDefault(b => b.Id == clerk.Product);
-
-                if (bread != null)
-                {
-                    double bake = bread.BakeSeconds / (oven.UpgradeValue(oven.UpgradeLevel) * scale(BlessingTable.k_Bake));
-                    supply[bread] = (supply.TryGetValue(bread, out double s) ? s : 0d) + bread.BatchSize / (bake + trip + idle(clerk));
-                }
+                return 0d;
             }
 
-            double cap = Math.Min(demand, checkout);
-            // 빵마다 1초에 파는 개수: 손님은 빵을 비중으로 고르고 모자라면 다른 빵을 산다(2026-10-09 밸런스방: 굽는 몫대로 나누면 빵이 여럿일 때 30~40% 적게 셌다)
-            Dictionary<BreadTable, double> sells = Split(cap, supply);
-
-            // 재료: 쓰는 속도가 거두는 속도보다 빠른 재료는 바닥나는 때(firstOut)부터 거두는 만큼만(gain/use배) 굽는다 → 재료마다 구울 수 있는 초
-            Dictionary<string, double> used = new Dictionary<string, double>();
-
-            foreach (KeyValuePair<BreadTable, double> pair in sells)
+            weights[chosen] -= total;
+            bakery.Shelves.First(shelf => shelf.Bread == chosen).TryPick();
+            double price = CounterInteractable.UnitPrice(bakery, chosen);
+            if (bakery.Wallet.Relics.CountSale())
             {
-                foreach (IngredientData ingredient in pair.Key.Ingredients)
-                {
-                    Add(used, ingredient.Item, pair.Value / pair.Key.BatchSize * ingredient.Count);
-                }
+                price *= 2d;
             }
 
-            Dictionary<string, double> lasts = new Dictionary<string, double>();
+            return price + tipChance * Math.Max(1d, Math.Round(price * bakery.Evaluation.Config.TipRate));
+        }
 
-            foreach (KeyValuePair<string, double> pair in used)
+        private sealed class Baker
+        {
+            private readonly OvenInteractable m_oven;
+            private readonly BreadTable m_bread;
+            private readonly double m_trip;
+            private readonly Clerk m_clerk;
+            private double m_wait;
+
+            public Baker(OvenInteractable oven, Clerk clerk, double trip)
             {
-                double gain = made.TryGetValue(pair.Key, out double g) ? g : 0d;
-
-                if (pair.Value > gain)
-                {
-                    double firstOut = Math.Min(t, state.Count(pair.Key) / (pair.Value - gain));
-                    lasts[pair.Key] = firstOut + gain / pair.Value * (t - firstOut);
-                }
+                m_oven = oven;
+                m_bread = oven.Bakery.Tables.Get<BreadTable>(clerk.Product);
+                m_trip = trip;
+                m_clerk = clerk;
             }
 
-            // 빵은 제 재료 중 가장 먼저 바닥나는 것까지만 굽는다(2026-10-08 밸런스방: 딸기가 0이면 케이크 오븐뿐 아니라 식빵 오븐까지 0이던 것)
-            Dictionary<BreadTable, double> baking = sells.Keys.ToDictionary(bread => bread, bread => bread.Ingredients.Select(i => lasts.TryGetValue(i.Item, out double s) ? s : t).DefaultIfEmpty(t).Min());
-            // 재료가 떨어지는 빵은 구울 수 있는 만큼(평균), 아닌 빵은 오븐만큼 안에서 다시 나눈다: 떨어진 빵을 찾던 손님이 다른 빵을 산다
-            sells = Split(cap, supply.ToDictionary(pair => pair.Key, pair => baking[pair.Key] < t ? sells[pair.Key] * baking[pair.Key] / t : pair.Value));
-            double madeCount = sells.Values.Sum() * t;
-            int stock = bakery.Shelves.Sum(shelf => shelf.Stock);
-            double stockValue = bakery.Shelves.Sum(shelf => shelf.Bread == null ? 0d : shelf.Bread.Price * shelf.Stock);
-            double sold = Math.Min(cap * t, stock + madeCount);
-            int fromStock = (int)Math.Min(stock, Math.Floor(sold));
-            double madePrice = madeCount > 0d ? sells.Sum(pair => pair.Key.Price * pair.Value) * t / madeCount : 0d;
-            double value = (stock > 0 ? fromStock * stockValue / stock : 0d) + (sold - fromStock) * madePrice;
+            public void Work(double dt)
+            {
+                BakeryArea bakery = m_oven.Bakery;
+                while (dt > 0d)
+                {
+                    double wait = Math.Min(dt, m_wait);
+                    dt -= wait;
+                    m_wait -= wait;
+                    if (dt <= 0d)
+                    {
+                        return;
+                    }
 
-            // 값 배수 · 주판(N번째마다 ×2) · 팁 기대값
-            double abacus = state.Relics.Value(RelicTable.k_Abacus);
-            StarConfigTable stars = state.Stars.Config(bakery.Id);
-            double tip = stars == null ? 0d : state.Stars.TipChance(bakery.Id) * stars.TipRate;
-            report.Sales = Math.Round(value * scale(BlessingTable.k_Price) * (abacus > 0d ? 1d + 1d / abacus : 1d) * (1d + tip));
+                    if (m_clerk.Worker.Hands.Count > 0)
+                    {
+                        if (!m_clerk.TryStockCarriedBread())
+                        {
+                            return;
+                        }
 
-            // 월급날: 지나간 날 수만큼, 판 돈 안에서만
+                        m_wait = m_trip;
+                        continue;
+                    }
+
+                    if (m_oven.IsEmpty && !m_oven.TryLoad(m_bread))
+                    {
+                        return;
+                    }
+
+                    if (m_oven.Ready == 0)
+                    {
+                        double bake = m_oven.Remaining / m_oven.Speed;
+                        m_oven.Tick(dt);
+                        if (m_oven.Ready == 0)
+                        {
+                            return;
+                        }
+
+                        dt -= bake;
+                    }
+
+                    BreadTable bread = m_oven.Bread;
+                    ShelfInteractable shelf = bakery.Shelves.FirstOrDefault(s => s.HasRoomFor(bread));
+                    if (shelf == null && (bakery.StockOf(bread) == 0 || !bakery.Ovens.Any(o => bakery.ClerkOf(o) is Clerk c &&
+                        c.Product != bread.Id && bakery.Shelves.All(s => s.Bread?.Id != c.Product))))
+                    {
+                        shelf = bakery.Shelves.FirstOrDefault(s => s.Bread == null);
+                    }
+
+                    if (shelf == null)
+                    {
+                        return;
+                    }
+
+                    int count = m_oven.Take(Math.Min(m_clerk.Worker.Hands.Capacity, shelf.Capacity - shelf.Stock));
+                    shelf.Put(bread, count);
+                    m_wait = m_trip;
+                }
+            }
+        }
+
+        private sealed class Farmer
+        {
+            private readonly FarmArea m_farm;
+            private readonly CropTable m_crop;
+            private readonly double m_trip;
+            private readonly ZooState m_wallet;
+
+            public double NextHarvest { get; set; }
+
+            public Farmer(FarmArea farm, CropTable crop, double trip)
+            {
+                m_farm = farm;
+                m_crop = crop;
+                m_trip = trip;
+                m_wallet = farm.Wombat.Worker.Wallet;
+                NextHarvest = trip;
+            }
+
+            public void Work(double dt, double now)
+            {
+                foreach (PlotInteractable plot in m_farm.Plots)
+                {
+                    plot.Tick(dt);
+                    if (NextHarvest > now || !plot.IsTilled)
+                    {
+                        continue;
+                    }
+
+                    if (plot.IsRipe)
+                    {
+                        plot.Harvest(m_wallet, m_farm.Random, true);
+                    }
+
+                    if (plot.IsEmpty)
+                    {
+                        plot.Plant(m_crop, m_wallet.TrySpendItem(m_farm.Config.ManureItem, 1));
+                    }
+                }
+
+                if (NextHarvest <= now)
+                {
+                    double grow = m_farm.Plots.Where(p => !p.IsEmpty).Select(p => p.Remaining).DefaultIfEmpty(double.PositiveInfinity).Min();
+                    NextHarvest = now + m_trip + grow / m_wallet.Scale(BlessingTable.k_Grow);
+                }
+            }
+        }
+
+        private static Dictionary<Clerk, double> IdleTimes(Mall mall, TableSet tables, double trip, double t)
+        {
+            ClerkConfigTable config = tables.Get<ClerkConfigTable>(ClerkConfigTable.k_Main);
+            double alarm = mall.Bakery.Wallet.Relics.Value(RelicTable.k_Clock);
+            double rest = mall.Village == null ? 1d : 1d + mall.Village.DecorCount * mall.Village.Config.RestBonus;
+            double chat = config.ChatDialogues.Count == 0 ? 0d : trip + config.ChatDialogues.Select(id => tables.Get<DialogueTable>(id)).Average(d => d.Lines.Count * d.LineSeconds);
+            Dictionary<Clerk, double> chances = mall.Payroll.Clerks.ToDictionary(c => c, c => IdleChance(mall, c, config, t));
+            Dictionary<Clerk, double> idle = new Dictionary<Clerk, double>();
+
+            foreach (Clerk clerk in chances.Keys)
+            {
+                double seconds = config.IdleSecondsMin + (config.IdleSecondsMax - config.IdleSecondsMin) * (100 - clerk.Skill) / 100d;
+                seconds = alarm > 0d ? Math.Min(seconds, alarm) : seconds;
+                double chatShare = clerk.Home.Clerks.Count > 1 ? config.ChatChance : 0d;
+                // 옆 점원이 수다에 부르면 멍·산책은 그 자리에서 끝난다. 중간에 불려 남은 절반을 대화로 대신한다.
+                double invited = chatShare * clerk.Home.Clerks.Where(c => c != clerk).Select(c => chances[c]).DefaultIfEmpty().Average();
+                double outing = clerk.Home.CanLeave ? config.OutingChance : 0d;
+                double interrupted = (1d - chatShare - outing) * invited * (seconds * 0.5d - chat);
+                double outside = Math.Max(0d, seconds - trip) * outing;
+                idle[clerk] = chances[clerk] * ((1d - chatShare) * seconds + chatShare * chat - interrupted - outside + outside / rest);
+            }
+
+            return idle;
+        }
+
+        // 부탁 기한이 지날 때마다 기분이 나빠진다. 저장한 부탁은 남은 시간부터, 새 부탁은 월급날부터 센다.
+        // 편지와 기분 자체는 건드리지 않고 정산에 쓸 평균 확률만 구한다.
+        private static double IdleChance(Mall mall, Clerk clerk, ClerkConfigTable config, double t)
+        {
+            double chance = Math.Min(1d, (100 - clerk.Skill) / 100d * clerk.Boost(TraitTable.k_Idle) * clerk.Mood);
+            if (chance == 0d || clerk.Thing.Table.Upgrade == null || clerk.Thing.UpgradeLevel > 0)
+            {
+                return chance;
+            }
+
             Payroll payroll = mall.Payroll;
-            int paydays = t < payroll.UntilPayday ? 0 : 1 + (int)Math.Floor((t - payroll.UntilPayday) / payroll.Period);
-            double wages = paydays * payroll.Clerks.Sum(clerk => clerk.Wage);
-            report.Wages = Math.Min(wages, report.Sales);
-            payroll.UntilPayday += paydays * payroll.Period - t;
-
-            // 재료 · 반짝돌을 넣고 빼고, 판 재고를 진열대에서 뺀다
-            foreach (string item in made.Keys.Union(used.Keys).ToList())
+            double deadline = mall.Requests.Of(clerk)?.Left ?? payroll.UntilPayday + (config.RequestAfterPaydays - 1) * payroll.Period + config.RequestSeconds;
+            double interval = Math.Ceiling(config.RequestSeconds / payroll.Period) * payroll.Period;
+            double total = 0d;
+            double start = 0d;
+            while (deadline < t && chance < 1d)
             {
-                double gain = made.TryGetValue(item, out double g) ? g * t : 0d;
-                double use = sells.Sum(pair => pair.Value * t / pair.Key.BatchSize * pair.Key.Ingredients.Where(i => i.Item == item).Sum(i => i.Count));
-                AddItem(state, report, item, (int)Math.Max(-state.Count(item), Math.Round(gain - use)));
+                total += (deadline - start) * chance;
+                start = deadline;
+                deadline += interval;
+                chance = Math.Min(1d, chance * config.RequestSulk);
             }
 
-            AddItem(state, report, farmConfig.BonusItem, (int)Math.Round(bonuses * t));
-            state.AddCoins(report.Coins);
-            Pick(bakery, fromStock);
-
-            // 시간: 축복 · 행상 · 평가 쉬는 시간, 점원 없는 오븐 · 밭은 그대로 흐른다(점원 자리는 위에서 셈했다)
-            blessing.Tick(t);
-            RelicMerchant merchant = mall.Plaza.Merchant;
-            double until = merchant.UntilNext - t;
-            merchant.Restore(until > 0d ? until : plazaConfig.MerchantEvery - (-until % plazaConfig.MerchantEvery));
-            bakery.Evaluation.Cooldown = Math.Max(0d, bakery.Evaluation.Cooldown - t);
-
-            foreach (OvenInteractable oven in bakery.Ovens.Where(o => bakery.ClerkOf(o) == null))
-            {
-                oven.Tick(t);
-            }
-
-            foreach (FarmArea farm in mall.Farms.Where(f => f.ClerkOf(f.Barn) == null))
-            {
-                foreach (PlotInteractable plot in farm.Plots)
-                {
-                    plot.Tick(t);
-                }
-            }
-
-            return report;
-        }
-
-        // 점원 한 바퀴에 붙는 평균 딴짓 초 = 확률 × 평균 시간(알람 시계가 있으면 그 상한). 같은 곳에 다른 점원이 있으면 chatChance만큼은 수다 시간.
-        // ponytail: 남이 걸어온 수다로 멈추는 몫은 뺐다(2026-10-04 시뮬 대조에서 수 % 안)
-        private static double IdleShare(Clerk clerk, ClerkConfigTable config, double alarm, double chat)
-        {
-            double chance = (100 - clerk.Skill) / 100d;
-            double seconds = config.IdleSecondsMin + (config.IdleSecondsMax - config.IdleSecondsMin) * chance;
-            seconds = alarm > 0d ? Math.Min(seconds, alarm) : seconds;
-            double chatShare = clerk.Home.Clerks.Count > 1 ? config.ChatChance : 0d;
-            return chance * ((1d - chatShare) * seconds + chatShare * chat);
-        }
-
-        // 손님 몫(1초에 total명)을 빵 비중대로 나누되 빵마다 caps(1초에 개수)를 넘지 않게. 넘친 손님은 남은 빵을 비중대로 고른다
-        private static Dictionary<BreadTable, double> Split(double total, Dictionary<BreadTable, double> caps)
-        {
-            Dictionary<BreadTable, double> sells = new Dictionary<BreadTable, double>(caps);
-            List<BreadTable> open = caps.Keys.ToList();
-
-            while (open.Count > 0)
-            {
-                double weights = open.Sum(bread => (double)bread.Weight);
-                double left = total - caps.Keys.Except(open).Sum(bread => sells[bread]);
-                BreadTable full = open.FirstOrDefault(bread => caps[bread] <= left * bread.Weight / weights);
-
-                if (full == null)
-                {
-                    open.ForEach(bread => sells[bread] = left * bread.Weight / weights);
-                    break;
-                }
-
-                open.Remove(full);
-            }
-
-            return sells;
-        }
-
-        private static void Add(Dictionary<string, double> rates, string item, double rate)
-        {
-            rates[item] = (rates.TryGetValue(item, out double r) ? r : 0d) + rate;
-        }
-
-        private static void AddItem(ZooState state, OfflineReport report, string item, int count)
-        {
-            if (count == 0)
-            {
-                return;
-            }
-
-            if (count > 0)
-            {
-                state.AddItem(item, count);
-            }
-            else
-            {
-                state.TrySpendItem(item, -count);
-            }
-
-            report.Items[item] = (report.Items.TryGetValue(item, out int c) ? c : 0) + count;
-        }
-
-        private static void Pick(BakeryArea bakery, int count)
-        {
-            foreach (ShelfInteractable shelf in bakery.Shelves)
-            {
-                while (count > 0 && shelf.TryPick())
-                {
-                    count--;
-                }
-            }
+            return (total + (t - start) * chance) / t;
         }
     }
 }

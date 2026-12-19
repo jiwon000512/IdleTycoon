@@ -293,7 +293,7 @@ namespace ZooTycoon.UI
             m_summaryRight.text = summaryRight ?? string.Empty;
             m_summaryValue.text = summaryValue ?? string.Empty;
             m_summaryRow.gameObject.SetActive(summaryLeft != null || summaryRight != null);
-            m_foot.gameObject.SetActive(footButton == null);
+            m_foot.gameObject.SetActive(foot != null);
             m_foot.text = foot ?? string.Empty;
             m_footButton.gameObject.SetActive(footButton != null);
             m_footButtonLabel.text = footButton ?? string.Empty;
@@ -333,8 +333,8 @@ namespace ZooTycoon.UI
         // 스크롤은 목록이 다른 것(모드 · 탭 · 줄 수)으로 바뀔 때만 맨 위로 — 점원 상태가 바뀌어 같은 목록을 다시 그릴 때 위로 튀던 것(2026-10-12 사용자)
         private void SetListHeight(int rows, string key)
         {
-            int shown = Mathf.Clamp(rows, 1, k_VisibleRows);
-            float list = shown * m_rowHeight + (shown - 1) * m_rowGap;
+            int shown = Mathf.Min(rows, k_VisibleRows);
+            float list = shown * m_rowHeight + Mathf.Max(0, shown - 1) * m_rowGap;
             m_panel.sizeDelta = new Vector2(m_panel.sizeDelta.x, m_chrome + list + m_viewportBottom);
 
             if (key != m_listKey)

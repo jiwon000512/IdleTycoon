@@ -45,6 +45,9 @@ namespace ZooTycoon.Core
 
         public int Id { get; }
         public VisitorTable Look { get; }
+        // 계단에서 나와 귀가할 때까지 광장과 가게가 같은 주민을 이어받는다.
+        public Resident Resident { get; }
+        internal bool ExtraVisit { get; }
         public VisitorPhase Phase { get; protected set; }
         // 나오기·나가기 톡 뛰기 진행(0~1)
         public double HopProgress { get; private set; }
@@ -78,10 +81,12 @@ namespace ZooTycoon.Core
         // 집기·두리번·머물기·톡 뛰기의 남은 초
         protected double Timer { get; set; }
 
-        protected Visitor(int id, VisitorTable look, Vector2 position, TableSet tables)
+        protected Visitor(int id, VisitorTable look, Vector2 position, TableSet tables, Resident resident = null, bool extraVisit = false)
         {
             Id = id;
             Look = look;
+            Resident = resident;
+            ExtraVisit = extraVisit;
             Mover = new Mover(position, Facing.Down);
             Bubble = new BubbleState(tables);
             WalkSpeed = tables.Get<ConfigTable>(ConfigTable.k_WalkSpeed).Value;

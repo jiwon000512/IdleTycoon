@@ -84,26 +84,43 @@ namespace ZooTycoon.Core
             OnChanged();
         }
 
+        public static int Yield(ZooState wallet, CropTable crop)
+        {
+            Village village = wallet.Village;
+            return crop.Yield + (village?.Count > 0 ? village.TotalUpgrades * village.Config.HarvestStep : 0);
+        }
+
         // 익은 작물을 거둬 창고에 넣는다(빈 밭이 된다). 덤은 bonusChance(× 석상 반짝 축복, 거름 준 밭은 × manureBonusScale)로 하나.
         // 설계 31 이삭 바구니를 끼웠으면 그 확률로 작물 +1
         public void Harvest(ZooState wallet, IRandom random)
+        {
+            Harvest(wallet, random, false);
+        }
+
+        internal void Harvest(ZooState wallet, IRandom random, bool offline)
         {
             CropTable crop = Crop;
             FarmConfigTable config = Farm.Config;
             double chance = config.BonusChance * (1d + wallet.Blessing.Boost(BlessingTable.k_Bonus));
             bool bonus = random.NextDouble() < chance * (IsFertilized ? config.ManureBonusScale : 1d);
             double basket = wallet.Relics.Value(RelicTable.k_Basket);
-            int count = crop.Yield + (basket > 0d && random.NextDouble() < basket ? 1 : 0);
+            int count = Yield(wallet, crop) + (basket > 0d && random.NextDouble() < basket ? 1 : 0);
             Crop = null;
             IsFertilized = false;
             wallet.AddItem(crop.Item, count);
             OnChanged();
-            Area.Bus.Publish(new Events.Harvested(this, crop, count));
+            if (!offline)
+            {
+                Area.Bus.Publish(new Events.Harvested(this, crop, count));
+            }
 
             if (bonus)
             {
                 wallet.AddItem(config.BonusItem, 1);
-                Area.Bus.Publish(new Events.BonusFound(this, config.BonusItem, 1));
+                if (!offline)
+                {
+                    Area.Bus.Publish(new Events.BonusFound(this, config.BonusItem, 1));
+                }
             }
         }
 

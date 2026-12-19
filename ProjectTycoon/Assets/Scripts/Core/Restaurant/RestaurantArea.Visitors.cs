@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace ZooTycoon.Core
@@ -16,11 +17,36 @@ namespace ZooTycoon.Core
         public bool CanAdmit => IsOpen && m_visitors.Count < Config.MaxCustomers;
         public bool HasFreeSeat => FindSeat(out _, out _);
 
-        public void Admit(VisitorTable look)
+        public void Admit(VisitorTable look) => Admit(look, null);
+
+        internal void Admit(VisitorTable look, PlazaVisitor from)
         {
-            RestaurantVisitor visitor = new RestaurantVisitor(++m_nextVisitorId, look, this);
+            RestaurantVisitor visitor = new RestaurantVisitor(++m_nextVisitorId, look, this, from);
             m_visitors.Add(visitor);
             Bus.Publish(new Events.RestaurantVisitorArrived(visitor));
+        }
+
+        internal DishTable FavoriteOf(Resident resident)
+        {
+            return resident == null ? null : Dishes.FirstOrDefault(dish => dish.Id == resident.Favorite);
+        }
+
+        // 단골은 좋아하는 회를 주문할 수 있는 가장 가까운 수조부터 찾는다.
+        internal TankInteractable TankFor(Vector2 from, DishTable favorite)
+        {
+            TankInteractable nearest = null;
+            if (favorite != null)
+            {
+                foreach (TankInteractable tank in m_tanks)
+                {
+                    if (tank.FreeOf(favorite) > 0 && (nearest == null || tank.DistanceTo(from) < nearest.DistanceTo(from)))
+                    {
+                        nearest = tank;
+                    }
+                }
+            }
+
+            return nearest ?? TankFor(from);
         }
 
         // 수조 앞 자리 중 아무도 잡지 않은 첫 자리. 다 찼으면 근처 빈 걷는 점

@@ -113,7 +113,8 @@ namespace ZooTycoon.UI
                 m_stat.Hide();
             }
 
-            m_buttonLabel.text = data.Button;
+            // 세로 단추의 두 낱말은 한 줄씩 놓는다.
+            m_buttonLabel.text = data.Button.Replace(' ', '\n');
             m_button.interactable = data.Enabled;
             m_emptyFrame.interactable = data.Enabled;
             gameObject.SetActive(true);

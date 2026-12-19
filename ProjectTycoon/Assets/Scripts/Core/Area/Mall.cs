@@ -24,6 +24,11 @@ namespace ZooTycoon.Core
         public RestaurantArea Restaurant { get; }
         public IReadOnlyList<WombatArea> Areas => m_areas;
         public Payroll Payroll { get; }
+        public Village Village { get; }
+        public Delivery Delivery { get; }
+        // 짧게 여러 번 접속해도 다음 주문까지 쌓인 비율을 잃지 않는다.
+        internal double OfflineOrderProgress { get; set; }
+        private readonly Regulars m_regulars;
         // 설계 54: 퀘스트 사슬 · 오늘의 일 · 「가기」 길잡이
         public QuestLog Quests { get; }
         public DailyBoard Missions { get; }
@@ -63,6 +68,13 @@ namespace ZooTycoon.Core
             m_bus = bus;
             Wombat = bakery.Wombat;
             Active = bakery;
+            Village = new Village(this);
+            bakery.Wallet.Village = Village;
+            m_areas.Add(Village.First);
+            m_areas.Add(Village.Second);
+            plaza.ConnectVillage(Village);
+            Delivery = new Delivery(this);
+            m_regulars = new Regulars(this);
             Payroll = new Payroll(m_areas, bakery.ClerkConfig, Wombat.Worker.Wallet, bus);
             bus.Subscribe<Events.Passed>(Bus_Passed);
             Guide = new Guide(this, bus);
@@ -77,6 +89,7 @@ namespace ZooTycoon.Core
         // 설계 59: 새 게임은 광장에서, 빵집 문은 닫힌 채(밀로 연다)
         public void StartNew()
         {
+            Village.Enabled = true;
             Bakery.CloseGate();
             Start(PlazaArea.k_Id);
         }
@@ -107,6 +120,8 @@ namespace ZooTycoon.Core
                 area.Tick(dt);
             }
 
+            m_regulars.Tick(dt);
+            Delivery.Tick(dt);
             Wombat.Worker.Wallet.Blessing.Tick(dt);
             Guide.Tick();
             Requests.Tick(dt);

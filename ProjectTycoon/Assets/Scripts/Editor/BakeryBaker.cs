@@ -689,6 +689,12 @@ namespace ZooTycoon.Editor
             Set(view, "m_traderBoat", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "trader_boat.png"));
             Set(view, "m_mooring", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "mooring.png"));
             Set(view, "m_shoreHome", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "shore_home.png"));
+            Set(view, "m_homeBoard", AssetDatabase.LoadAssetAtPath<Sprite>(k_SpriteDir + "shelf_sign.png"));
+            Set(view, "m_homePaper", AssetDatabase.LoadAssetAtPath<Sprite>(k_SpriteDir + "judge_mark.png"));
+            Set(view, "m_homeStair", AssetDatabase.LoadAssetAtPath<Sprite>(k_FarmDir + "stairs_down.png"));
+            Set(view, "m_homeShadow", AssetDatabase.LoadAssetAtPath<Sprite>(k_ShadowPath));
+            Set(view, "m_cartCrate", AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "crate.png"));
+            Set(view, "m_cartWheel", AssetDatabase.LoadAssetAtPath<Sprite>(k_SpriteDir + "oven_timer_00.png"));
             Set(view, "m_shoreLamp", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "shore_lamp.png"));
             Set(view, "m_springHead", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "spring_head.png"));
             Set(view, "m_traderStall", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "trader_stall.png"));

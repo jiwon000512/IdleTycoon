@@ -82,6 +82,7 @@ namespace ZooTycoon.World
         private float m_shadowAlpha;
         private Vector3 m_shadowAt;
         private bool m_carrying;
+        private SpriteRenderer m_secondBread;
         private bool m_flying;
         private Facing m_facing = Facing.Down;
         private bool m_carryOnHead;
@@ -205,9 +206,20 @@ namespace ZooTycoon.World
         }
 
         // 집기: 빵 그림이 진열대(from, 월드)에서 드는 자리로 날아와 계산할 때까지 든다
-        public void Pick(Sprite bread, Vector3 from)
+        public void Pick(Sprite bread, Vector3 from, int quantity)
         {
             m_carry.sprite = bread;
+            // 봉지는 빵 두 개를 포개 보인다. 한 개만 남은 진열대에서는 한 개만 든다.
+            if (quantity > 1)
+            {
+                m_secondBread = new GameObject("SecondBread").AddComponent<SpriteRenderer>();
+                m_secondBread.transform.SetParent(m_carry.transform, false);
+                m_secondBread.transform.localPosition = new Vector3(-7f, 6f, 0f) * k_Cell;
+                m_secondBread.sharedMaterial = m_carry.sharedMaterial;
+                m_secondBread.sortingLayerID = m_carry.sortingLayerID;
+                m_secondBread.sprite = bread;
+            }
+
             m_carrying = true;
             StartCoroutine(FlyRoutine(from));
         }
@@ -321,6 +333,12 @@ namespace ZooTycoon.World
             }
 
             m_carry.enabled = m_carrying;
+            if (m_secondBread != null)
+            {
+                m_secondBread.enabled = m_carrying;
+                m_secondBread.sortingOrder = m_carry.sortingOrder - 1;
+                m_secondBread.color = m_carry.color;
+            }
         }
 
         // 상자는 글 없이 최소 폭(그림이 들어가는 만큼), 그림은 글 자리(상자 가운데)

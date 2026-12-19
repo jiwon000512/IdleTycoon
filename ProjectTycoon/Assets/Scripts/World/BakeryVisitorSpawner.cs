@@ -88,7 +88,7 @@ namespace ZooTycoon.World
         {
             if (Mine(e.Visitor))
             {
-                m_units[e.Visitor].Pick(m_frames.Get(e.Visitor.Bread.Sprite)[0], m_view.ShelfIconPosition(e.Visitor.Shelf));
+                m_units[e.Visitor].Pick(m_frames.Get(e.Visitor.Bread.Sprite)[0], m_view.ShelfIconPosition(e.Visitor.Shelf), e.Visitor.Quantity);
             }
         }
 

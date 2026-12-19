@@ -27,6 +27,7 @@ namespace ZooTycoon.UI
         public bool CountEmpty;
         // 아래 줄: 시계 + 걸리는 초, 값 칩은 대신 코인 값(Cost, 모자라면 CostPoor)이고 해금 칩이면 자물쇠(Locked)도
         public string Seconds;
+        public bool Portrait;
         public string Cost;
         public bool CostPoor;
         public bool Locked;
@@ -88,6 +89,7 @@ namespace ZooTycoon.UI
         private readonly List<Button> m_chips = new List<Button>();
         private readonly List<Button> m_rows = new List<Button>();
         private Coroutine m_slide;
+        private bool m_closing;
         private float m_hiddenY;
         // 칩 큰 아이콘의 윗변 자리(프리팹 값)
         private float m_iconTop;
@@ -97,7 +99,7 @@ namespace ZooTycoon.UI
         public event Action<int> RowClicked;
         public event Action CloseRequested;
 
-        public bool IsVisible => m_panel.gameObject.activeSelf;
+        public bool IsVisible => m_panel.gameObject.activeSelf && !m_closing;
 
         private void Awake()
         {
@@ -134,7 +136,7 @@ namespace ZooTycoon.UI
                 if (sprite != null)
                 {
                     // 월드 스프라이트(한 칸 2px)를 UI 픽셀(화면 4px)에 맞춘다: 1칸 = 4 캔버스 px
-                    icon.rectTransform.sizeDelta = new Vector2(sprite.rect.width * 2f, sprite.rect.height * 2f);
+                    icon.rectTransform.sizeDelta = sprite.rect.size * (chip.Portrait ? 1f : 2f);
                 }
 
                 // 칩 시안 A: 레시피 줄이 없는 칩(작물)은 큰 아이콘을 이름 위 빈자리 가운데로 내린다(한 칸 4px 격자에 맞춰 위로 내림)
@@ -173,21 +175,25 @@ namespace ZooTycoon.UI
 
         public void Open()
         {
-            if (!m_panel.gameObject.activeSelf)
+            if (!IsVisible)
             {
+                // 닫는 중 다른 사물을 열면 내려가던 위치에서 다시 올린다.
+                float start = m_closing ? m_panel.anchoredPosition.y : m_hiddenY;
+                m_closing = false;
                 // 편집 모드에서 연 시트가 먼저 뜬 편집 패널 밑에 깔리지 않게 맨 앞으로(낚시판 보기의 대 사기)
                 transform.SetAsLastSibling();
                 m_dim.gameObject.SetActive(true);
                 m_panel.gameObject.SetActive(true);
-                Slide(m_hiddenY, 0f, k_OpenSeconds, false);
+                Slide(start, 0f, k_OpenSeconds, false);
                 SoundManager.Instance.Play(SoundTable.k_UiOpen);
             }
         }
 
         public void Close()
         {
-            if (m_panel.gameObject.activeSelf)
+            if (IsVisible)
             {
+                m_closing = true;
                 Slide(m_panel.anchoredPosition.y, m_hiddenY, k_CloseSeconds, true);
                 SoundManager.Instance.Play(SoundTable.k_UiClose);
             }
@@ -216,7 +222,7 @@ namespace ZooTycoon.UI
         private static void SetInfo(Transform info, SheetChip chip)
         {
             bool priced = chip.Cost != null;
-            info.Find("Clock").gameObject.SetActive(!priced);
+            info.Find("Clock").gameObject.SetActive(!priced && !chip.Portrait);
             info.Find("Seconds").gameObject.SetActive(!priced);
             info.Find("Lock").gameObject.SetActive(priced && chip.Locked);
             info.Find("CoinValue").gameObject.SetActive(priced);
@@ -306,6 +312,7 @@ namespace ZooTycoon.UI
 
             if (hideAfter)
             {
+                m_closing = false;
                 m_panel.gameObject.SetActive(false);
                 m_dim.gameObject.SetActive(false);
             }

@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace ZooTycoon.Core
+{
+    public sealed class VillageArea : WombatArea
+    {
+        public const string k_Id = "village";
+        public const string k_Hill = "hill";
+        public const int k_Lots = 3;
+        private readonly bool m_hill;
+
+        public Village Village { get; }
+        public override string Id => m_hill ? k_Hill : k_Id;
+        public BurrowShape.Result Ground { get; }
+        public BurrowNav Nav { get; }
+        public Vector2 Gate => new Vector2(0f, -2.2f);
+        public Vector2 Tunnel => new Vector2(0f, -10.2f);
+        public IReadOnlyList<HomeInteractable> Sites { get; }
+
+        protected override BurrowNav WombatNav => Nav;
+        protected override Vector2 Entrance => Gate;
+        protected override BurrowShape.Result Shape => Ground;
+        public override IReadOnlyList<IPlacedKind> ShopKinds => Array.Empty<IPlacedKind>();
+        protected override IEnumerable<IPlaced> PlacedThings => Array.Empty<IPlaced>();
+
+        internal VillageArea(Village village, BakeryArea bakery, bool hill)
+            : base(bakery.Tables, bakery.Random, bakery.Wombat, bakery.Bus)
+        {
+            Village = village;
+            m_hill = hill;
+            Ground = new CellMetrics(Tables).Build(BurrowGrid.Columns(2, 5).ToList());
+            List<NavRect> walls = new List<NavRect>();
+            List<HomeInteractable> sites = new List<HomeInteractable>();
+            InteractableTable table = Tables.Get<InteractableTable>(HomeInteractable.k_Id);
+            for (int i = 0; i < k_Lots; i++)
+            {
+                float x = i == 1 ? 1.55f : -1.55f;
+                float y = -4.25f - 2.22f * i;
+                sites.Add(new HomeInteractable(table, this, new Vector2(x, y), hill ? i + k_Lots : i));
+                walls.Add(new NavRect(x - 0.97f, y + 0.12f, x + 0.97f, y + 0.81f));
+            }
+
+            sites.Add(new HomeInteractable(table, this, new Vector2(1.78f, -3.65f), HomeInteractable.k_Book));
+            if (!hill)
+            {
+                sites.Add(new HomeInteractable(table, this, Tunnel, HomeInteractable.k_Tunnel));
+                Placed.Add(new PassageInteractable(Tables.Get<InteractableTable>(PassageInteractable.k_Door), this, Tunnel, k_Hill, true)
+                {
+                    Gate = () => Village.Connected,
+                });
+            }
+
+            Sites = sites;
+            Placed.AddRange(sites);
+            Placed.Add(new PassageInteractable(Tables.Get<InteractableTable>(PassageInteractable.k_Exit), this, Gate, hill ? k_Id : PlazaArea.k_Id));
+            Nav = new BurrowNav(Ground, walls);
+        }
+
+        protected override Vector2 EntranceFrom(WombatArea from) => from.Id == k_Hill ? Tunnel : Gate;
+        internal override bool IsPassage(Vector2 p) => p == Gate || p == Tunnel;
+        protected override bool CanPoopAt(Vector2 at) => false;
+        protected override void OnPoopsChanged() { }
+        protected override IPlacedKind KindOf(string kindId) => null;
+        protected override IPlaced Create(IPlacedKind kind, Vector2 at) => throw new NotSupportedException();
+        protected override void Destroy(IPlaced thing) => throw new NotSupportedException();
+        protected override void OnPlacementChanged() { }
+    }
+
+    public sealed class HomeInteractable : Interactable
+    {
+        public const string k_Id = "homestead";
+        public const int k_Book = -1;
+        public const int k_Tunnel = -2;
+        public int Index { get; }
+        public Vector2 Position { get; }
+        public Village Village => ((VillageArea)Area).Village;
+        public Resident Owner => Index >= 0 && Index < Village.Count ? Village.Residents[Index] : null;
+        public bool Available => Index != k_Tunnel || !Village.Connected;
+
+        internal HomeInteractable(InteractableTable table, VillageArea area, Vector2 position, int index) : base(table, area)
+        {
+            Index = index;
+            Position = position;
+        }
+
+        public override int TargetPriority => Index == k_Tunnel ? -1 : 0;
+        public override float DistanceTo(Vector2 p) => Available ? Vector2.Distance(p, Position) : float.MaxValue;
+        public override Vector2? GuidePoint(Vector2 from) => Position - new Vector2(0f, 0.45f);
+    }
+
+    public static partial class ActionFactory
+    {
+        private sealed class Settle : SheetAction
+        {
+            public Settle(ActionTable table) : base(table) { }
+            public override bool Accepts(Interactable target) => target is HomeInteractable;
+
+            public override IReadOnlyList<SheetOption> Options(Worker worker, Interactable target)
+            {
+                HomeInteractable home = (HomeInteractable)target;
+                Village village = home.Village;
+                List<SheetOption> options = new List<SheetOption>();
+                if (home.Index == HomeInteractable.k_Book)
+                {
+                    foreach (Resident neighbor in village.Roster)
+                    {
+                        options.Add(new SheetOption(neighbor.Id, village.Find(neighbor.Id) != null ? SheetOptionState.Enabled : SheetOptionState.Locked));
+                    }
+                }
+                else if (home.Index == HomeInteractable.k_Tunnel)
+                {
+                    double price = village.Config.TunnelCost;
+                    options.Add(new SheetOption(null, village.Count >= VillageArea.k_Lots && !village.Connected
+                        ? SheetOption.Afford(worker, price) : SheetOptionState.Locked, price));
+                }
+                else if (home.Owner != null)
+                {
+                    int level = home.Owner.Level;
+                    bool max = level >= village.Config.Improvements.Count;
+                    double price = max ? 0d : village.Config.Improvements[level];
+                    options.Add(new SheetOption(null, max ? SheetOptionState.Max : SheetOption.Afford(worker, price), price, level));
+                }
+                else if (village.Count == home.Index)
+                {
+                    double price = village.Config.Lots[home.Index].Cost;
+                    foreach (Resident neighbor in village.Waiting)
+                    {
+                        options.Add(new SheetOption(neighbor.Id, village.Ready(home.Index) ? SheetOption.Afford(worker, price) : SheetOptionState.Locked, price));
+                    }
+                }
+
+                return options;
+            }
+
+            public override bool TryChoose(Worker worker, Interactable target, string option)
+            {
+                if (!(target is HomeInteractable home) || !home.Available || !home.Area.WombatPresent
+                    || worker != home.Area.Wombat.Worker || !home.Area.IsInRange(home))
+                {
+                    return false;
+                }
+
+                if (home.Index == HomeInteractable.k_Tunnel)
+                {
+                    return option == null && home.Village.TryConnect();
+                }
+
+                if (home.Index == HomeInteractable.k_Book)
+                {
+                    return false;
+                }
+
+                return option == null ? home.Village.TryImprove(home.Index) : home.Village.TryMoveIn(home.Index, option);
+            }
+        }
+    }
+}
