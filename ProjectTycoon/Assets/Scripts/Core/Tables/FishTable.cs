@@ -8,6 +8,9 @@ namespace ZooTycoon.Core
     {
         // 낚으면 창고에 드는 재료(ItemTable)
         public string Item { get; set; }
+        // 낚시터와 수조에서 다른 물고기의 수영 그림을 함께 쓰는 경우 그 재료 id
+        public string SwimItem { get; set; }
+        public string SwimName => (SwimItem ?? Item) + "_swim";
         // 떼에서 나올 비중
         public double Spawn { get; set; }
         // 헤엄 속도(유닛/초)

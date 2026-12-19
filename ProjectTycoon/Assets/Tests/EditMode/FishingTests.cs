@@ -16,6 +16,9 @@ namespace ZooTycoon.Tests
         private const double k_Dt = 0.05;
         private const string k_Item = "fish_crucian";
         private const double k_Weight = 1.8;
+        private const string k_Spring = "spring_island";
+        private const string k_Lantern = "lantern_island";
+        private const double k_NibbleRoll = 0.6;
 
         private sealed class FixedRandom : IRandom
         {
@@ -270,8 +273,8 @@ namespace ZooTycoon.Tests
         [Test]
         public void Waiting_NibblesBeforeTheBite()
         {
-            Create(0.6);
-            double wait = BiteWaitFor(0.6);
+            Create(k_NibbleRoll);
+            double wait = BiteWaitFor(k_NibbleRoll);
             int nibbles = 0;
             m_bus.Subscribe<Events.Nibbled>(_ => nibbles++);
             Cast();
@@ -344,14 +347,19 @@ namespace ZooTycoon.Tests
             Run(m_mall.Wombat.DigSeconds + k_Dt);
         }
 
-        private void HookAt(Vector2 at, out Fish hooked)
+        private void CastAt(Vector2 at)
         {
-            Fish got = null;
-            IDisposable sub = m_bus.Subscribe<Events.Hooked>(e => got = e.Fish);
             m_mall.Wombat.Mover.Place(at);
             Run(k_Dt);
             Assert.That(m_fishing.Target, Is.SameAs(m_fishing.Water), "물가가 대상");
             Press(ActionTable.k_Cast);
+        }
+
+        private void HookAt(Vector2 at, out Fish hooked)
+        {
+            Fish got = null;
+            IDisposable sub = m_bus.Subscribe<Events.Hooked>(e => got = e.Fish);
+            CastAt(at);
             Run(BiteWait + k_Dt);
             Press(ActionTable.k_Strike);
             sub.Dispose();
@@ -540,8 +548,13 @@ namespace ZooTycoon.Tests
             Run(k_Dt);
             Assert.That(m_fishing.Target, Is.SameAs(crate), "상자가 물보다 먼저 대상");
             double coins = m_state.Coins;
+            int shards = m_state.Count(Config.ShardItem);
             int pulled = 0;
-            m_bus.Subscribe<Events.CratePulled>(_ => pulled++);
+            m_bus.Subscribe<Events.CratePulled>(e =>
+            {
+                Assert.That(e.HasShard, Is.True);
+                pulled++;
+            });
             Press(ActionTable.k_PullDebris);
             Assert.That(m_fishing.Pulling, Is.SameAs(crate), "상자에 줄을 걸었다");
             Run(k_Dt);
@@ -549,6 +562,7 @@ namespace ZooTycoon.Tests
             Tug(false);
             Assert.That(pulled, Is.EqualTo(1));
             Assert.That(m_state.Coins, Is.EqualTo(coins + Config.CrateCoins), "상자 코인");
+            Assert.That(m_state.Count(Config.ShardItem), Is.EqualTo(shards + 1), "상자 하나에 조각 하나");
             Assert.That(m_fishing.Crate, Is.Null, "상자는 사라진다");
             Assert.That(m_fishing.Things.OfType<CrateInteractable>(), Is.Empty);
             Assert.That(m_state.Count(k_Item), Is.EqualTo(TestTables.k_PlentyItems), "상자는 재료가 아니다");
@@ -654,16 +668,168 @@ namespace ZooTycoon.Tests
             Assert.That(m_state.Count(k_Item), Is.EqualTo(TestTables.k_PlentyItems), "손님 물고기는 창고에 안 든다");
         }
 
-        // 바위섬 좌대 손님은 다리를 건너가 앉는다
+        // ---------- 설계 68 온천섬과 등불섬 ----------
+
+        // 다리를 놓는 동작 시간 없이 첫 주기의 시작에 맞춘다.
+        private FishingIslandTable ReachIsland(string id)
+        {
+            FishingIslandTable island = m_tables.Get<FishingIslandTable>(id);
+            while (!m_fishing.Reached.Contains(island.Index))
+            {
+                Assert.That(m_fishing.ReachNextFree(), Is.True);
+            }
+
+            return island;
+        }
+
+        private Vector2 Bank(FishingIslandTable island, float x)
+        {
+            float back = (float)m_fishing.Water.Table.Range / 2f;
+            return new Vector2(x, m_fishing.Layout.LandOf(island.Index).YMin + back);
+        }
+
+        private void CastAtSpot(FishingIslandTable island, Vector2 point)
+        {
+            Assert.That(m_fishing.Layout.IsWater(point), Is.True);
+            Vector2 bank = Bank(island, point.X);
+            Assert.That(m_fishing.Layout.Nav.IsWalkable(bank), Is.True);
+            CastAt(bank);
+            Assert.That(m_fishing.BobberPoint(), Is.EqualTo(point), "표식과 실제 찌 자리");
+        }
+
         [Test]
-        public void Seat_OnIsland_CustomerCrossesTheBridge()
+        public void Bubble_StaysAtCenter_BitesEarlyWithoutNibbles_AndRepeatsFromArrival()
+        {
+            Create(k_NibbleRoll);
+            ReachIsland("drift_island");
+            Assert.That(m_fishing.BubbleSpot, Is.Null, "보이기만 하는 섬");
+            FishingIslandTable spring = ReachIsland(k_Spring);
+            FishingSpotData spot = spring.Spot;
+            Vector2 point = m_fishing.BubbleSpot.Value;
+            Assert.That(point.X, Is.EqualTo(Center(spring.Land.ToRect()).X));
+            Assert.That(m_fishing.LanternSpot, Is.Null);
+            Run(spot.Seconds - k_Dt);
+            Assert.That(m_fishing.BubbleSpot, Is.EqualTo(point));
+            ReachIsland(k_Lantern);
+            Run(2 * k_Dt);
+            Assert.That(m_fishing.BubbleSpot, Is.Null, "새 다리를 놓아도 거품 주기는 그대로");
+            Run(spot.Every - spot.Seconds);
+            Assert.That(m_fishing.BubbleSpot, Is.EqualTo(point), "지속 시간을 포함한 한 주기");
+
+            int nibbles = 0;
+            m_bus.Subscribe<Events.Nibbled>(_ => nibbles++);
+            Assert.That(m_fishing.Water.TargetPriority, Is.Zero);
+            CastAtSpot(spring, point);
+            Assert.That(m_fishing.Water.TargetPriority, Is.LessThan(0), "낚시 중에는 딴짓 점원보다 물이 먼저");
+            Assert.That(spring.Fish.Select(fish => fish.Id), Does.Contain(m_fishing.Fish.Kind.Id));
+            Assert.That(spot.BiteSeconds, Is.LessThan(Config.BiteWaitMin));
+            Run(spot.BiteSeconds - k_Dt);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Waiting));
+            Run(2 * k_Dt);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Bite));
+            Assert.That(nibbles, Is.Zero);
+        }
+
+        [Test]
+        public void Lantern_MovesLeftCenterRight_EachLightCanBeHit_ThenGoesDark()
         {
             Create();
-            PlaceBridge(1);
-            SeatInteractable seat = m_fishing.Seats.First(s => s.Island.Index == 1);
+            FishingIslandTable island = ReachIsland(k_Lantern);
+            FishingSpotData spot = island.Spot;
+            float center = Center(island.Land.ToRect()).X;
+            Vector2 left = m_fishing.LanternSpot.Value;
+            Run(k_Dt);
+            foreach (int side in new[] { -1, 0, 1 })
+            {
+                Vector2 point = m_fishing.LanternSpot.Value;
+                Assert.That(Math.Sign(point.X - center), Is.EqualTo(side));
+                CastAtSpot(island, point);
+                Assert.That(m_fishing.Fish.Kind.Id, Is.EqualTo(island.Boss));
+                Press(ActionTable.k_Strike);
+                Assert.That(m_fishing.LanternSpot, Is.EqualTo(point), "낚기 전에 거두면 다시 던질 수 있다");
+                Run(spot.MoveSeconds - 3 * k_Dt);
+                Assert.That(m_fishing.LanternSpot, Is.EqualTo(point));
+                Run(2 * k_Dt);
+            }
+
+            Assert.That(m_fishing.LanternSpot, Is.Null);
+            Run(spot.Every - spot.Seconds);
+            Assert.That(m_fishing.LanternSpot, Is.EqualTo(left));
+        }
+
+        [Test]
+        public void Lantern_LandsGoldKoiOnlyOncePerCycle()
+        {
+            Create(k_NibbleRoll);
+            FishingIslandTable island = ReachIsland(k_Lantern);
+            Vector2 point = m_fishing.LanternSpot.Value;
+            CastAt(Bank(island, point.X + (float)island.Spot.Reach / 2f));
+            Fish fish = m_fishing.Fish;
+            Assert.That(fish.Kind.Id, Is.EqualTo("gold_koi"));
+            Assert.That(island.Spot.BiteSeconds, Is.EqualTo(Config.BiteWaitMin));
+            Run(island.Spot.BiteSeconds - k_Dt);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Waiting));
+            Run(2 * k_Dt);
+            Press(ActionTable.k_Strike);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Tug));
+            int before = m_state.Count(fish.Kind.Item);
+            // 같은 불빛이 옮겨 가기 전에 한 마리를 낚아 다시 던져 본다.
+            Config.Rod.Reel = m_fishing.DistanceStart / k_Dt;
+            Tug(false);
+            Assert.That(m_state.Count(fish.Kind.Item), Is.EqualTo(before + 1));
+            Assert.That(m_fishing.Log[fish.Kind.Id].Caught, Is.EqualTo(1));
+            Run(Config.LandSeconds + k_Dt);
+            Assert.That(m_fishing.LanternSpot, Is.Null);
+            Press(ActionTable.k_Cast);
+            Assert.That(m_fishing.Fish.Kind.Id, Is.Not.EqualTo(island.Boss));
+            Run(island.Spot.MoveSeconds);
+            Assert.That(m_fishing.LanternSpot, Is.Null, "다음 자리에서도 꺼져 있다");
+            Run(island.Spot.Every - island.Spot.MoveSeconds);
+            Assert.That(m_fishing.LanternSpot, Is.EqualTo(point));
+        }
+
+        [TestCase(k_Spring)]
+        [TestCase(k_Lantern)]
+        public void Cast_OutsideSpotOrOnBridge_UsesNormalFishAndBite(string id)
+        {
+            Create(k_NibbleRoll);
+            FishingIslandTable island = ReachIsland(id);
+            Vector2 point = (m_fishing.LanternSpot ?? m_fishing.BubbleSpot).Value;
+            Vector2 far = Bank(island, island.Land.ToRect().XMax - (float)m_fishing.Water.Table.Range);
+            Vector2 bridge = Center(island.Bridge.ToRect());
+            int nibbles = 0;
+            m_bus.Subscribe<Events.Nibbled>(_ => nibbles++);
+            foreach (Vector2 at in new[] { far, bridge })
+            {
+                if (at == bridge)
+                {
+                    // 다리에서 던져도 반경에 닿도록 넓혀 뭍에서만 효과가 나는지 본다.
+                    island.Spot.Reach = Vector2.Distance(bridge, point) + Config.CastReach;
+                }
+
+                CastAt(at);
+                FishingFishData[] pool = at == bridge ? island.Bridge.Fish : island.Fish;
+                Assert.That(pool.Select(fish => fish.Id), Does.Contain(m_fishing.Fish.Kind.Id));
+                Run(BiteWaitFor(k_NibbleRoll) - k_Dt);
+                Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Waiting));
+                Assert.That(nibbles, Is.Positive, "보통 가짜 입질");
+                Press(ActionTable.k_Strike);
+                nibbles = 0;
+            }
+        }
+
+        // 다리를 건넌 손님은 그 섬의 보통 물고기만 낚는다.
+        [TestCase("rock_island")]
+        [TestCase(k_Spring)]
+        [TestCase(k_Lantern)]
+        public void Seat_OnIsland_CustomerCrossesTheBridge(string id)
+        {
+            Create();
+            FishingIslandTable island = ReachIsland(id);
+            SeatInteractable seat = m_fishing.Seats.First(s => s.Island == island);
             m_mall.Wombat.Mover.Place(seat.Position);
             Run(k_Dt);
-            Assert.That(m_fishing.TryChoose(ActionTable.k_PlaceSeat, seat, null), Is.True, "바위섬 좌대 놓기");
+            Assert.That(m_fishing.TryChoose(ActionTable.k_PlaceSeat, seat, null), Is.True, "좌대 놓기");
             m_mall.Wombat.Mover.Place(new Vector2(2.5f, -3f));
             m_fishing.Admit(m_tables.GetAll<VisitorTable>().First(v => v.Role == VisitorRole.Customer));
             FishingVisitor visitor = m_fishing.Visitors.Single();
@@ -675,26 +841,63 @@ namespace ZooTycoon.Tests
             }
 
             Assert.That(visitor.Angry, Is.False, "길이 있다");
-            Assert.That(visitor.Seated, Is.True, "다리를 건너 바위섬 좌대에 앉았다");
+            Assert.That(visitor.Seated, Is.True, "다리를 건너 좌대에 앉았다");
             Assert.That(visitor.Position, Is.EqualTo(seat.Position));
+            FishTable caught = null;
+            m_bus.Subscribe<Events.FishingVisitorCaught>(e => caught = e.Kind);
+            Run(Config.CustomerCatchEvery + k_Dt);
+            Assert.That(caught, Is.Not.Null);
+            Assert.That(island.Fish.Select(fish => fish.Id), Does.Contain(caught.Id));
+            Assert.That(caught.Id, Is.Not.EqualTo(island.Boss));
         }
 
-        // 저장: 닿은 섬 · 놓은 좌대가 남는다(보이는 섬 · 다음 다리 자리는 닿은 섬에서 다시 나온다)
-        [Test]
-        public void Save_KeepsReachedIslandsAndSeats()
+        // 옛 저장의 마지막 섬인 유목섬부터 새 다리를 이어 놓고, 마지막 다리까지 놓은 저장도 복원한다.
+        [TestCase("rock_island", "drift_island")]
+        [TestCase("drift_island", k_Spring)]
+        [TestCase(k_Spring, k_Lantern)]
+        [TestCase(k_Lantern, null)]
+        public void Save_KeepsReachedIslandsAndSeats(string lastId, string nextId)
         {
             Create();
-            PlaceBridge(1);
-            Assert.That(m_fishing.PlaceSeatFree(), Is.True);
+            int last = m_tables.Get<FishingIslandTable>(lastId).Index;
+            for (int index = 1; index <= last; index++)
+            {
+                double coins = m_state.Coins;
+                PlaceBridge(index);
+                Assert.That(m_state.Coins, Is.EqualTo(coins - Island(index).Bridge.Cost));
+            }
+
+            int seats = m_fishing.Layout.Islands.Where(i => i.Index <= last).Sum(i => i.Seats.Length);
+            int placed = lastId == "rock_island" ? Island(0).Seats.Length : seats;
+            for (int i = 0; i < placed; i++)
+            {
+                Assert.That(m_fishing.PlaceSeatFree(), Is.True);
+            }
+
             string json = Newtonsoft.Json.JsonConvert.SerializeObject(GameSave.Capture(m_state, m_mall));
             Create();
             GameSave.Apply(Newtonsoft.Json.JsonConvert.DeserializeObject<SaveData>(json), m_state, m_mall, m_tables);
-            Assert.That(m_fishing.Reached, Is.EquivalentTo(new[] { 0, 1 }));
-            Assert.That(m_fishing.Visible, Is.EquivalentTo(new[] { 0, 1, 2 }));
-            Assert.That(m_fishing.Seats.Count(s => s.Placed), Is.EqualTo(1));
+            Assert.That(m_fishing.Reached, Is.EquivalentTo(Enumerable.Range(0, last + 1)));
+            int visible = nextId == null ? last : last + 1;
+            Assert.That(m_fishing.Visible, Is.EquivalentTo(Enumerable.Range(0, visible + 1)));
+            Assert.That(m_fishing.Seats.Count, Is.EqualTo(seats));
+            Assert.That(m_fishing.Seats.Count(s => s.Placed), Is.EqualTo(placed));
             Assert.That(m_fishing.IsOpen, Is.True);
-            Assert.That(m_fishing.Things.OfType<BridgeInteractable>().Single().Island.Index, Is.EqualTo(2));
-            Assert.That(m_fishing.Layout.Nav.IsWalkable(Center(m_fishing.Layout.LandOf(1))), Is.True);
+            BridgeInteractable next = m_fishing.Things.OfType<BridgeInteractable>().SingleOrDefault();
+            Assert.That(next?.Island.Id, Is.EqualTo(nextId));
+            FishingLayout layout = m_fishing.Layout;
+            Assert.That(layout.Nav.FindPath(layout.HoleFloor, Center(layout.LandOf(last))), Is.Not.Empty);
+            bool spring = last >= m_tables.Get<FishingIslandTable>(k_Spring).Index;
+            bool lantern = last >= m_tables.Get<FishingIslandTable>(k_Lantern).Index;
+            Assert.That(m_fishing.BubbleSpot.HasValue, Is.EqualTo(spring));
+            Assert.That(m_fishing.LanternSpot.HasValue, Is.EqualTo(lantern));
+
+            if (next != null)
+            {
+                Assert.That(layout.Nav.IsWalkable(Center(layout.LandOf(next.Island.Index))), Is.False);
+                PlaceBridge(next.Island.Index);
+                Assert.That(m_fishing.Reached, Does.Contain(next.Island.Index));
+            }
         }
     }
 }

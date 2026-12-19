@@ -5,13 +5,14 @@ using GameKit.Tables;
 
 namespace ZooTycoon.Core
 {
-    // 설계 31 → 설계 36: 유물(플레이어 상태라 ZooState가 든다). 광장 행상에게 반짝돌(relicItem)을 relicCost개 내고 뽑으면 별이 다 오르지 않은 유물 중
-    // 하나가 비중으로 바로 들어온다(새 유물은 ★1, 가진 유물은 별 +1). 칸(relicSlots)에 끼운 유물만 효과가 난다(빈 칸이면 뽑을 때 저절로 끼운다)
+    // 설계 36 · 68: 광장 행상에게서 별이 다 오르지 않은 유물 하나를 뽑는다(새 유물은 ★1, 가진 유물은 별 +1).
+    // 칸에 끼운 유물만 효과가 난다(빈 칸이면 뽑을 때 저절로 끼운다).
     public sealed class Relics
     {
         private readonly ZooState m_wallet;
         private readonly EventBus m_bus;
         private readonly PlazaConfigTable m_config;
+        private readonly FishingConfigTable m_fishing;
         private readonly Dictionary<string, int> m_stars = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly RelicTable[] m_slots;
         // 낡은 주판: 끼운 동안 센 계산 수
@@ -20,8 +21,10 @@ namespace ZooTycoon.Core
         public IReadOnlyList<RelicTable> All { get; }
         // 칸(빈 칸은 null)
         public IReadOnlyList<RelicTable> Slots => m_slots;
-        public string Item => m_config.RelicItem;
-        public int Cost => m_config.RelicCost;
+        // 다음 한 번에 낼 재료와 개수. 조각이 모이면 반짝돌보다 먼저 쓴다.
+        public bool UsesShards => m_wallet.Count(m_fishing.ShardItem) >= m_fishing.ShardCost;
+        public string Item => UsesShards ? m_fishing.ShardItem : m_config.RelicItem;
+        public int Cost => UsesShards ? m_fishing.ShardCost : m_config.RelicCost;
         // 모든 유물의 별이 다 올랐다(더 뽑을 것이 없다)
         public bool Complete => Candidates().Count == 0;
 
@@ -30,6 +33,7 @@ namespace ZooTycoon.Core
             m_wallet = wallet;
             m_bus = bus;
             m_config = tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main);
+            m_fishing = tables.Get<FishingConfigTable>(FishingConfigTable.k_Main);
             m_slots = new RelicTable[m_config.RelicSlots];
             All = tables.GetAll<RelicTable>();
         }
@@ -65,7 +69,18 @@ namespace ZooTycoon.Core
             return Array.IndexOf(m_slots, relic) >= 0;
         }
 
-        // 뽑은 유물 하나: 별 +1, 칸에 없고 빈 칸이 있으면 끼운다. 더 뽑을 것이 없거나 반짝돌이 모자라면 아무 일 없이 false
+        public bool TryAddShard()
+        {
+            if (Complete)
+            {
+                return false;
+            }
+
+            m_wallet.AddItem(m_fishing.ShardItem, 1);
+            return true;
+        }
+
+        // 뽑은 유물 하나: 별 +1, 칸에 없고 빈 칸이 있으면 끼운다. 더 뽑을 것이 없거나 재료가 모자라면 아무 일 없이 false
         public bool TryDraw(IRandom random)
         {
             List<RelicTable> pool = Candidates();

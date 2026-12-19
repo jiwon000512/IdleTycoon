@@ -108,9 +108,13 @@ namespace ZooTycoon.Tests
         // 창고 물고기를 정해진 수로
         private void SetFish(int minnow, int crucian, int catfish)
         {
+            foreach (DishTable dish in m_restaurant.Dishes)
+            {
+                m_state.TrySpendItem(dish.Fish, m_state.Count(dish.Fish));
+            }
+
             foreach ((string item, int count) in new[] { ("fish_minnow", minnow), ("fish_crucian", crucian), ("fish_catfish", catfish) })
             {
-                m_state.TrySpendItem(item, m_state.Count(item));
                 m_state.AddItem(item, count);
             }
         }
@@ -176,19 +180,25 @@ namespace ZooTycoon.Tests
             Assert.That(m_state.Count("fish_minnow"), Is.EqualTo(0));
         }
 
-        [Test]
-        public void Customer_PicksFish_WombatCutsAndServes_PaysAtTable()
+        [TestCase("dish_minnow")]
+        [TestCase("dish_king_catfish")]
+        [TestCase("dish_gold_koi")]
+        public void Customer_PicksFish_WombatCutsAndServes_PaysAtTable(string dishId)
         {
             Create();
+            // 긴 명물 손질 중에 다른 손님이 주문을 넣지 않게 이 손님만 직접 들인다.
+            m_tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).ArrivalSeconds = 1000d;
             Open();
             GoIn();
-            SetFish(6, 0, 0);
+            SetFish(0, 0, 0);
+            DishTable dish = m_tables.Get<DishTable>(dishId);
+            m_state.AddItem(dish.Fish, 6);
             Stand(Tank.Position + new Vector2(0f, -0.6f));
             Stand(new Vector2(-2.6f, -4.0f));
             RestaurantVisitor visitor = Admit();
 
             Assert.That(RunUntil(() => Board.Orders.Count == 1, 20d), Is.True, "수조에서 골라 도마 줄에");
-            Assert.That(visitor.Dish.Id, Is.EqualTo("dish_minnow"));
+            Assert.That(visitor.Dish.Id, Is.EqualTo(dishId));
             Assert.That(visitor.Table, Is.Not.Null, "탁자 자리를 잡았다");
             Assert.That(Tank.Stock, Is.EqualTo(6), "고른 물고기는 웜뱃이 꺼낼 때까지 수조에");
             Assert.That(Tank.Free, Is.EqualTo(5));
@@ -200,7 +210,7 @@ namespace ZooTycoon.Tests
 
             Stand(Board.WorkerSpot);
             Assert.That(Board.OnBoard, Is.SameAs(visitor), "도마에 놓았다");
-            Assert.That(RunUntil(() => visitor.Cut && Worker.Hands.Order == visitor, 10d), Is.True, "도마 자리에서 뜨면 접시가 손에");
+            Assert.That(RunUntil(() => visitor.Cut && Worker.Hands.Order == visitor, dish.CutSeconds + 2d), Is.True, "도마 자리에서 뜨면 접시가 손에");
             Assert.That(Board.Orders, Is.Empty);
             Assert.That(Board.OnBoard, Is.Null);
 
@@ -214,8 +224,8 @@ namespace ZooTycoon.Tests
             Stand(new Vector2(-2.6f, -4.0f));
             Assert.That(RunUntil(() => visitor.Paid, 20d), Is.True, "다 먹으면 탁자에서 값");
             // 값 배수(축복 · 유물 · 별)는 빵집과 같다: 문을 열려고 쌓은 빵집 별 다섯이 붙는다
-            Assert.That(paid, Is.EqualTo(Math.Round(m_tables.Get<DishTable>("dish_minnow").Price * m_state.Scale(BlessingTable.k_Price))).Within(1e-6));
-            Assert.That(paid, Is.GreaterThan(m_tables.Get<DishTable>("dish_minnow").Price));
+            Assert.That(paid, Is.EqualTo(Math.Round(dish.Price * m_state.Scale(BlessingTable.k_Price))).Within(1e-6));
+            Assert.That(paid, Is.GreaterThan(dish.Price));
             Assert.That(m_state.Coins - coins, Is.EqualTo(paid).Within(1e-6));
             // 설계 64: 시작 장식이 없어 광장 손님이 바로 횟집에 들어오므로 이 손님만 본다
             Assert.That(RunUntil(() => !m_restaurant.Visitors.Contains(visitor), 20d), Is.True, "구멍으로 나간다");

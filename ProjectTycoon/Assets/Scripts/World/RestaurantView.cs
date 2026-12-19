@@ -71,6 +71,7 @@ namespace ZooTycoon.World
         private RestaurantArea m_shop;
         private FrameCache m_frames;
         private TableSet m_tables;
+        private readonly Dictionary<string, Sprite> m_swimmers = new Dictionary<string, Sprite>();
         private DigView m_dig;
         private PoopViews m_poopViews;
         private GhostView m_ghost;
@@ -113,6 +114,11 @@ namespace ZooTycoon.World
             m_shop = shop;
             m_frames = frames;
             m_tables = tables;
+            foreach (FishTable fish in tables.GetAll<FishTable>())
+            {
+                m_swimmers[fish.Item] = Array.Find(m_fishSwim, sprite => sprite.name == fish.SwimName) ?? m_fishSwim[0];
+            }
+
             m_ghost = GhostView.Create(transform);
             CellMetrics cells = shop.Layout.Cells;
             m_dig = new DigView(this, m_digTagPrefab, tables, shop.Grid, cell => ToWorld(cells.CellCenter(cell)), new Vector2(cells.CellWidth, cells.CellHeight), m_digSeconds);
@@ -314,7 +320,7 @@ namespace ZooTycoon.World
                 for (int n = tank.CountOf(dish); n > 0 && shown < art.Extras.Length; n--, shown++)
                 {
                     SpriteRenderer fish = art.Extras[shown];
-                    fish.sprite = Swim(dish.Fish);
+                    fish.sprite = m_swimmers.TryGetValue(dish.Fish, out Sprite swimmer) ? swimmer : m_fishSwim[0];
                     float half = m_water.width * 0.5f - fish.sprite.bounds.extents.x;
                     float phase = Time.time * k_FishSpeed * (1f + 0.15f * shown) + shown * 1.7f;
                     float x = m_water.center.x + Mathf.Sin(phase) * half;
@@ -329,19 +335,6 @@ namespace ZooTycoon.World
             {
                 art.Extras[i].enabled = false;
             }
-        }
-
-        private Sprite Swim(string fishItem)
-        {
-            foreach (Sprite sprite in m_fishSwim)
-            {
-                if (sprite.name == fishItem + "_swim")
-                {
-                    return sprite;
-                }
-            }
-
-            return m_fishSwim[0];
         }
 
         // 게이지는 주문이 있는 동안, 놓인 물고기는 뜨기 진행으로 통째 → 반쯤 → 조각(1/3씩, 칼질마다 톡 + 조각)

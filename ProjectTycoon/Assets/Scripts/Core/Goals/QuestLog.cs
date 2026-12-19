@@ -155,6 +155,8 @@ namespace ZooTycoon.Core
             Index = found < m_steps.Count ? found : Math.Max(0, Math.Min(index, m_steps.Count));
             Progress = Math.Max(0, progress);
             m_revealed = revealed;
+            // 같은 걸음으로 돌아와도 복원된 우편함이 지금 편지를 확인하게 한다.
+            m_shownIndex = -1;
             Refresh();
         }
 

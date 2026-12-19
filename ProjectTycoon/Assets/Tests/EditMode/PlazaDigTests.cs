@@ -290,7 +290,7 @@ namespace ZooTycoon.Tests
         {
             TestGame game = Village();
             game.State.AddCoins(10000d);
-            game.Mall.StartNew();
+            game.Mall.Start(PlazaArea.k_Id);
             PlazaArea plaza = game.Mall.Plaza;
             DigTo(game, Pocket(game, PlazaPocketData.k_Door, RestaurantArea.k_Id));
             Assert.That(plaza.Layout.LakeOpen, Is.False);
@@ -530,6 +530,39 @@ namespace ZooTycoon.Tests
             }
         }
 
+        [Test]
+        public void FirstShop_FarmThenDamThenBakery_FreeDiggingAfterOpening()
+        {
+            TestGame game = new TestGame(openPlaza: false);
+            Mall mall = game.Mall;
+            PlazaArea plaza = mall.Plaza;
+            mall.StartNew();
+            Cell farm = Pocket(game, PlazaPocketData.k_Door, FarmArea.k_Id).Cell;
+            Cell bakery = plaza.BakeryDoor.Cell;
+            double coins = game.State.Coins;
+            StandAtDam(game);
+            Assert.That(plaza.Things, Has.No.Member(plaza.Dam));
+            Assert.That(plaza.TryInteract(), Is.False);
+            Assert.That(game.State.Coins, Is.EqualTo(coins));
+            Assert.That(plaza.Grid.Frontier().Single(), Is.EqualTo(farm));
+            Assert.That(mall.Farms.All(floor => !floor.Grid.Frontier().Any()), Is.True, "농장 아래층 확장도 개업 뒤");
+            Assert.That(mall.Farm.IsFull, Is.False, "아래층 계단이 먼저 열리지 않는다");
+
+            plaza.Grid.Dig(farm);
+            Assert.That(plaza.Things, Has.Member(plaza.Dam));
+            Burst(plaza);
+            Assert.That(plaza.Things, Has.No.Member(plaza.Dam));
+            Assert.That(plaza.Grid.Frontier().Single(), Is.EqualTo(bakery));
+            plaza.Grid.Dig(bakery);
+            Assert.That(plaza.Grid.Frontier(), Is.Empty);
+            Assert.That(plaza.Things, Has.No.Member(plaza.Dam));
+
+            game.State.AddItem("wheat", game.Bakery.GateCount);
+            Assert.That(game.Bakery.TryOpenGate(mall.Wombat.Worker), Is.True);
+            Assert.That(plaza.Things, Has.Member(plaza.Dam));
+            Assert.That(mall.Farms.All(floor => floor.Grid.Frontier().Any()), Is.True);
+        }
+
         // 설계 65 냇물 마을: 둑을 damHits번 치면 그 줄 굴길 칸이 한 번에 열리고 냇물이 그 줄 끝까지 내려간다. 값은 첫 타에 한 번
         [Test]
         public void Dam_BreaksAfterHits_OpensTheRow_AndStreamFollows()
@@ -539,6 +572,7 @@ namespace ZooTycoon.Tests
             PlazaConfigTable config = Config(game);
             game.State.AddCoins(10000d);
             game.Mall.StartNew();
+            plaza.Grid.Dig(Pocket(game, PlazaPocketData.k_Door, FarmArea.k_Id).Cell);
             int row = plaza.Dam.Row;
             double cost = plaza.Grid.DigCost;
             double coins = game.State.Coins;
@@ -572,6 +606,9 @@ namespace ZooTycoon.Tests
             TestGame game = new TestGame(openPlaza: false);
             PlazaArea plaza = game.Mall.Plaza;
             game.Mall.StartNew();
+            Cell farm = Pocket(game, PlazaPocketData.k_Door, FarmArea.k_Id).Cell;
+            Assert.That(plaza.DigAt(plaza.Layout.Cells.CellCenter(farm)), Is.Not.Null);
+            plaza.Grid.Dig(farm);
             game.State.TrySpendCoins(game.State.Coins);
             StandAtDam(game);
 
@@ -579,7 +616,7 @@ namespace ZooTycoon.Tests
             Assert.That(plaza.TryInteract(), Is.False);
             Assert.That(plaza.Dam.Hits, Is.EqualTo(0));
             Assert.That(plaza.DigAt(plaza.Layout.Cells.CellCenter(new Cell(0, plaza.Dam.Row))), Is.Null);
-            Assert.That(plaza.DigAt(plaza.Layout.Cells.CellCenter(Pocket(game, PlazaPocketData.k_Door, FarmArea.k_Id).Cell)), Is.Not.Null);
+            Assert.That(plaza.DigAt(plaza.Layout.Cells.CellCenter(farm)), Is.Null);
         }
 
         // 치던 둑은 저장에 남는다(값을 이미 냈다)
@@ -589,6 +626,7 @@ namespace ZooTycoon.Tests
             TestGame game = new TestGame(openPlaza: false);
             game.State.AddCoins(10000d);
             game.Mall.StartNew();
+            game.Mall.Plaza.Grid.Dig(Pocket(game, PlazaPocketData.k_Door, FarmArea.k_Id).Cell);
             StandAtDam(game);
             Assert.That(game.Mall.Plaza.TryInteract(), Is.True);
             string json = JsonConvert.SerializeObject(GameSave.Capture(game.State, game.Mall));

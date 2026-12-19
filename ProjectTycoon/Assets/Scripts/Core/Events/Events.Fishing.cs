@@ -133,11 +133,14 @@ namespace ZooTycoon.Core
             public readonly CrateInteractable Crate;
             public readonly double Coins;
 
-            public CratePulled(FishingArea fishing, CrateInteractable crate, double coins)
+            public readonly bool HasShard;
+
+            public CratePulled(FishingArea fishing, CrateInteractable crate, double coins, bool hasShard)
             {
                 Fishing = fishing;
                 Crate = crate;
                 Coins = coins;
+                HasShard = hasShard;
             }
         }
 

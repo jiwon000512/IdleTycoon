@@ -54,6 +54,92 @@ namespace ZooTycoon.Tests
             Assert.That(game.State.Count("wheat"), Is.EqualTo(wheat + bake.Row.ItemCount), "동봉 밀");
         }
 
+        // 설계 67: 파기 직전의 밀 거두기 · 케이크 열기 · 왕메기 잡기를 마치고 받기 전
+        private static TestGame BeforeDig(string previousId, bool alreadyDug)
+        {
+            TestGame game = new TestGame(openPlaza: alreadyDug);
+            game.Mall.StartNew();
+            QuestTable previous = game.Tables.Get<QuestTable>(previousId);
+            SaveData data = GameSave.Capture(game.State, game.Mall);
+            data.QuestId = previousId;
+
+            if (previous.Kind == GoalCounter.k_Unlock)
+            {
+                data.Areas.Single(area => area.Id == BakeryArea.k_Id).Unlocked.Add(previous.Param);
+            }
+            else
+            {
+                data.QuestProgress = previous.Count;
+            }
+
+            GameSave.Apply(data, game.State, game.Mall, game.Tables);
+            return game;
+        }
+
+        [TestCase("q06", "q33", "q28", "l02")]
+        [TestCase("q17", "q34", "q18", "l07")]
+        [TestCase("q21", "q35", "q24", "l08")]
+        public void DigStep_LetterArrivesEarly_StaysReadAfterLoadAndPaysOnce(string previousId, string digId, string startId, string letterId)
+        {
+            TestGame game = BeforeDig(previousId, alreadyDug: false);
+            Mailbox mailbox = game.Mall.Mailbox;
+            Assert.That(mailbox.Letters.Any(l => l.Id == letterId), Is.False);
+            Assert.That(game.Mall.Quests.TryClaim(), Is.True);
+            Assert.That(game.Mall.Quests.Current.Id, Is.EqualTo(digId));
+            Letter letter = mailbox.Unread.Single(l => l.Id == letterId);
+            double coins = game.State.Coins;
+            Assert.That(mailbox.TryRead(letter), Is.True);
+            Assert.That(game.State.Coins, Is.EqualTo(coins + letter.Row.Coins));
+            Assert.That(mailbox.TryRead(letter), Is.False);
+
+            SaveData data = GameSave.Capture(game.State, game.Mall);
+            Assert.That(data.Mail.Arrived.Count(id => id == letterId), Is.EqualTo(1));
+            Assert.That(data.Mail.Read.Count(id => id == letterId), Is.EqualTo(1));
+            TestGame loaded = new TestGame(openPlaza: false);
+            int notifications = 0;
+            loaded.Bus.Subscribe<Events.LetterArrived>(_ => notifications++);
+            GameSave.Apply(data, loaded.State, loaded.Mall, loaded.Tables);
+            Assert.That(notifications, Is.Zero, "읽은 편지는 새로 도착하지 않는다");
+            Mailbox restored = loaded.Mall.Mailbox;
+            Letter read = restored.Letters.Single(l => l.Id == letterId);
+            Assert.That(restored.IsRead(read), Is.True);
+            Assert.That(loaded.State.Coins, Is.EqualTo(coins + letter.Row.Coins));
+
+            loaded.Mall.Plaza.DigAll();
+            double questCoins = loaded.Mall.Quests.Current.Coins;
+            Assert.That(loaded.Mall.Quests.TryClaim(), Is.True);
+            Assert.That(loaded.Mall.Quests.Current.Id, Is.EqualTo(startId));
+            Assert.That(restored.Letters.Single(l => l.Id == letterId), Is.SameAs(read));
+            Assert.That(restored.TryRead(read), Is.False);
+            Assert.That(loaded.State.Coins, Is.EqualTo(coins + letter.Row.Coins + questCoins), "파기 보상만 더한다");
+        }
+
+        [TestCase("q06", "q28", "l02")]
+        [TestCase("q17", "q18", "l07")]
+        [TestCase("q21", "q24", "l08")]
+        public void DigStep_AlreadyDug_LetterArrivesAtOriginalStart(string previousId, string startId, string letterId)
+        {
+            TestGame game = BeforeDig(previousId, alreadyDug: true);
+            Mailbox mailbox = game.Mall.Mailbox;
+            Assert.That(mailbox.Letters.Any(l => l.Id == letterId), Is.False);
+            Assert.That(game.Mall.Quests.TryClaim(), Is.True);
+            Assert.That(game.Mall.Quests.Current.Id, Is.EqualTo(startId));
+            Assert.That(mailbox.Unread.Count(l => l.Id == letterId), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FishingVisit_PointsAtTheDoorFromPlaza()
+        {
+            TestGame game = BeforeDig("q17", alreadyDug: true);
+            Assert.That(game.Mall.Quests.TryClaim(), Is.True);
+            Assert.That(game.Mall.Quests.Current.Id, Is.EqualTo("q18"));
+            Assert.That(game.Mall.Quests.Go(), Is.True);
+            Assert.That(game.Mall.Guide.Toward, Is.EqualTo(FishingArea.k_Id));
+            Assert.That(game.Mall.Guide.Pointed, Is.InstanceOf<PassageInteractable>());
+            game.Mall.Start(FishingArea.k_Id);
+            Assert.That(game.Mall.Quests.IsDone, Is.True);
+        }
+
         // 새 게임: 광장에서 시작, 빵집 문은 닫혀 있고 밀 5개로 연다(광장 문 앞 시트). 열리면 손님을 받는다
         [Test]
         public void NewGame_StartsInPlaza_BakeryGateOpensWithWheat()

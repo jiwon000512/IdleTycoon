@@ -88,11 +88,17 @@ namespace ZooTycoon.World
         private const float k_CrateHookRise = 0.7f;
         private static readonly Color k_Fog = new Color(0.05f, 0.08f, 0.12f, 0.5f);
         private const float k_ShadowRippleEvery = 0.8f;
+        // 설계 68: 수면 표식은 물 위, 물고기와 찌 아래
+        private const int k_SpotOrder = k_FishOrder - 2;
+        // 아래쪽 수면 표식이 조이스틱과 행동 단추에 덮이지 않게 하는 카메라 여백
+        private const float k_SpotInset = 1.65f;
+        private static readonly Color k_LanternLight = new Color32(0xFF, 0xB5, 0x38, 100);
         // 그림이 오기 전 빌려 쓰는 둑 소품과 그 배율 · 놓지 않은 좌대 · 다리 자리 흐림 · 손님 찌가 좌대 앞 물에 뜬 깊이 · 손님 손 자리
         private const float k_CrateFallbackScale = 1.2f;
         private const float k_GhostAlpha = 0.35f;
         private const float k_CustomerBobberDrop = 1.4f;
-        private static readonly Vector3 k_CustomerHand = new Vector3(0.075f, 0.21f, 0f);
+        private const float k_BobberOffset = 0.4f;
+        private static readonly Vector3 k_FisherHand = new Vector3(0.075f, 0.21f, 0f);
         private static readonly Color k_Dirt = new Color(0.45f, 0.3f, 0.18f);
         private static readonly Color k_DirtDark = new Color32(52, 32, 32, 255);
 
@@ -108,8 +114,13 @@ namespace ZooTycoon.World
         [Tooltip("둑 띠(아트방 bank, 피벗 아래 가운데, 섬 뭍 아랫변을 따라 뭍 폭만큼 Tiled). 사방 둑 고리는 WaterPainter가 늘 그린다 · 섬마다 다른 띠(bankstrip_<이름>, FishingIslandTable bank가 고른다 — 2026-10-14 사용자 보류)")]
         [SerializeField] private Sprite m_bank;
         [SerializeField] private Sprite[] m_bankStrips;
-        [Tooltip("둑 · 물 소품(아트방 bank_<이름> · water_<이름>, 발끝 피벗). 자리는 FishingIslandTable decor")]
+        [Tooltip("둑 · 물 소품과 온천 샘 · 등불(발끝 피벗). 자리는 FishingIslandTable decor")]
         [SerializeField] private Sprite[] m_props;
+        [Tooltip("설계 68: 물결 · 온천 김 · 등불에 비친 물과 반짝임")]
+        [SerializeField] private Sprite[] m_whirlFrames;
+        [SerializeField] private Sprite[] m_steamFrames;
+        [SerializeField] private Sprite m_lightOval;
+        [SerializeField] private Sprite[] m_sparkleFrames;
         [Tooltip("설계 61: 다리 널판(아트방 bridge, 가운데 피벗, 다리 네모 크기로 Tiled). 없으면 둑 띠를 깐다")]
         [SerializeField] private Sprite m_bridge;
         [Tooltip("설계 61: 가로 다리 전용 그림(아트방 bridge_side). 없으면 세로 그림을 90도 돌린다")]
@@ -136,7 +147,7 @@ namespace ZooTycoon.World
         [SerializeField] private SpriteAnimator m_poopPrefab;
         [SerializeField] private Sprite[] m_poopFrames;
         [SerializeField] private float m_poopFrameRate = 2f;
-        [Tooltip("점원 그림(2회차 알바, 지금은 자리가 없다)")]
+        [Tooltip("온천섬 낚시 알바와 좌대 손님이 함께 쓰는 프리팹")]
         [SerializeField] private VisitorView m_clerkPrefab;
         [SerializeField] private WombatView m_wombat;
 
@@ -174,19 +185,28 @@ namespace ZooTycoon.World
         private SpriteRenderer m_crateArt;
         private CrateInteractable m_crateShown;
         private SpriteRenderer m_shadowFish;
+        private Transform m_bubbleSpot;
+        private Transform m_lanternSpot;
+        private RodArt m_anglerRod;
+        private System.Numerics.Vector2 m_anglerCast;
         // 다시 그리기 차례(늦게 끝난 옛 계산은 버린다)
         private int m_repaintVersion;
         private float m_shadowRippleIn;
         private float m_shadowLastX;
         private MarkerView m_tag;
 
-        // 좌대 손님 하나의 그림: 손님(빵집 손님과 같은 VisitorView) · 손에 든 대 · 줄 · 찌
         private sealed class CustomerArt
         {
             public VisitorView Unit;
-            public SpriteRenderer Rod;
-            public SpriteRenderer Line;
-            public SpriteRenderer Bobber;
+            public RodArt Rod;
+        }
+
+        // 좌대 손님과 낚시 알바가 쥔 대. 줄과 찌는 대와 함께 켜고 끈다.
+        private sealed class RodArt
+        {
+            public Transform Grip;
+            public Transform Line;
+            public Transform Bobber;
         }
 
         // 굴이 넓어졌다(카메라 경계를 다시 읽는다)
@@ -288,6 +308,9 @@ namespace ZooTycoon.World
             SyncRod(fishing || ((m_fishing.Target == m_fishing.Water || m_fishing.Target is CrateInteractable) && m_cheerLeft <= 0f), angle);
             SyncWorld();
             SyncShadowFish(dt);
+            SyncSpot(m_bubbleSpot, m_fishing.BubbleSpot);
+            SyncSpot(m_lanternSpot, m_fishing.LanternSpot);
+            SyncAngler();
             m_line.enabled = fishing;
             m_bobberArt.enabled = fishing;
             m_shadow.enabled = tug && m_fishing.Pulling == null;
@@ -441,7 +464,7 @@ namespace ZooTycoon.World
 
         private Sprite SwimSprite(string fishId)
         {
-            string name = m_tables.Get<FishTable>(fishId).Item + "_swim";
+            string name = m_tables.Get<FishTable>(fishId).SwimName;
             return m_fishSwim.FirstOrDefault(sprite => sprite.name == name) ?? m_fishSwim[0];
         }
 
@@ -575,7 +598,8 @@ namespace ZooTycoon.World
             BurrowShape.Result shape = layout.Shape;
             float width = shape.Width / BurrowShape.k_PixelsPerUnit;
             float height = shape.Height / BurrowShape.k_PixelsPerUnit;
-            m_bounds = new Rect(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit - height, width, height);
+            float inset = m_fishing.EventIsland(FishingIslandTable.k_EventBubble) != null ? k_SpotInset : 0f;
+            m_bounds = new Rect(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit - height - inset, width, height + inset);
             BurrowPainter.Textures burrowTextures = new BurrowPainter.Textures(m_floorTile, m_wallTile, m_wallFace);
             WaterPainter.Textures waterTextures = new WaterPainter.Textures(m_waterTiles, m_streamFace);
             NavRect[] lands = layout.Lands.ToArray();
@@ -614,6 +638,12 @@ namespace ZooTycoon.World
                     m_fogs.Remove(island.Index);
                 }
 
+                // 소품은 미리 보이지만 수면 표식은 다리를 놓은 뒤에만 만든다.
+                if (reached)
+                {
+                    PrepareSpot(island.Event);
+                }
+
                 if (m_decorated.Add(island.Index))
                 {
                     foreach (FishingDecorData decor in island.Decor)
@@ -628,6 +658,56 @@ namespace ZooTycoon.World
                         }
                     }
                 }
+            }
+        }
+
+        private void PrepareSpot(string eventId)
+        {
+            if (eventId == FishingIslandTable.k_EventBubble && m_bubbleSpot == null)
+            {
+                m_bubbleSpot = NewWhirl("BubbleSpot", Color.white);
+                SpriteRenderer steam = NewRenderer(m_bubbleSpot, "Steam", null, Color.white, k_SpotOrder + 1);
+                steam.gameObject.AddComponent<SpriteAnimator>().Play(steam, m_steamFrames, 8f);
+            }
+            else if (eventId == FishingIslandTable.k_EventLantern && m_lanternSpot == null)
+            {
+                m_lanternSpot = NewWhirl("LanternSpot", k_Sparkle);
+                SpriteRenderer light = NewRenderer(
+                    m_lanternSpot, "Light", m_lightOval, k_LanternLight, k_SpotOrder - 1);
+                light.transform.localScale = new Vector3(2f, 3f, 1f);
+
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    SpriteRenderer glint = NewRenderer(m_lanternSpot, "Glint", null, Color.white, k_SpotOrder + 1);
+                    glint.transform.localPosition = new Vector3(side * 0.45f, -side * 0.125f, 0f);
+                    glint.gameObject.AddComponent<SpriteAnimator>().Play(glint, m_sparkleFrames, 4f + side);
+                }
+            }
+        }
+
+        private Transform NewWhirl(string name, Color color)
+        {
+            SpriteRenderer whirl = NewRenderer(transform, name, null, color, k_SpotOrder);
+            whirl.gameObject.SetActive(false);
+            whirl.gameObject.AddComponent<SpriteAnimator>().Play(whirl, m_whirlFrames, 6f);
+            return whirl.transform;
+        }
+
+        private void SyncSpot(Transform art, System.Numerics.Vector2? spot)
+        {
+            if (art != null && spot.HasValue)
+            {
+                art.position = ToWorld(spot.Value);
+            }
+
+            SetShown(art, spot.HasValue);
+        }
+
+        private static void SetShown(Transform art, bool shown)
+        {
+            if (art != null && art.gameObject.activeSelf != shown)
+            {
+                art.gameObject.SetActive(shown);
             }
         }
 
@@ -770,6 +850,11 @@ namespace ZooTycoon.World
             {
                 ShowTag(ToWorld(aimedBridge.Position) + Vector3.up * k_BridgeTagRise, m_tables.Format("tag_bridge", aimedBridge.Island.Bridge.Cost.ToString("0", CultureInfo.InvariantCulture)));
             }
+            else if (target is WaterInteractable && m_fishing.Phase == FishingPhase.Idle
+                && (m_fishing.BubbleSpot.HasValue || m_fishing.LanternSpot.HasValue))
+            {
+                ShowSpotHint();
+            }
             else if (m_tag != null)
             {
                 m_tag.gameObject.SetActive(false);
@@ -781,6 +866,22 @@ namespace ZooTycoon.World
             }
         }
 
+        private void ShowSpotHint()
+        {
+            FishingIslandTable island = m_fishing.Layout.IslandAt(m_fishing.Wombat.Mover.Position, out bool bridge);
+            bool bubble = island.Event == FishingIslandTable.k_EventBubble && m_fishing.BubbleSpot.HasValue;
+            bool lantern = island.Event == FishingIslandTable.k_EventLantern && m_fishing.LanternSpot.HasValue;
+
+            if (!bridge && (bubble || lantern))
+            {
+                ShowTag(m_wombat.transform.position + Vector3.up * k_PopupHeight, m_tables.Text(bubble ? "fishing_bubble_hint" : "fishing_lantern_hint"));
+            }
+            else if (m_tag != null)
+            {
+                m_tag.gameObject.SetActive(false);
+            }
+        }
+
         private void ShowTag(Vector3 at, string text)
         {
             m_tag = m_tag != null ? m_tag : NewTag(Vector3.zero);
@@ -789,28 +890,66 @@ namespace ZooTycoon.World
             m_tag.Show(text);
         }
 
-        // 앉아 낚는 손님만 대 · 줄 · 찌(찌는 좌대 앞 물에서 살랑)
-        private void DrawCustomer(FishingVisitor visitor, CustomerArt art)
+        // 점원 몸은 ClerkViews가 그린다. 출근길 · 딴짓 · 퇴장 중에는 낚싯대를 거둔다.
+        private void SyncAngler()
         {
-            bool seated = visitor.Seated && visitor.Seat != null;
-            art.Rod.enabled = seated;
-            art.Line.enabled = seated;
-            art.Bobber.enabled = seated;
-
-            if (!seated)
+            Clerk angler = m_fishing.ClerkOf(m_fishing.Angler);
+            if (angler == null || angler.Away || !angler.Working)
             {
+                SetShown(m_anglerRod?.Grip, false);
                 return;
             }
 
+            if (m_anglerRod == null)
+            {
+                m_anglerRod = NewRodArt(transform, "Angler");
+                m_anglerCast = m_fishing.Layout.Deep(angler.WorkerSpot, (float)m_fishing.Config.BobberIn);
+            }
+
+            Vector3 feet = ToWorld(angler.Position + angler.Sidestep) + Vector3.up * angler.Lift;
+            m_anglerRod.Grip.position = feet + k_FisherHand;
+            DrawLine(m_anglerRod, ToWorld(m_anglerCast) + Vector3.right * k_BobberOffset, angler.Id);
+        }
+
+        private void DrawCustomer(FishingVisitor visitor, CustomerArt art)
+        {
+            if (!visitor.Seated || visitor.Seat == null)
+            {
+                SetShown(art.Rod.Grip, false);
+                return;
+            }
+
+            // 등불섬 손님 찌는 첫 불빛과 두 번째 불빛 사이에 띄운다.
+            SeatInteractable seat = visitor.Seat;
+            float offset = seat.Island.Event == FishingIslandTable.k_EventLantern ? 1.2f : k_BobberOffset;
+            var at = new System.Numerics.Vector2(seat.Position.X + offset, seat.BankY - k_CustomerBobberDrop);
+            DrawLine(art.Rod, ToWorld(at), visitor.Id);
+        }
+
+        private RodArt NewRodArt(Transform parent, string owner)
+        {
+            Transform grip = NewRenderer(
+                parent, $"{owner}Rod", m_rodSprites["rod_bamboo_1"], Color.white, k_RodFrontOrder).transform;
+            grip.localPosition = k_FisherHand;
+            return new RodArt
+            {
+                Grip = grip,
+                Line = NewRenderer(grip, $"{owner}Line", m_square, k_Line, k_LineOrder).transform,
+                Bobber = NewRenderer(grip, $"{owner}Bobber", m_bobber[0], Color.white, k_LineOrder + 1).transform,
+            };
+        }
+
+        private static void DrawLine(RodArt rod, Vector3 at, int phase)
+        {
+            SetShown(rod.Grip, true);
             Vector2 cells = k_RodTips["rod_bamboo_1"];
-            Vector3 tip = art.Rod.transform.TransformPoint(new Vector3(cells.x * Fx.k_Cell, cells.y * Fx.k_Cell, 0f));
-            Vector3 bobber = ToWorld(new System.Numerics.Vector2(visitor.Seat.Position.X + 0.4f, visitor.Seat.BankY - k_CustomerBobberDrop))
-                + Vector3.up * (Mathf.Sin(Time.time * k_BobSpeed + visitor.Id) * k_BobAmount);
-            art.Bobber.transform.position = bobber;
+            Vector3 tip = rod.Grip.TransformPoint(new Vector3(cells.x * Fx.k_Cell, cells.y * Fx.k_Cell, 0f));
+            Vector3 bobber = at + Vector3.up * (Mathf.Sin(Time.time * k_BobSpeed + phase) * k_BobAmount);
+            rod.Bobber.position = bobber;
             Vector3 d = bobber - tip;
-            art.Line.transform.position = tip + d / 2f;
-            art.Line.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-            art.Line.transform.localScale = new Vector3(d.magnitude, k_LineWidth, 1f);
+            rod.Line.position = tip + d / 2f;
+            rod.Line.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            rod.Line.localScale = new Vector3(d.magnitude, k_LineWidth, 1f);
         }
 
         private Sprite Prop(string name)
@@ -888,6 +1027,12 @@ namespace ZooTycoon.World
             {
                 Destroy(body.gameObject, 0.8f);
                 ShowPopup(wombat + Vector3.up * k_PopupHeight, m_tables.Format("coin_popup", e.Coins.ToString("0", CultureInfo.InvariantCulture)), null);
+
+                if (e.HasShard)
+                {
+                    ItemTable shard = m_tables.Get<ItemTable>(m_fishing.Config.ShardItem);
+                    ShowPopup(wombat + Vector3.up * k_PopupHeight, m_tables.Format(k_PopupKey, 1), m_frames.Get(shard.Icon)[0]);
+                }
             }));
         }
 
@@ -913,11 +1058,8 @@ namespace ZooTycoon.World
             CustomerArt art = new CustomerArt
             {
                 Unit = unit,
-                Rod = NewRenderer(unit.transform, "Rod", m_rodSprites["rod_bamboo_1"], Color.white, k_RodFrontOrder),
-                Line = NewRenderer(transform, "CustomerLine", m_square, k_Line, k_LineOrder),
-                Bobber = NewRenderer(transform, "CustomerBobber", m_bobber[0], Color.white, k_LineOrder + 1),
+                Rod = NewRodArt(unit.transform, "Customer"),
             };
-            art.Rod.transform.localPosition = k_CustomerHand;
             m_customers[e.Visitor] = art;
             DrawCustomer(e.Visitor, art);
         }
@@ -930,7 +1072,7 @@ namespace ZooTycoon.World
                 return;
             }
 
-            Vector3 from = art.Bobber.transform.position;
+            Vector3 from = art.Rod.Bobber.position;
             Splash(from, 1);
             Sprite icon = m_frames.Get(m_tables.Get<ItemTable>(e.Kind.Item).Icon)[0];
             SpriteRenderer body = NewRenderer(transform, "CustomerFish", icon, Color.white, k_TopOrder - 3);
@@ -948,8 +1090,6 @@ namespace ZooTycoon.World
             if (m_customers.TryGetValue(e.Visitor, out CustomerArt art))
             {
                 Destroy(art.Unit.gameObject);
-                Destroy(art.Line.gameObject);
-                Destroy(art.Bobber.gameObject);
                 m_customers.Remove(e.Visitor);
             }
         }

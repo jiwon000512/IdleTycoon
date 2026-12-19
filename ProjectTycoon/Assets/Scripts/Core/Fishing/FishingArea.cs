@@ -48,10 +48,13 @@ namespace ZooTycoon.Core
         private double m_shadowLeft;
         private float m_shadowDir = 1f;
         private double m_crateIn;
+        private FishingSpot m_bubble;
+        private FishingSpot m_lantern;
 
         public FishingConfigTable Config { get; }
         public FishingLayout Layout { get; }
         public WaterInteractable Water { get; }
+        public AnglerInteractable Angler { get; }
         public FishingPhase Phase { get; private set; } = FishingPhase.Idle;
         // 줄에 걸린(또는 물려는) 물고기. 빈 줄이거나 상자를 끄는 중이면 null
         public Fish Fish { get; private set; }
@@ -61,6 +64,9 @@ namespace ZooTycoon.Core
         // 설계 61: 명물 그림자(그림자 섬에 닿은 뒤 shadowEvery마다 shadowSeconds 동안 뭍 아래 물을 오간다)
         public bool ShadowVisible { get; private set; }
         public Vector2 ShadowPosition { get; private set; }
+        // 설계 68: 화면과 던지기가 함께 쓰는 수면 좌표. 꺼져 있으면 null
+        public Vector2? BubbleSpot => m_bubble?.Position;
+        public Vector2? LanternSpot => m_lantern?.Position;
         // 줄다리기: 남은 거리(0 = 낚음) · 처음 거리 · 줄 긴장(Config.Rod.Line에 닿으면 끊김) · 물고기가 달리는 중
         public double Distance { get; private set; }
         public double DistanceStart { get; private set; }
@@ -95,16 +101,25 @@ namespace ZooTycoon.Core
             Layout = new FishingLayout(tables);
             m_exit = new PassageInteractable(Row(PassageInteractable.k_Exit), this, Layout.HoleFloor, PlazaArea.k_Id);
             Water = new WaterInteractable(Row(WaterInteractable.k_Id), this);
+            Angler = new AnglerInteractable(Row(AnglerInteractable.k_Id), this);
             m_shadowIn = Config.ShadowEvery;
             m_crateIn = Config.CrateEvery;
             Reveal();
             Rebuild();
         }
 
-        // 1회차: 점원 자리 없음(알바는 다음 회차)
+        // 설계 68: 온천섬 다리를 놓은 뒤에만 고용과 저장 복원에 같은 자리를 내준다.
+        internal override Interactable FixedClerkSlot => EventIsland(FishingIslandTable.k_EventBubble) != null ? Angler : null;
+
         public override IEnumerable<Interactable> ClerkSlots
         {
-            get { yield break; }
+            get
+            {
+                if (FixedClerkSlot != null)
+                {
+                    yield return Angler;
+                }
+            }
         }
 
         internal override bool IsPassage(Vector2 p)
@@ -138,31 +153,57 @@ namespace ZooTycoon.Core
             m_nibbles.Clear();
             m_elapsed = 0d;
             FishingIslandTable island = Layout.IslandAt(Wombat.Mover.Position, out bool onBridge);
+            string islandEvent = onBridge ? null : island.Event;
 
-            if (ShadowVisible && Vector2.Distance(BobberPoint(), ShadowPosition) <= (float)Config.ShadowReach)
+            if (islandEvent == FishingIslandTable.k_EventShadow && ShadowVisible &&
+                Vector2.Distance(BobberPoint(), ShadowPosition) <= (float)Config.ShadowReach)
             {
-                Fish = PickFish(Tables.Get<FishTable>(EventIsland(FishingIslandTable.k_EventShadow).Boss));
+                Fish = PickFish(Tables.Get<FishTable>(island.Boss));
                 m_phaseLeft = Config.BiteWaitMin;
                 HideShadow();
+            }
+            else if (islandEvent == FishingIslandTable.k_EventLantern && HitsSpot(LanternSpot, island.Spot))
+            {
+                Fish = PickFish(Tables.Get<FishTable>(island.Boss));
+                m_phaseLeft = island.Spot.BiteSeconds;
+                m_lantern.Catch = Fish;
             }
             else
             {
                 IReadOnlyList<FishingFishData> pool = onBridge && island.Bridge.Fish.Length > 0 ? island.Bridge.Fish : island.Fish;
                 Fish = PickFish(Tables.Get<FishTable>(Pick(pool, fish => fish.Chance).Id));
-                m_phaseLeft = Config.BiteWaitMin + Random.NextDouble() * (Config.BiteWaitMax - Config.BiteWaitMin);
-                int nibbles = (int)Math.Floor(Random.NextDouble() * (Config.NibbleMax + 1));
 
-                for (int i = 0; i < nibbles; i++)
+                if (islandEvent == FishingIslandTable.k_EventBubble && HitsSpot(BubbleSpot, island.Spot))
                 {
-                    m_nibbles.Add(m_phaseLeft * (0.3 + 0.6 * Random.NextDouble()));
+                    m_phaseLeft = island.Spot.BiteSeconds;
                 }
-
-                m_nibbles.Sort();
+                else
+                {
+                    PrepareNormalBite();
+                }
             }
 
             Phase = FishingPhase.Waiting;
             Hold();
             Bus.Publish(new Events.CastThrown(this));
+        }
+
+        private bool HitsSpot(Vector2? position, FishingSpotData spot)
+        {
+            return position.HasValue && Vector2.Distance(BobberPoint(), position.Value) <= (float)spot.Reach;
+        }
+
+        private void PrepareNormalBite()
+        {
+            m_phaseLeft = Config.BiteWaitMin + Random.NextDouble() * (Config.BiteWaitMax - Config.BiteWaitMin);
+            int nibbles = (int)Math.Floor(Random.NextDouble() * (Config.NibbleMax + 1));
+
+            for (int i = 0; i < nibbles; i++)
+            {
+                m_nibbles.Add(m_phaseLeft * (0.3 + 0.6 * Random.NextDouble()));
+            }
+
+            m_nibbles.Sort();
         }
 
         // 낚아채기: 물었을 때면 걸리고(줄다리기), 아직이면 줄을 거둔다
@@ -229,6 +270,8 @@ namespace ZooTycoon.Core
 
             TickShadow(dt);
             TickCrate(dt);
+            m_bubble?.Tick(dt);
+            m_lantern?.Tick(dt);
             TickVisitors(dt);
         }
 
@@ -357,14 +400,21 @@ namespace ZooTycoon.Core
         {
             CrateInteractable crate = Pulling;
             Wombat.Worker.Wallet.AddCoins(Config.CrateCoins);
+            bool hasShard = Wombat.Worker.Wallet.Relics.TryAddShard();
             Clear();
             RemoveCrate();
             Wombat.Hold(crate.Position, k_CrateHoldSeconds);
-            Bus.Publish(new Events.CratePulled(this, crate, Config.CrateCoins));
+            Bus.Publish(new Events.CratePulled(this, crate, Config.CrateCoins, hasShard));
         }
 
         private void End(FishingEnd reason)
         {
+            // 줄을 거두거나 놓쳤다면 켜진 동안 다시 노릴 수 있다.
+            if (Fish != null && m_lantern?.Catch == Fish)
+            {
+                m_lantern.Catch = null;
+            }
+
             Clear();
             // 거둔 즉시 걸을 수 있게(직전 틱의 Hold를 푼다). 놓침 · 끊김은 잠깐 서서 「!!」
             Wombat.Hold(Facing(), reason == FishingEnd.Retrieved ? 0d : k_EndHoldSeconds);
@@ -707,6 +757,16 @@ namespace ZooTycoon.Core
         {
             Layout.Rebuild(m_visible, m_reached);
 
+            if (m_bubble == null && EventIsland(FishingIslandTable.k_EventBubble) is FishingIslandTable spring)
+            {
+                m_bubble = new FishingSpot(this, spring);
+            }
+
+            if (m_lantern == null && EventIsland(FishingIslandTable.k_EventLantern) is FishingIslandTable lantern)
+            {
+                m_lantern = new FishingSpot(this, lantern);
+            }
+
             foreach (int index in m_reached.OrderBy(i => i))
             {
                 if (m_seats.Any(seat => seat.Island.Index == index))
@@ -832,6 +892,54 @@ namespace ZooTycoon.Core
         private InteractableTable Row(string interactableId)
         {
             return Tables.Get<InteractableTable>(interactableId);
+        }
+
+        // 섬에 닿는 순간 켜진다. 다리를 더 놓거나 명물을 낚아도 다음 시작 시각은 그대로다.
+        private sealed class FishingSpot
+        {
+            private readonly FishingSpotData m_data;
+            private readonly Vector2[] m_points;
+            private double m_elapsed;
+
+            // 찌에 문 명물은 낚은 뒤에도 다음 주기까지 자리를 차지한다.
+            public Fish Catch { get; set; }
+
+            public Vector2? Position
+            {
+                get
+                {
+                    if (Catch != null || m_elapsed >= m_data.Seconds)
+                    {
+                        return null;
+                    }
+
+                    int step = m_data.MoveSeconds > 0d ? (int)(m_elapsed / m_data.MoveSeconds) : 0;
+                    return m_points[step % m_points.Length];
+                }
+            }
+
+            public FishingSpot(FishingArea area, FishingIslandTable island)
+            {
+                m_data = island.Spot;
+                NavRect land = area.Layout.LandOf(island.Index);
+                float center = (land.XMin + land.XMax) / 2f;
+                Vector2 Point(float x) => area.Layout.Deep(new Vector2(x, land.YMin), (float)area.Config.BobberIn);
+
+                m_points = m_data.MoveSeconds > 0d
+                    ? new[] { Point((land.XMin + center) / 2f), Point(center), Point((center + land.XMax) / 2f) }
+                    : new[] { Point(center) };
+            }
+
+            public void Tick(double dt)
+            {
+                m_elapsed += dt;
+
+                if (m_elapsed >= m_data.Every)
+                {
+                    m_elapsed %= m_data.Every;
+                    Catch = null;
+                }
+            }
         }
     }
 

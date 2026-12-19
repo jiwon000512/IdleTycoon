@@ -102,6 +102,8 @@ namespace ZooTycoon.UI
             m_overlay.sprite = overlay;
             m_overlay.rectTransform.sizeDelta = overlay == null ? Vector2.zero : overlay.rect.size * k_PictureScale;
             m_line.text = page.Line;
+            // 소식지와 편지가 공유하는 동봉 칸. 선물 없는 편지를 읽을 때 빈 테가 남지 않게 한다.
+            m_rewards.parent.gameObject.SetActive(page.Rewards.Count > 0 || !string.IsNullOrEmpty(page.Extra) || !string.IsNullOrEmpty(page.BoxLabel));
             m_boxLabel.text = page.BoxLabel;
             InfoTile.Fill(m_rewards, page.Rewards, Array.Empty<InfoTile.IconRef>());
             m_extra.text = page.Extra ?? string.Empty;

@@ -14,14 +14,14 @@ namespace ZooTycoon.Tests
     {
         [TestCase("VillageTable", 1)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 69)]
-        [TestCase("ClerkTable", 4)]
+        [TestCase("StringTable", 70)]
+        [TestCase("ClerkTable", 5)]
         [TestCase("ClerkConfigTable", 8)]
         [TestCase("BubbleTable", 4)]
         [TestCase("DialogueTable", 7)]
         [TestCase("BreadTable", 4)]
         [TestCase("ActionTable", 32)]
-        [TestCase("InteractableTable", 31)]
+        [TestCase("InteractableTable", 32)]
         [TestCase("DecorationTable", 4)]
         [TestCase("SoundTable", 19)]
         [TestCase("BgmTable", 2)]
@@ -29,7 +29,7 @@ namespace ZooTycoon.Tests
         [TestCase("BakeryConfigTable", 10)]
         [TestCase("PlazaConfigTable", 13)]
         [TestCase("PlazaDecorTable", 2)]
-        [TestCase("ItemTable", 9)]
+        [TestCase("ItemTable", 10)]
         [TestCase("CropTable", 4)]
         [TestCase("FarmConfigTable", 7)]
         [TestCase("FarmFloorTable", 2)]
@@ -37,13 +37,13 @@ namespace ZooTycoon.Tests
         [TestCase("StarMilestoneTable", 1)]
         [TestCase("BlessingTable", 1)]
         [TestCase("RelicTable", 2)]
-        [TestCase("FishingConfigTable", 11)]
-        [TestCase("FishTable", 3)]
-        [TestCase("FishingIslandTable", 1)]
-        [TestCase("DishTable", 1)]
+        [TestCase("FishingConfigTable", 12)]
+        [TestCase("FishTable", 4)]
+        [TestCase("FishingIslandTable", 2)]
+        [TestCase("DishTable", 2)]
         [TestCase("RestaurantConfigTable", 1)]
         [TestCase("QuestTable", 9)]
-        [TestCase("LetterTable", 4)]
+        [TestCase("LetterTable", 5)]
         [TestCase("TraitTable", 1)]
         [TestCase("MissionTable", 1)]
         [TestCase("MissionChestTable", 1)]
@@ -138,6 +138,11 @@ namespace ZooTycoon.Tests
                 c => c.Rod.Line = 0d,
                 c => c.TensionRise = 0d,
                 c => c.CrateWeight = 0d,
+                c => c.ShardItem = "no_such_item",
+                c => c.ShardCost = 0,
+                c => c.AnglerSeconds = 0d,
+                c => c.AnglerFish = "gold_koi",
+                c => c.AnglerX = 0d,
                 c => c.ShadowEvery = 0d,
                 c => c.LakeMargin = 1d,
                 c => c.SeatBack = 10d,
@@ -164,6 +169,12 @@ namespace ZooTycoon.Tests
                 t => t.GetAll<FishingIslandTable>().First(s => s.Index == 1).Bridge.X0 = 20d,
                 t => t.GetAll<FishingIslandTable>().First(s => s.Index == 1).Boss = "no_such_fish",
                 t => t.GetAll<FishingIslandTable>().First(s => s.Index == 1).Seats[0].Dx = 50d,
+                t => t.Get<FishTable>("gold_koi").SwimItem = "no_such_fish",
+                t => t.Get<FishingIslandTable>("spring_island").Spot = null,
+                t => t.Get<FishingIslandTable>("spring_island").Spot.Reach = 0d,
+                t => t.Get<FishingIslandTable>("lantern_island").Boss = "no_such_fish",
+                t => t.Get<FishingIslandTable>("lantern_island").Spot.Every = 1d,
+                t => t.Get<FishingIslandTable>("lantern_island").Spot.MoveSeconds = 0d,
             };
 
             foreach (System.Action<TableSet> broken in breaks)
@@ -201,6 +212,31 @@ namespace ZooTycoon.Tests
                 broken(tables);
                 Assert.That(TableValidator.Validate(tables), Is.Not.Empty);
             }
+        }
+
+        [TestCase("start:q28", "no_such_step")]
+        [TestCase("start:q28", "q28")]
+        [TestCase("start:q28", "q01")]
+        [TestCase("done:q28", "q33")]
+        [TestCase("area:plaza", "q33")]
+        [TestCase("clerk", "q33")]
+        public void Validate_InvalidLetterEarlyStep_ReportsError(string when, string earlyStep)
+        {
+            TableSet tables = TestTables.Load();
+            LetterTable letter = tables.Get<LetterTable>("l02");
+            letter.When = when;
+            letter.EarlyStep = earlyStep;
+
+            Assert.That(TableValidator.Validate(tables).Any(error => error.Contains("l02") && error.Contains("earlyStep")), Is.True);
+        }
+
+        [Test]
+        public void Validate_LetterEarlyStepBeforeStartInQuestOrder_ReportsNoError()
+        {
+            TableSet tables = TestTables.Load();
+            tables.Get<LetterTable>("l02").EarlyStep = "q32";
+
+            Assert.That(TableValidator.Validate(tables), Is.Empty, "q32는 표에서 q28보다 앞서며 바로 전 걸음일 필요는 없다");
         }
 
         [Test]

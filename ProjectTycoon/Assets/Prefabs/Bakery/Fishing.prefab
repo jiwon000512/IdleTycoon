@@ -268,7 +268,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 2
-  m_Size: {x: 64, y: 64}
+  m_Size: {x: 96, y: 64}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -650,6 +650,30 @@ MonoBehaviour:
   - {fileID: 21300000, guid: fa1bec6dd48dde847aea90f50407f66c, type: 3}
   - {fileID: 21300000, guid: bbf35618d30b8cb4282975bdfe64d383, type: 3}
   - {fileID: 21300000, guid: df0231f378a3d9b49b8de41999f77505, type: 3}
+  - {fileID: 21300000, guid: 8be4af85f0c291e4fb4366550e916783, type: 3}
+  - {fileID: 21300000, guid: 3bcb8768ea31120448a339b0e7c7dfa3, type: 3}
+  m_whirlFrames:
+  - {fileID: 21300000, guid: 67df1b5d80b89074890057b90b324d97, type: 3}
+  - {fileID: 21300000, guid: 471db8bf88c913e4496146e9e446415f, type: 3}
+  - {fileID: 21300000, guid: 1c5bd47e59b4084439c755303cf8a237, type: 3}
+  - {fileID: 21300000, guid: a3186e5b5db11ec40a7bab59ee7523c5, type: 3}
+  m_steamFrames:
+  - {fileID: 21300000, guid: d5b23515eb774a24986d485e76aac278, type: 3}
+  - {fileID: 21300000, guid: 1465d5eab6b8f064da22e90b6c105a43, type: 3}
+  - {fileID: 21300000, guid: 4393b5083606f914e9ee2aed1ea436b3, type: 3}
+  - {fileID: 21300000, guid: 824e854380a17234298974f120e5763b, type: 3}
+  - {fileID: 21300000, guid: 580814938cafc914fbcce993fb419dc1, type: 3}
+  - {fileID: 21300000, guid: bbd1d50922645f0419aac80e720d2190, type: 3}
+  - {fileID: 21300000, guid: 98383206fe542be4b985157bc502497d, type: 3}
+  - {fileID: 21300000, guid: 237b46b420439a54da01a1eb857c1954, type: 3}
+  - {fileID: 21300000, guid: 761eae12ffb8d7a41ba8ef163a4719ae, type: 3}
+  - {fileID: 21300000, guid: 5895ca43ee82039459cb2d9d7f668b5e, type: 3}
+  - {fileID: 21300000, guid: 9aefccfc7982a3643ac94cc0cc2c7fdf, type: 3}
+  - {fileID: 21300000, guid: f91403851f6562d499df2acf95ade9e1, type: 3}
+  m_lightOval: {fileID: 21300000, guid: 5ca553988f1db504588f7db38b5bdb21, type: 3}
+  m_sparkleFrames:
+  - {fileID: 21300000, guid: a5d3bf1eed77ac54595c9306ffa6b901, type: 3}
+  - {fileID: 21300000, guid: 8101665adada8844ead21836e33adf5c, type: 3}
   m_bridge: {fileID: 21300000, guid: 709d390408386ff49abd9309955b876c, type: 3}
   m_bridgeSide: {fileID: 21300000, guid: b6772d95e83e45348a43d8376b35b7c8, type: 3}
   m_seat: {fileID: 21300000, guid: 4bb6aff7fd1dddd4d84ec7ed8e8bc43c, type: 3}

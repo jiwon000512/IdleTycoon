@@ -15,6 +15,8 @@ namespace ZooTycoon.Core
         public const string k_WhenClerk = "clerk";
 
         public string When { get; set; }
+        // 설계 67: start 편지는 이 걸음이 보이면 미리 보낸다. 건너뛰면 원래 when에 보낸다.
+        public string EarlyStep { get; set; }
         public string From { get; set; }
         public List<string> Lines { get; set; } = new List<string>();
         public double Coins { get; set; }

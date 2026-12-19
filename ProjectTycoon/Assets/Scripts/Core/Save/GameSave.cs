@@ -88,8 +88,10 @@ namespace ZooTycoon.Core
             }
 
             mall.Bakery.PlaceWombatHome();
-            mall.Quests.Restore(data.QuestId, data.QuestIndex, data.QuestProgress, data.QuestRevealed);
+            mall.SyncDigging();
+            // 걸음 변경이 편지를 보내기 전에 읽은 편지부터 복원한다.
             mall.Mailbox.Restore(data.Mail?.Arrived ?? new List<string>(), data.Mail?.Read ?? new List<string>());
+            mall.Quests.Restore(data.QuestId, data.QuestIndex, data.QuestProgress, data.QuestRevealed);
             mall.Requests.Restore(data.Requests ?? new List<RequestSave>());
 
             // 설계 59: 새 모양 저장이면 있던 곳으로(옛 저장은 빵집에서)
@@ -153,6 +155,7 @@ namespace ZooTycoon.Core
                     Product = clerk.Product,
                     CarriedBread = clerk.Worker.Hands.Bread?.Id,
                     CarriedCount = clerk.Worker.Hands.Count,
+                    AnglerProgress = clerk.AnglerProgress,
                     Trait = clerk.Trait?.Id,
                     Mood = clerk.Mood,
                 });
@@ -316,7 +319,7 @@ namespace ZooTycoon.Core
                     if (resident == null || !resident.IsWorking)
                     {
                         area.RestoreClerk(new Candidate(c.Name, c.Skill, look, Find<TraitTable>(tables, c.Trait), resident?.Id),
-                            thing, c.Wage, c.Product, c.Mood, Find<BreadTable>(tables, c.CarriedBread), c.CarriedCount);
+                            thing, c.Wage, c.Product, c.Mood, Find<BreadTable>(tables, c.CarriedBread), c.CarriedCount, c.AnglerProgress);
                     }
                 }
             }

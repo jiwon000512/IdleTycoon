@@ -26,7 +26,7 @@ namespace ZooTycoon.Core
         private Village Village => Wombat.Worker.Wallet.Village;
         public bool HiresResidents => Village?.Enabled == true;
 
-        // 설계 44: 놓지 않는 고정 점원 자리(농장 작업대 · 낚시터 오두막). 저장은 자리 번호 대신 이것으로 되살린다
+        // 놓지 않는 고정 점원 자리(농장 작업대 · 온천섬 물가). 저장은 자리 번호 대신 이것으로 되살린다
         internal virtual Interactable FixedClerkSlot => null;
 
         // 점원을 둘 수 있는 사물(점원 팝업의 자리 줄 순서). 점원이 없는 곳은 비었다
@@ -158,12 +158,17 @@ namespace ZooTycoon.Core
         // 고용: 첫 월급을 내고 구멍에서 나온다. 다음부터는 공통 월급날(Payroll). 자리가 찼거나 코인이 모자라면 실패
         public bool TryHire(Candidate candidate, Interactable thing, int wage)
         {
+            if (wage <= 0 || !ClerkSlots.Contains(thing))
+            {
+                return false;
+            }
+
             if (HiresResidents)
             {
                 // 협상 중 다른 곳에 취직하거나 장을 보러 갔을 수 있다.
                 Resident resident = Village.Find(candidate.ResidentId);
 
-                if (resident == null || !CanHire(resident) || wage <= 0 || !ClerkSlots.Contains(thing))
+                if (resident == null || !CanHire(resident))
                 {
                     return false;
                 }
@@ -194,10 +199,19 @@ namespace ZooTycoon.Core
         internal IReadOnlyList<Candidate> WaitingCandidates => m_candidates;
 
         // 저장한 점원을 값 없이 들인다(구멍에서 나와 자리로 간다. ClerkHired를 내지 않아 줌인 · 소리 · 이름 말하기가 없다)
-        internal void RestoreClerk(Candidate candidate, Interactable thing, int wage, string product, double mood, BreadTable carriedBread, int carriedCount)
+        internal void RestoreClerk(Candidate candidate, Interactable thing, int wage, string product, double mood, BreadTable carriedBread, int carriedCount, double anglerProgress)
         {
+            if (wage <= 0)
+            {
+                return;
+            }
+
             Clerk clerk = new Clerk(++m_nextClerkId, candidate, thing, wage, this);
             clerk.Restore(mood, carriedBread, carriedCount);
+            if (thing is AnglerInteractable && anglerProgress >= 0d && anglerProgress < 1d)
+            {
+                clerk.AnglerProgress = anglerProgress;
+            }
 
             if (product != null)
             {

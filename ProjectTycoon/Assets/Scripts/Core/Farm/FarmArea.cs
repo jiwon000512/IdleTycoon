@@ -24,6 +24,7 @@ namespace ZooTycoon.Core
         private readonly List<PlotInteractable> m_plots = new List<PlotInteractable>();
         private readonly List<CropTable> m_unlocked;
         private readonly DigSet m_digs;
+        private bool m_canExpand = true;
         private readonly PassageInteractable m_exit;
         private readonly StairInteractable m_stair;
         private readonly PassageInteractable m_down;
@@ -36,7 +37,7 @@ namespace ZooTycoon.Core
         public FarmArea Lower { get; }
         public bool IsOpen { get; private set; }
         // 층 범위를 다 팠나(파기 대상이 없다)
-        public bool IsFull => !Grid.Frontier().Any();
+        public bool IsFull => m_canExpand && !Grid.Frontier().Any();
         // 설계 38: 농장 점원 자리
         public BarnInteractable Barn { get; }
         public BurrowGrid Grid { get; }
@@ -76,7 +77,7 @@ namespace ZooTycoon.Core
             Layout = new FarmLayout(tables, Floor.FloorRows);
             m_unlocked = upper != null ? upper.m_unlocked : new List<CropTable> { tables.GetAll<CropTable>()[0] };
             Grid = new BurrowGrid(BurrowGrid.Columns(k_StartCols, Floor.StartRows), Floor.DigBaseCost, Floor.DigCostGrowth,
-                new CellBounds(Floor.FloorCols, Floor.FloorRows), bus);
+                new CellBounds(Floor.FloorCols, Floor.FloorRows), bus, _ => m_canExpand);
             m_digs = new DigSet(Row(DigInteractable.k_Id), Grid, Layout.Cells.CellRect, this);
             m_exit = new PassageInteractable(Row(PassageInteractable.k_Exit), this, Layout.HoleFloor, upper != null ? upper.Id : PlazaArea.k_Id);
             m_stair = new StairInteractable(Row(StairInteractable.k_Id), this);
@@ -96,6 +97,17 @@ namespace ZooTycoon.Core
 
             bus.Subscribe<Events.Dug>(Bus_Dug);
             Rebuild();
+        }
+
+        // 설계 67: 개업 전에는 기존 땅에서 농사만 짓는다. 파기에 빵집을 열 돈을 쓰지 않게 한다.
+        internal void SetExpansion(bool available)
+        {
+            if (m_canExpand != available)
+            {
+                m_canExpand = available;
+                m_digs.Sync();
+                SyncThings();
+            }
         }
 
         public override DigInteractable DigAt(Vector2 p)

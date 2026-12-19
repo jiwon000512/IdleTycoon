@@ -51,6 +51,11 @@ namespace ZooTycoon.Core
                 {
                     farmers.Add(new Farmer(barn.Farm, tables.Get<CropTable>(clerk.Product), trip + idle[clerk]));
                 }
+                else if (clerk.Thing is AnglerInteractable angler)
+                {
+                    // 고정 자리에서 낚은 물고기는 판매·납품에 쓰지 않아 한 번에 정산한다.
+                    angler.Advance(clerk, t, idle[clerk]);
+                }
             }
 
             // 축복이 끝나는 시점에 속도와 단가를 다시 읽는다. 판매와 납품이 겹치면 손님 먼저.

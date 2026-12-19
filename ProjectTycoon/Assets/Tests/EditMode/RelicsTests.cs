@@ -8,9 +8,7 @@ using ZooTycoon.Core;
 
 namespace ZooTycoon.Tests
 {
-    // 설계 31 검증: 반짝돌로 뽑으면 서로 다른 후보 셋, 모자라거나 후보가 남았으면 못 뽑음, ★3은 후보에서 빠짐, 고르면 별 · 빈 칸에 끼움,
-    // 칸이 차면 모음에만, 끼운 것만 값, 축복과 곱, 규칙 넷(주판 · 국자 · 바구니 · 시계는 ClerkTests), 광장 수레(표 검사는 TableValidatorTests). 실제 JSON 값.
-    // 설계 34: 행상은 수레 없이 좌판 자리에 서고 말을 걸면 인사 뒤 뽑기
+    // 설계 31 · 34 · 36 · 68: 광장 행상, 유물 조각과 반짝돌로 뽑기, 유물의 별과 장착 효과.
     public sealed class RelicsTests
     {
         private const double k_Dt = 0.02;
@@ -26,7 +24,9 @@ namespace ZooTycoon.Tests
 
         private Relics Relics => m_state.Relics;
         private PlazaConfigTable Config => m_tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main);
-        private int Gems => m_state.Count(Relics.Item);
+        private FishingConfigTable Fishing => m_tables.Get<FishingConfigTable>(FishingConfigTable.k_Main);
+        private int Gems => m_state.Count(Config.RelicItem);
+        private int Shards => m_state.Count(Fishing.ShardItem);
 
         [SetUp]
         public void Create()
@@ -38,6 +38,8 @@ namespace ZooTycoon.Tests
         private void Build(System.Action<PlazaConfigTable> plaza)
         {
             m_tables = TestTables.Load();
+            // TestTables는 모든 재료를 넉넉히 주므로 조각만 비워 반짝돌 뽑기도 검증한다.
+            m_tables.Get<ItemTable>(Fishing.ShardItem).Start = 0;
             m_tables.Get<BakeryConfigTable>(BakeryConfigTable.k_Bakery).MaxCustomers = 0;
             plaza?.Invoke(m_tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main));
             m_bus = new EventBus();
@@ -87,12 +89,63 @@ namespace ZooTycoon.Tests
         [Test]
         public void Draw_FailsWithoutGems()
         {
-            m_state.TrySpendItem(Relics.Item, Gems - (Config.RelicCost - 1));
+            m_state.TrySpendItem(Config.RelicItem, Gems - (Config.RelicCost - 1));
+            m_state.AddItem(Fishing.ShardItem, Fishing.ShardCost - 1);
             int gems = Gems;
 
             Assert.That(Relics.TryDraw(new SequenceRandom(0.1d)), Is.False);
             Assert.That(Gems, Is.EqualTo(gems));
+            Assert.That(Shards, Is.EqualTo(Fishing.ShardCost - 1));
             Assert.That(Relics.All.All(r => Relics.Stars(r) == 0), Is.True);
+        }
+
+        [Test]
+        public void Draw_PaysWithShardsFirst_ThenGemsAndKeepsRemainingShards()
+        {
+            int gems = Gems;
+            m_state.AddItem(Fishing.ShardItem, 2 * Fishing.ShardCost - 1);
+            Assert.That(Relics.UsesShards, Is.True);
+            Assert.That(Relics.Item, Is.EqualTo(Fishing.ShardItem));
+            Assert.That(Relics.Cost, Is.EqualTo(Fishing.ShardCost));
+
+            Assert.That(Relics.TryDraw(new SequenceRandom(0.1d)), Is.True);
+            Assert.That(Shards, Is.EqualTo(Fishing.ShardCost - 1));
+            Assert.That(Gems, Is.EqualTo(gems));
+            Assert.That(Relics.UsesShards, Is.False);
+            Assert.That(Relics.Item, Is.EqualTo(Config.RelicItem));
+            Assert.That(Relics.Cost, Is.EqualTo(Config.RelicCost));
+
+            Assert.That(Relics.TryDraw(new SequenceRandom(0.1d)), Is.True);
+            Assert.That(Shards, Is.EqualTo(Fishing.ShardCost - 1));
+            Assert.That(Gems, Is.EqualTo(gems - Config.RelicCost));
+        }
+
+        [Test]
+        public void Shards_SaveInInventory_AndBuyOneDrawWithoutGems()
+        {
+            double coins = m_state.Coins;
+            m_state.TrySpendItem(Config.RelicItem, Gems);
+            for (int i = 0; i < Fishing.ShardCost; i++)
+            {
+                Assert.That(Relics.TryAddShard(), Is.True);
+                Assert.That(Shards, Is.EqualTo(i + 1));
+            }
+
+            Assert.That(m_state.Coins, Is.EqualTo(coins));
+            SaveData save = GameSave.Capture(m_state, m_mall);
+            Build(null);
+            GameSave.Apply(save, m_state, m_mall, m_tables);
+            Assert.That(Shards, Is.EqualTo(Fishing.ShardCost));
+            Assert.That(Gems, Is.Zero);
+
+            int draws = 0;
+            m_bus.Subscribe<Events.RelicsChanged>(_ => draws++);
+            Assert.That(Relics.TryDraw(new SequenceRandom(0.1d)), Is.True);
+            Assert.That(Relics.TryDraw(new SequenceRandom(0.1d)), Is.False);
+            Assert.That(Shards, Is.Zero);
+            Assert.That(Gems, Is.Zero);
+            Assert.That(draws, Is.EqualTo(1));
+            Assert.That(Relics.All.Sum(r => Relics.Stars(r)), Is.EqualTo(1));
         }
 
         // 새 유물은 ★1로 빈 칸에 들고, 또 뽑히면 ★2(칸은 그대로 하나)
@@ -135,7 +188,12 @@ namespace ZooTycoon.Tests
             }
 
             Assert.That(Relics.Complete, Is.True);
+            int gems = Gems;
+            m_state.AddItem(Fishing.ShardItem, Fishing.ShardCost);
+            Assert.That(Relics.TryAddShard(), Is.False);
             Assert.That(Relics.TryDraw(new SequenceRandom(0.1d)), Is.False);
+            Assert.That(Shards, Is.EqualTo(Fishing.ShardCost));
+            Assert.That(Gems, Is.EqualTo(gems));
         }
 
         // 칸이 차면 새로 고른 유물은 모음에만 들고, 하나를 빼면 끼울 수 있다. 끼운 것만 값이 난다

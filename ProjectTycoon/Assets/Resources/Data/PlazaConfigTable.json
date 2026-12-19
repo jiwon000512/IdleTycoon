@@ -20,7 +20,7 @@
     "version 13 (2026-12-16, 설계 65 냇물 마을): streamVillage = 샘에서 내려오는 배 · 나루 · 마지막 둑 아래 호수와 집을 켠다. false면 이전 광장 A. shoreRows = 마지막 둑 뒤 무료로 열리는 호숫가 깊이(굴길 줄 단위, 2 이상)."
   ],
   "rows": [
-    {"id": "main", "shaftCols": 2, "rows": 7, "startRows": 2, "streamWidth": 1.35, "damHits": 3, "streamVillage": true, "shoreRows": 2, "digBaseCost": 30, "digCostGrowth": 1.25, "decorAfter": "restaurant", "arrivalSeconds": 4, "maxVisitors": 14, "visitSecondsMin": 2, "visitSecondsMax": 4.5, "visitsMin": 1, "visitsMax": 2, "browseChance": 0.3, "emoteChance": 0.4, "blessingCooldown": 600, "relicItem": "gem", "relicCost": 5, "relicSlots": 3, "merchantFirst": 60, "merchantEvery": 900, "merchantStay": 180, "merchantLook": "v06", "pockets": [
+    {"id": "main", "shaftCols": 2, "rows": 7, "startRows": 2, "streamWidth": 1.35, "damHits": 3, "streamVillage": true, "shoreRows": 2, "digBaseCost": 50, "digCostGrowth": 1.16, "decorAfter": "restaurant", "arrivalSeconds": 4, "maxVisitors": 14, "visitSecondsMin": 2, "visitSecondsMax": 4.5, "visitsMin": 1, "visitsMax": 2, "browseChance": 0.3, "emoteChance": 0.4, "blessingCooldown": 600, "relicItem": "gem", "relicCost": 5, "relicSlots": 3, "merchantFirst": 60, "merchantEvery": 900, "merchantStay": 180, "merchantLook": "v06", "pockets": [
       {"col": 1, "row": 1, "use": "door", "to": "farm", "after": null},
       {"col": -2, "row": 2, "use": "door", "to": "bakery", "after": null},
       {"col": 1, "row": 3, "use": "statue", "to": null, "after": "restaurant"},

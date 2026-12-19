@@ -18,7 +18,7 @@ namespace ZooTycoon.Data
             ShelfInteractable.k_Id, OvenInteractable.k_Id, CounterInteractable.k_Id,
             DigInteractable.k_Id, PassageInteractable.k_Exit, PassageInteractable.k_Door, ClerkInteractable.k_Id, PoopInteractable.k_Id,
             PlotInteractable.k_Id, StatueInteractable.k_Id, MerchantInteractable.k_Id, BarnInteractable.k_Id, StairInteractable.k_Id,
-            WaterInteractable.k_Id,
+            WaterInteractable.k_Id, AnglerInteractable.k_Id,
             TankInteractable.k_Id, CuttingBoardInteractable.k_Id, DiningTableInteractable.k_Id, ShopGateInteractable.k_Id, DamInteractable.k_Id,
             ShoreInteractable.k_Home, ShoreInteractable.k_Jetty, HomeInteractable.k_Id,
         };
@@ -178,7 +178,7 @@ namespace ZooTycoon.Data
                 }
             }
 
-            CheckRequired<ClerkTable>(tables, new[] { OvenInteractable.k_Id, CounterInteractable.k_Id, BarnInteractable.k_Id }, errors);
+            CheckRequired<ClerkTable>(tables, new[] { OvenInteractable.k_Id, CounterInteractable.k_Id, BarnInteractable.k_Id, AnglerInteractable.k_Id }, errors);
         }
 
         private static bool HasWorkerSpot(InteractableTable thing)
@@ -1042,7 +1042,7 @@ namespace ZooTycoon.Data
         // 설계 52 · 61 낚시터: 입질 시간 0 < min ≤ max · 가짜 입질 ≥ 0 · 틈 > 0, 줄다리기 숫자(거리 · 달리기 · 쉼 · 긴장 오름 > 0, 되찾기 · 긴장 내림 ≥ 0), 낚싯대 감기 · 줄 힘 > 0, 만세 초 > 0,
         // 호수(lakeMargin ≥ 0 · castReach > 0 · 0 < bobberIn ≤ 1), 그림자(every · seconds · speed · reach > 0), 상자(every · seconds · speed · weight · rest > 0 · coins ≥ 0), 좌대 손님 초 0 < min ≤ max · 간격 > 0.
         // 섬 표는 index 0부터 빈틈없이 이어지고, 뭍은 x0 < x1 · y0 < y1, 0번은 다리가 없고 그 밖은 다리(x0 < x1 · y0 < y1 · cost ≥ 0)가 앞 섬 뭍과 이 섬 뭍에 모두 겹치며,
-        // 물고기(섬 · 다리)는 FishTable에 있고 chance ≥ 0 · 섬 물고기는 chance > 0이 하나 이상, 좌대는 뭍 안 · 값 ≥ 0 · 손님 값 ≥ 0, event는 null · shadow · crate(shadow면 boss가 FishTable에), decor는 sprite 이름.
+        // 섬과 다리의 물고기, 좌대 자리와 값, 명물과 수면 표식의 시간·거리, 유물 조각을 확인한다.
         // 물고기 재료는 ItemTable에, 크기는 min ≤ max
         private static void ValidateFishing(TableSet tables, List<string> errors)
         {
@@ -1080,6 +1080,19 @@ namespace ZooTycoon.Data
                 if (config.DistancePerKg <= 0d || config.RunSeconds <= 0d || config.RestSeconds <= 0d || config.RunPull < 0d || config.TensionRise <= 0d || config.TensionFall < 0d)
                 {
                     errors.Add($"FishingConfigTable '{config.Id}': distancePerKg · runSeconds · restSeconds · tensionRise > 0, runPull · tensionFall ≥ 0이어야 한다.");
+                }
+
+                FishingRectData spring = tables.GetAll<FishingIslandTable>().FirstOrDefault(row => row.Event == FishingIslandTable.k_EventBubble)?.Land;
+
+                if (config.AnglerSeconds <= 0d || !tables.GetAll<FishTable>().Any(fish => fish.Id == config.AnglerFish && fish.Spawn > 0d)
+                    || spring == null || config.AnglerX <= spring.X0 || config.AnglerX >= spring.X1 || config.AnglerY <= spring.Y0 || config.AnglerY >= spring.Y1)
+                {
+                    errors.Add($"FishingConfigTable '{config.Id}': anglerSeconds > 0, anglerFish는 일반 어종, 알바 자리는 온천섬 안이어야 한다.");
+                }
+
+                if (!items.Contains(config.ShardItem ?? "") || config.ShardCost < 1)
+                {
+                    errors.Add($"FishingConfigTable '{config.Id}': shardItem은 ItemTable에 있고 shardCost는 1 이상이어야 한다.");
                 }
 
                 if (config.Rod == null || config.Rod.Reel <= 0d || config.Rod.Line <= 0d || config.LandSeconds <= 0d)
@@ -1135,10 +1148,22 @@ namespace ZooTycoon.Data
                     errors.Add($"FishingIslandTable '{island.Id}': 섬 이름 글 island_{island.Id}가 StringTable에 없다.");
                 }
 
-                if (island.Event != null && island.Event != FishingIslandTable.k_EventShadow && island.Event != FishingIslandTable.k_EventCrate
-                    || island.Event == FishingIslandTable.k_EventShadow && !fishIds.Contains(island.Boss ?? ""))
+                bool lantern = island.Event == FishingIslandTable.k_EventLantern;
+                bool hasSpot = lantern || island.Event == FishingIslandTable.k_EventBubble;
+                bool hasBoss = lantern || island.Event == FishingIslandTable.k_EventShadow;
+
+                if (island.Event != null && !hasSpot && !hasBoss && island.Event != FishingIslandTable.k_EventCrate
+                    || hasBoss && !fishIds.Contains(island.Boss ?? ""))
                 {
-                    errors.Add($"FishingIslandTable '{island.Id}': event는 null · shadow · crate이고, shadow면 boss가 FishTable에 있어야 한다.");
+                    errors.Add($"FishingIslandTable '{island.Id}': event는 null · shadow · crate · bubble · lantern이고, shadow와 lantern은 boss가 FishTable에 있어야 한다.");
+                }
+
+                FishingSpotData spot = island.Spot;
+
+                if (hasSpot != (spot != null) || spot != null && (spot.Seconds <= 0d || spot.Every < spot.Seconds || spot.Reach <= 0d
+                    || spot.BiteSeconds <= 0d || (lantern ? spot.MoveSeconds <= 0d || spot.MoveSeconds >= spot.Seconds : spot.MoveSeconds != 0d)))
+                {
+                    errors.Add($"FishingIslandTable '{island.Id}': bubble과 lantern에만 spot이 필요하다. every ≥ seconds > 0, reach · biteSeconds > 0, moveSeconds는 등불만 0 초과 seconds 미만이다.");
                 }
 
                 if (island.Decor == null || island.Decor.Any(decor => string.IsNullOrEmpty(decor.Sprite)))
@@ -1149,6 +1174,11 @@ namespace ZooTycoon.Data
 
             foreach (FishTable fish in tables.GetAll<FishTable>())
             {
+                if (fish.SwimItem != null && !tables.GetAll<FishTable>().Any(source => source.Item == fish.SwimItem && source.SwimItem == null))
+                {
+                    errors.Add($"FishTable '{fish.Id}': swimItem은 고유 수영 그림을 가진 물고기의 재료여야 한다.");
+                }
+
                 if (!items.Contains(fish.Item ?? "") || fish.Speed <= 0d || fish.Spawn < 0d || fish.Sizes == null || fish.Sizes.Length < 1
                     || fish.Sizes.Any(size => size.Min <= 0d || size.Max < size.Min || size.Chance < 0d) || fish.Sizes.Sum(size => size.Chance) <= 0d)
                 {
@@ -1304,7 +1334,7 @@ namespace ZooTycoon.Data
         {
             HashSet<string> texts = Ids<StringTable>(tables);
             HashSet<string> items = Ids<ItemTable>(tables);
-            HashSet<string> steps = Ids<QuestTable>(tables);
+            List<string> steps = tables.GetAll<QuestTable>().Select(step => step.Id).ToList();
             HashSet<string> areas = Ids<FarmFloorTable>(tables);
             areas.UnionWith(new[] { BakeryArea.k_Id, PlazaArea.k_Id, FishingArea.k_Id, RestaurantArea.k_Id });
 
@@ -1314,7 +1344,18 @@ namespace ZooTycoon.Data
             {
                 string[] when = (letter.When ?? "").Split(':');
                 bool clerk = letter.When == LetterTable.k_WhenClerk;
-                bool whenOk = clerk || when.Length == 2 && (when[0] == LetterTable.k_WhenStart || when[0] == LetterTable.k_WhenDone ? steps.Contains(when[1]) : when[0] == LetterTable.k_WhenArea && areas.Contains(when[1]));
+                int stepIndex = when.Length == 2 ? steps.IndexOf(when[1]) : -1;
+                bool whenOk = clerk || when.Length == 2 && (when[0] == LetterTable.k_WhenStart || when[0] == LetterTable.k_WhenDone ? stepIndex >= 0 : when[0] == LetterTable.k_WhenArea && areas.Contains(when[1]));
+
+                if (letter.EarlyStep != null)
+                {
+                    int earlyIndex = steps.IndexOf(letter.EarlyStep);
+
+                    if (when[0] != LetterTable.k_WhenStart || earlyIndex < 0 || earlyIndex >= stepIndex)
+                    {
+                        errors.Add($"LetterTable '{letter.Id}': earlyStep은 start 편지에만 쓸 수 있고 QuestTable에서 when의 걸음보다 앞선 걸음 id여야 한다.");
+                    }
+                }
 
                 if (!whenOk || string.IsNullOrEmpty(letter.From) || !clerk && !texts.Contains("sender_" + letter.From) || letter.Lines == null || letter.Lines.Count == 0 || letter.Lines.Any(line => !texts.Contains(line ?? ""))
                     || letter.Coins < 0d || letter.Item != null && (!items.Contains(letter.Item) || letter.ItemCount < 1))

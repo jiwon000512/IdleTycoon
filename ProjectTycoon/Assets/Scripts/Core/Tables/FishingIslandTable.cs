@@ -18,10 +18,12 @@ namespace ZooTycoon.Core
         public FishingSeatData[] Seats { get; set; } = new FishingSeatData[0];
         // 이 섬 좌대 손님이 한 마리 낚을 때 내는 코인
         public double Pay { get; set; }
-        // 볼 것: null · shadow(명물 그림자가 섬 아래 물을 오간다) · crate(상자가 떠내려온다)
+        // 볼 것: null · shadow(명물 그림자) · crate(떠내려오는 상자) · bubble(거품) · lantern(등불)
         public string Event { get; set; }
-        // event가 shadow일 때 그림자에 던지면 무는 명물(FishTable id)
+        // 그림자나 등불에 던지면 무는 명물(FishTable id)
         public string Boss { get; set; }
+        // 거품 · 등불이 뜨는 물과 입질
+        public FishingSpotData Spot { get; set; }
         // 둑 소품(아트방 bank_<이름> · water_<이름>, 발끝 피벗)의 그림 이름과 발끝 자리. 길을 막지 않는 장식
         public FishingDecorData[] Decor { get; set; } = new FishingDecorData[0];
         // 뭍 아랫변에 까는 둑 띠 그림 이름(아트방 bankstrip_<이름>). null이면 공용 bank
@@ -29,6 +31,19 @@ namespace ZooTycoon.Core
 
         public const string k_EventShadow = "shadow";
         public const string k_EventCrate = "crate";
+        public const string k_EventBubble = "bubble";
+        public const string k_EventLantern = "lantern";
+    }
+
+    public sealed class FishingSpotData
+    {
+        // 켜진 때부터 다음에 켜질 때까지 · 켜져 있는 초 · 자리를 옮기는 간격(0이면 고정)
+        public double Every { get; set; }
+        public double Seconds { get; set; }
+        public double MoveSeconds { get; set; }
+        // 찌가 닿는 반경 · 던진 뒤 물기까지 초
+        public double Reach { get; set; }
+        public double BiteSeconds { get; set; }
     }
 
     public class FishingRectData

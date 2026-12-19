@@ -23,7 +23,6 @@ namespace ZooTycoon.UI
         private MerchantInteractable m_thing;
 
         private Relics Relics => m_state.Relics;
-        private bool CanDraw => m_state.Count(Relics.Item) >= Relics.Cost && !Relics.Complete;
 
         public RelicCartPresenter(RelicCartView view, RelicDrawResultView result, ZooState state, EventBus bus, TableSet tables, Action openRelics)
         {
@@ -78,11 +77,20 @@ namespace ZooTycoon.UI
 
         private void ShowReady()
         {
-            int have = m_state.Count(Relics.Item);
-            string hint = Relics.Complete ? m_tables.Text("relic_complete")
-                : have < Relics.Cost ? m_tables.Text("relic_short")
-                : m_tables.Format("relic_have", have);
-            m_view.ShowReady(m_tables.Format("relic_cart_lead", Relics.Cost), hint, Relics.Cost, CanDraw);
+            bool complete = Relics.Complete;
+            bool shards = Relics.UsesShards;
+            string item = Relics.Item;
+            int cost = Relics.Cost;
+            int have = m_state.Count(item);
+            bool canDraw = !complete && have >= cost;
+            string icon = complete ? null : m_tables.Get<ItemTable>(item).Icon;
+            string label = complete ? string.Empty
+                : m_tables.Format(shards ? "relic_shard_lead" : "relic_cart_lead", cost);
+            string hint = complete ? m_tables.Text("relic_complete")
+                : !canDraw ? m_tables.Text("relic_short")
+                : m_tables.Format(shards ? "relic_shard_have" : "relic_have", have);
+            m_view.ShowReady(label, hint, icon, cost, canDraw);
+            m_result.SetPrice(icon, cost, canDraw);
         }
 
         private void CloseBoth()
@@ -98,7 +106,7 @@ namespace ZooTycoon.UI
             m_view.Open((float)e.Seconds * k_TalkShare);
         }
 
-        // 뽑은 유물의 앞면: 이름표 = 새 유물 / ★n로, 아래 글 = 칸에 끼움 / 이미 끼운 유물 / 칸이 가득. 메인의 반짝돌 글도 다시 쓴다
+        // 뽑은 뒤 남은 재료로 메인과 「한 번 더」의 값을 함께 갱신한다.
         private void Bus_RelicsChanged(Events.RelicsChanged e)
         {
             if (e.Change != RelicChange.Drawn || !m_view.IsOpen)
@@ -121,7 +129,7 @@ namespace ZooTycoon.UI
                 : stars == 1 ? m_tables.Text("relic_got_slot")
                 : m_tables.Text("relic_got_equipped");
             ShowReady();
-            m_result.Show(face, stars, hint, Relics.Cost, CanDraw);
+            m_result.Show(face, stars, hint);
         }
 
         // 행상이 떠나면 둘 다 닫는다

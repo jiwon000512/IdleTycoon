@@ -105,6 +105,7 @@ namespace ZooTycoon.UI
         private Vector2 m_iconRest;
         private Coroutine m_fx;
         private Coroutine m_reveal;
+        private RelicDrawButton m_again;
 
         public event Action CloseRequested;
         public event Action ViewClicked;
@@ -118,6 +119,7 @@ namespace ZooTycoon.UI
             m_okButton.onClick.AddListener(() => CloseRequested?.Invoke());
             m_viewButton.onClick.AddListener(() => ViewClicked?.Invoke());
             m_againButton.onClick.AddListener(() => AgainClicked?.Invoke());
+            m_again = new RelicDrawButton(m_againButton, m_againCost);
             m_panelRest = m_panel.anchoredPosition;
             m_stoneRest = m_stone.anchoredPosition;
             m_iconRest = m_card.Icon.rectTransform.anchoredPosition;
@@ -131,8 +133,13 @@ namespace ZooTycoon.UI
             m_okLabel.text = ok;
         }
 
+        public void SetPrice(string icon, int cost, bool canDraw)
+        {
+            m_again.SetPrice(icon, cost, canDraw);
+        }
+
         // face: 뽑은 유물(새 별까지 든 앞면), stars: 새 별 번호(1부터). 열려 있으면(한 번 더) 그 자리에서 새 돌부터 다시
-        public void Show(RelicCard.Data face, int stars, string hint, int cost, bool canDraw)
+        public void Show(RelicCard.Data face, int stars, string hint)
         {
             if (!m_root.activeSelf)
             {
@@ -142,8 +149,6 @@ namespace ZooTycoon.UI
             }
 
             m_hint.text = hint;
-            m_againCost.text = cost.ToString();
-            m_againButton.interactable = canDraw;
             Run(ref m_reveal, Reveal(face, stars));
         }
 

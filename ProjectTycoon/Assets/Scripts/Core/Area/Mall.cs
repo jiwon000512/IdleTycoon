@@ -77,6 +77,7 @@ namespace ZooTycoon.Core
             m_regulars = new Regulars(this);
             Payroll = new Payroll(m_areas, bakery.ClerkConfig, Wombat.Worker.Wallet, bus);
             bus.Subscribe<Events.Passed>(Bus_Passed);
+            bus.Subscribe<Events.ShopOpened>(_ => SyncDigging());
             Guide = new Guide(this, bus);
             Quests = new QuestLog(this, bakery.Tables, bus, Guide);
             Missions = new DailyBoard(this, bakery.Tables, bus, clock ?? (() => DateTime.Now), () => Quests.Chapter);
@@ -91,7 +92,18 @@ namespace ZooTycoon.Core
         {
             Village.Enabled = true;
             Bakery.CloseGate();
+            SyncDigging();
             Start(PlazaArea.k_Id);
+        }
+
+        internal void SyncDigging()
+        {
+            foreach (FarmArea farm in m_farms)
+            {
+                farm.SetExpansion(Bakery.GateOpen);
+            }
+
+            Plaza.SyncOpenShops();
         }
 
         // 웜뱃을 그 곳 입구에 둔다(새 게임 · 저장에서 돌아올 때)

@@ -25,10 +25,11 @@ namespace ZooTycoon.Core
         Outing,
     }
 
-    // 설계 21: 점원 한 명 = 사물 하나(오븐·계산대·농장 작업대)에 붙은 일꾼. 외형·걷기·톡 뛰기는 손님과 같은 뼈대(Visitor), 할 일은 자기 행동 트리.
-    // 설계 38: 일하는 곳(Home)은 빵집 · 농장 어디든, 만들 것(Product: 구울 빵 · 심을 작물)은 플레이어가 고른다.
+    // 설계 21: 점원 한 명 = 사물 하나에 붙은 일꾼. 외형·걷기·톡 뛰기는 손님과 같은 뼈대(Visitor), 할 일은 자기 행동 트리.
+    // 설계 38: 만들 것(Product: 구울 빵 · 심을 작물)은 플레이어가 고른다.
     // 오븐 점원: 자리로 → 고른 빵 굽기 → 다 구울 때까지 → 꺼내기 → 진열대로 → 채우기 → 딴짓 판정 → (반복).
     // 계산 점원: 자리로 → 한 명 계산될 때까지 서 있기(계산은 계산대가 돌린다) → 딴짓 판정 → (반복).
+    // 낚시 알바: 자리로 → 작은 물고기 한 마리를 낚아 창고에 넣기 → 딴짓 판정 → (반복).
     // 농장 점원: 작업대 앞으로 → 익은 밭 · 빈 밭이 생길 때까지 → 가까운 밭부터 돌며 거두고 고른 작물을 심기(웜뱃과 같은 메서드) → 작업대 앞에서 딴짓 판정 → (반복).
     // 딴짓 확률은 (100 − 일머리)/100, 시간은 일머리가 낮을수록 길다(2026-09-26 사용자: 1분도 넘을 수 있다).
     // 설계 22: 딴짓 중엔 곳이 ClerkInteractable로 감싸 웜뱃이 깨울 수 있다(WakeUp: 딴짓을 끊고 다음 판정 wakeSkips회 건너뜀). 외출(Away) 중엔 광장이 같은 점원을 손님 그림으로 대신 세우고 거기서 깨운다.
@@ -74,7 +75,7 @@ namespace ZooTycoon.Core
         private bool m_resumeWalk;
         private Dialogue m_chat;
 
-        // 일하는 곳(빵집 · 농장)
+        // 일하는 곳
         public WombatArea Home { get; }
         protected override WombatArea Area => Home;
         public Interactable Thing { get; }
@@ -92,8 +93,10 @@ namespace ZooTycoon.Core
         public TraitTable Trait { get; }
         public int Wage { get; }
         public Worker Worker { get; }
-        // 설계 38: 만들 것 id(오븐 점원은 구울 빵, 농장 점원은 심을 작물). 계산 점원은 null
+        // 설계 38: 만들 것 id(오븐 점원은 구울 빵, 농장 점원은 심을 작물). 계산 · 낚시는 null
         public string Product { get; private set; }
+        // 다음 한 마리까지 완료한 비율. 접속과 복귀 정산이 같은 값을 이어 쓴다.
+        internal double AnglerProgress { get; set; }
         public bool Leaving { get; private set; }
         // 딴짓 중이고 아직 돌아오는 길이 아니다(2026-09-26 버그: 광장에서 깨운 점원이 돌아가는 동안 「?」·「♪」와 깨우기 버튼이 다시 떴다)
         public bool Idling => m_idling && !m_returning;
@@ -138,7 +141,10 @@ namespace ZooTycoon.Core
                     m_cycle = BuildFarmCycle();
                     break;
                 case CounterInteractable _:
-                    m_cycle = BuildCounterCycle();
+                    m_cycle = BuildStationaryCycle(new BtAction<Clerk>(c => c.StartServe(), (c, dt) => c.TickServe()));
+                    break;
+                case AnglerInteractable angler:
+                    m_cycle = BuildStationaryCycle(new BtAction<Clerk>(null, (c, dt) => c.TickFishing(angler, dt)));
                     break;
                 default:
                     throw new InvalidOperationException($"점원 자리 '{thing.Table.Id}'의 일이 없다.");
@@ -198,7 +204,7 @@ namespace ZooTycoon.Core
             Bubble.Show(BubbleTable.k_Angry);
         }
 
-        // 설계 38: 고를 수 있는 만들 것(해금된 빵 · 작물 id, 표 순서). 계산 점원은 없다
+        // 설계 38: 고를 수 있는 만들 것(해금된 빵 · 작물 id, 표 순서). 계산 · 낚시는 없다
         public IReadOnlyList<string> Products
         {
             get
@@ -342,11 +348,11 @@ namespace ZooTycoon.Core
                 new BtAction<Clerk>(c => c.StartIdle(), (c, dt) => c.TickIdle(dt)));
         }
 
-        private static BtNode<Clerk> BuildCounterCycle()
+        private static BtNode<Clerk> BuildStationaryCycle(BtNode<Clerk> work)
         {
             return new BtSequence<Clerk>(
                 new BtAction<Clerk>(c => c.StartWalkToSpot(), (c, dt) => c.TickWalk()),
-                new BtAction<Clerk>(c => c.StartServe(), (c, dt) => c.TickServe()),
+                work,
                 new BtAction<Clerk>(c => c.StartIdle(), (c, dt) => c.TickIdle(dt)));
         }
 
@@ -555,6 +561,16 @@ namespace ZooTycoon.Core
         private BtStatus TickServe()
         {
             return ((CounterInteractable)Thing).Served > m_servedAtStart ? BtStatus.Success : BtStatus.Running;
+        }
+
+        private BtStatus TickFishing(AnglerInteractable angler, double dt)
+        {
+            if (!Working)
+            {
+                return BtStatus.Running;
+            }
+
+            return angler.Advance(this, dt) ? BtStatus.Success : BtStatus.Running;
         }
 
         // 확률 (100 − 일머리)/100로 딴짓. 깨운 뒤에는 판정을 건너뛴다. 시간 = (min + (max − min) × (100 − 일머리)/100) × 0.75~1.25.

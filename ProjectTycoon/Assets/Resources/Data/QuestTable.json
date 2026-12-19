@@ -126,7 +126,7 @@
       "area": "plaza",
       "thing": "shop_gate",
       "menu": null,
-      "coins": 200,
+      "coins": 20,
       "item": null,
       "itemCount": 0
     },
@@ -190,7 +190,7 @@
       "area": null,
       "thing": null,
       "menu": "clerk",
-      "coins": 150,
+      "coins": 50,
       "item": null,
       "itemCount": 0
     },
@@ -379,7 +379,7 @@
       "after": null,
       "icon": "Sprites/Quests/go",
       "text": "quest_q18",
-      "area": "plaza",
+      "area": "fishing",
       "thing": null,
       "menu": null,
       "coins": 400,

@@ -185,9 +185,21 @@ namespace ZooTycoon.Core
             Layout.Rebuild(Grid.Cells, PlacedThings);
         }
 
-        // 설계 64: 팔 수 있는 칸 = 굴길 열 · 주머니 칸(after 가게가 열렸을 때)
+        // 설계 67: 개업 전에는 농장 → 빵집까지의 둑 → 빵집 순서로만 판다.
         private bool Allowed(Cell cell)
         {
+            if (!Bakery.GateOpen)
+            {
+                Cell farm = Layout.DoorTo(FarmArea.k_Id).Cell;
+
+                if (!Grid.Contains(farm))
+                {
+                    return cell.Equals(farm);
+                }
+
+                return InShaft(cell) ? cell.Row <= BakeryDoor.Cell.Row && !Grid.Contains(BakeryDoor.Cell) : cell.Equals(BakeryDoor.Cell);
+            }
+
             if (InShaft(cell))
             {
                 return true;
@@ -241,7 +253,7 @@ namespace ZooTycoon.Core
         }
 
         // 설계 64: 가게가 열리면(횟집 문 · 저장 복원) 주머니 프론티어 · 장식 편집이 바뀐다 — 파기 사물을 다시 맞추고 LayoutChanged로 알린다
-        private void SyncOpenShops()
+        internal void SyncOpenShops()
         {
             int open = m_shops.Count(shop => shop.IsOpen);
 
@@ -298,7 +310,10 @@ namespace ZooTycoon.Core
                 Dam = NewDam(row, 0);
             }
 
-            Placed.Add(Dam);
+            if (Allowed(Dam.Cells[0]))
+            {
+                Placed.Add(Dam);
+            }
         }
 
         private DamInteractable NewDam(int row, int hits)
@@ -313,9 +328,8 @@ namespace ZooTycoon.Core
         {
             if (Dam != null && hits > 0)
             {
-                Placed.Remove(Dam);
                 Dam = NewDam(Dam.Row, Math.Min(hits, m_config.DamHits - 1));
-                Placed.Add(Dam);
+                SyncDigs();
             }
         }
 

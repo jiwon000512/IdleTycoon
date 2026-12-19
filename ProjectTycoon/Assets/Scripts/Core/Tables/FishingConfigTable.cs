@@ -42,6 +42,14 @@ namespace ZooTycoon.Core
         public double CrateWeight { get; set; }
         public double CrateRestSeconds { get; set; }
         public double CrateCoins { get; set; }
+        // 설계 68: 상자에서 한 개씩 얻는 유물 조각과 행상 뽑기 한 번에 필요한 개수
+        public string ShardItem { get; set; }
+        public int ShardCost { get; set; }
+        // 온천섬 알바의 기본 소요 시간, 일반 어종과 근무 자리
+        public double AnglerSeconds { get; set; }
+        public string AnglerFish { get; set; }
+        public double AnglerX { get; set; }
+        public double AnglerY { get; set; }
         // 설계 53 좌대 손님: 좌대가 뭍 아랫변에서 뒤로 물러난 거리 · 앉아 낚는 초(사이 난수) · 한 마리 낚는 간격
         public double SeatBack { get; set; }
         public double CustomerSecondsMin { get; set; }

@@ -386,6 +386,8 @@ namespace ZooTycoon.UI
         // 웜뱃이 있는 곳이 가게면 그 탭으로 연다(아니면 지난 탭)
         private void View_OpenClicked()
         {
+            // 열어 둔 섬에 따라 낚시 알바 탭이 생긴다.
+            RefreshShops();
             if (m_shops.Contains(m_mall.Active))
             {
                 m_area = m_mall.Active;

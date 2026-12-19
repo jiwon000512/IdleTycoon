@@ -827,7 +827,7 @@ namespace ZooTycoon.Editor
             readyMark.enabled = false;
             SpriteRenderer emptyMark = Renderer(go.transform, "EmptyMark", Load("oven_empty_mark"), new Vector3(0f, k_PlotEmptyMarkHeight, 0f), k_PlotEmptyMarkOrder);
             // 무럭무럭: 익은 밭 이삭 위 반짝임 둘(번갈아 쓴다, 자리는 실행 중)
-            Sprite[] sparkleFrames = { AssetDatabase.LoadAssetAtPath<Sprite>(k_FarmDir + "farm_sparkle_0.png"), AssetDatabase.LoadAssetAtPath<Sprite>(k_FarmDir + "farm_sparkle_1.png") };
+            Sprite[] sparkleFrames = SparkleFrames();
             SpriteRenderer[] sparkles = new SpriteRenderer[2];
 
             for (int i = 0; i < sparkles.Length; i++)
@@ -897,7 +897,8 @@ namespace ZooTycoon.Editor
             SpriteRenderer backdrop = Renderer(root.transform, "Backdrop", Load("wall_tile"), new Vector3(-k_BackdropHalf, k_BackdropHalf, 0f), k_BackdropOrder);
             backdrop.drawMode = SpriteDrawMode.Tiled;
             backdrop.tileMode = SpriteTileMode.Continuous;
-            backdrop.size = new Vector2(k_BackdropHalf * 2f, k_BackdropHalf * 2f);
+            // 오른쪽 끝 등불섬 아래쪽에서도 카메라 여백에 흙이 이어진다.
+            backdrop.size = new Vector2(k_BackdropHalf * 3f, k_BackdropHalf * 2f);
             SpriteRenderer burrow = Renderer(root.transform, "Burrow", null, Vector3.zero, k_BurrowOrder);
             SpriteRenderer arch = Renderer(root.transform, "Arch", Load("arch"), Vector3.zero, k_ArchOrder);
             WombatView wombat = BakeWombat(root.transform, Vector3.zero);
@@ -919,7 +920,15 @@ namespace ZooTycoon.Editor
             Set(view, "m_arch", arch.transform);
             Set(view, "m_bank", AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "bank.png"));
             SetArray(view, "m_bankStrips", DecorFiles().Where(path => path.Contains("/bankstrip_")).Select(path => AssetDatabase.LoadAssetAtPath<Sprite>(path)).ToArray());
-            SetArray(view, "m_props", DecorFiles().Where(path => !path.EndsWith("/bank.png") && !path.Contains("/bankstrip_")).Select(path => AssetDatabase.LoadAssetAtPath<Sprite>(path)).ToArray());
+            SetArray(view, "m_props", DecorFiles()
+                .Where(path => !path.EndsWith("/bank.png") && !path.Contains("/bankstrip_"))
+                .Concat(new[] { k_PlazaDir + "spring_head.png", k_DecorDir + "lamp_lantern.png" })
+                .Select(path => AssetDatabase.LoadAssetAtPath<Sprite>(path)).ToArray());
+            SetArray(view, "m_whirlFrames", Enumerable.Range(0, 4)
+                .Select(i => AssetDatabase.LoadAssetAtPath<Sprite>($"{k_FishingDir}whirl_{i}.png")).ToArray());
+            SetArray(view, "m_steamFrames", Frames("smoke_white", SmokeSuffixes()));
+            Set(view, "m_lightOval", AssetDatabase.LoadAssetAtPath<Sprite>(k_ShadowPath));
+            SetArray(view, "m_sparkleFrames", SparkleFrames());
             Set(view, "m_tagPrefab", digTag);
             Set(view, "m_popupPrefab", AssetDatabase.LoadAssetAtPath<CoinPopup>(k_CoinPrefabPath));
             Set(view, "m_poopPrefab", poop);
@@ -1089,6 +1098,12 @@ namespace ZooTycoon.Editor
         static string FarmTimerFrame(int i)
         {
             return "farm_timer_" + i.ToString("00");
+        }
+
+        private static Sprite[] SparkleFrames()
+        {
+            return Enumerable.Range(0, 2)
+                .Select(i => AssetDatabase.LoadAssetAtPath<Sprite>($"{k_FarmDir}farm_sparkle_{i}.png")).ToArray();
         }
 
         // 연기 12프레임 이름 뒤붙이(_00~_11)

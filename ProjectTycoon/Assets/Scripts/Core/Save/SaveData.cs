@@ -133,7 +133,7 @@ namespace ZooTycoon.Core
         public Dictionary<string, int> Fish;
     }
 
-    // 점원 하나. Thing = 그 곳 놓인 사물 순서 번호(농장 작업대는 −1)
+    // 점원 하나. Thing = 그 곳 놓인 사물 순서 번호(농장 작업대와 낚시터 고정 자리는 −1)
     public sealed class ClerkSave
     {
         public int Thing;
@@ -146,6 +146,7 @@ namespace ZooTycoon.Core
         // 손에 든 빵은 다음에 구울 빵(Product)과 다를 수 있다.
         public string CarriedBread;
         public int CarriedCount;
+        public double AnglerProgress;
         // 설계 59: 특기(TraitTable id, 없으면 null)
         public string Trait;
         // 설계 59 ⓒ: 기분(옛 저장은 1)

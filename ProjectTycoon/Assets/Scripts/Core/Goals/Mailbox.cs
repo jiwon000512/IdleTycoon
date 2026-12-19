@@ -43,7 +43,7 @@ namespace ZooTycoon.Core
             m_tables = tables;
             m_bus = bus;
             bus.Subscribe<Events.QuestChanged>(_ => Check());
-            bus.Subscribe<Events.AreaChanged>(e => Arrive(LetterTable.k_WhenArea + ":" + e.Active.Id));
+            bus.Subscribe<Events.AreaChanged>(e => Arrive(LetterTable.k_WhenArea, e.Active.Id));
             Check();
         }
 
@@ -103,26 +103,30 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            Arrive(LetterTable.k_WhenStart + ":" + step.Id);
+            Arrive(LetterTable.k_WhenStart, step.Id);
 
             if (m_mall.Quests.IsDone)
             {
-                Arrive(LetterTable.k_WhenDone + ":" + step.Id);
+                Arrive(LetterTable.k_WhenDone, step.Id);
             }
         }
 
-        private void Arrive(string when)
+        private void Arrive(string timing, string id)
         {
+            string when = timing + ":" + id;
+
             foreach (LetterTable row in m_tables.GetAll<LetterTable>())
             {
-                if (row.When == when && m_letters.All(letter => letter.Row != row))
+                bool early = timing == LetterTable.k_WhenStart && row.EarlyStep == id;
+
+                if ((row.When == when || early) && m_letters.All(letter => letter.Row != row))
                 {
                     Add(new Letter(row));
                 }
             }
         }
 
-        // 저장에서: 온 편지(순서대로, Letter.Key) · 읽은 편지. 표에 없는 행 · 없는 점원은 버린다. 그 뒤 지금 걸음 편지를 다시 본다(옛 저장은 비어 있다)
+        // 저장에서: 온 편지(순서대로, Letter.Key) · 읽은 편지. 지금 걸음 편지는 이어지는 QuestChanged에서 확인한다.
         internal void Restore(IEnumerable<string> arrived, IEnumerable<string> read)
         {
             m_letters.Clear();
@@ -148,8 +152,6 @@ namespace ZooTycoon.Core
                     m_read.Add(letter);
                 }
             }
-
-            Check();
         }
 
         private Clerk FindClerk(string key)
