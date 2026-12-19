@@ -1808,7 +1808,7 @@ namespace Balance
 
         // guided: 퀘스트 사슬을 따라가는 손(Player.Guided). 사슬 걸음마다 시작 · 끝(벽시계 분 · 접속 분) · 기다린 까닭을 steps에 남긴다.
         // quests: 진짜 사슬(Mall.Quests)을 따라가며 받고, 오늘의 일은 다 되면 받고 상자를 연다(보상 값은 edit로 고친 표). 하루마다 미션 · 점수 · 상자를 sessions에 남긴다
-        public static object Run(int days = 7, int seed = 1, bool guided = false, int order = 0, bool quests = false, Action<TableSet> edit = null, bool invest = true)
+        public static object Run(int days = 7, int seed = 1, bool guided = false, int order = 0, bool quests = false, Action<TableSet> edit = null, bool invest = true, bool gifts = false)
         {
             List<object> purchases = new List<object>();
             List<object> sessions = new List<object>();
@@ -1843,10 +1843,12 @@ namespace Balance
                 double coins0 = sim.State.Coins;
                 int stars0 = sim.State.Stars.Count(BakeryArea.k_Id);
                 int gems0 = sim.State.Count("gem");
-                Player player = new Player(sim, (name, cost) =>
+                void Log(string name, double cost)
                 {
                     purchases.Add(new { min = Math.Round(start + online / 60d, 1), session = index, name, cost = Math.Round(cost), coins = Math.Round(sim.State.Coins) });
-                });
+                }
+
+                Player player = new Player(sim, Log);
                 if (quests)
                 {
                     player.LeaveAt = (minutes - 1d) * 60d;
@@ -1980,6 +1982,11 @@ namespace Balance
                     }
 
                     player.NextGoal(out Player.Goal next);
+                    if (gifts && next == null && sim.Mall.Quests.Current == null)
+                    {
+                        SpendSurplus(sim, Log);
+                    }
+
                     coinsLine.Add(new { min = Math.Round(start + online / 60d, 1), coins = Math.Round(sim.State.Coins), next = next?.Name, nextCost = next == null ? 0d : Math.Round(next.Cost), stars = sim.State.Stars.Count(BakeryArea.k_Id), gems = sim.State.Count("gem"), wheat = sim.State.Count("wheat"), berry = sim.State.Count("strawberry"), fish = sim.Restaurant.Dishes.Sum(d => sim.State.Count(d.Fish)), clerks = sim.Mall.Payroll.Clerks.Count(),
                         earned = Math.Round(sim["bakery"] + sim["tips"] + sim["restaurant"] + sim["seats"] + sim["crate"]), wages = Math.Round(sim["wages"]), quest = Math.Round(sim["questCoins"]), chest = Math.Round(sim["chestCoins"]), chapter = sim.Mall.Quests.Chapter, step = sim.Mall.Quests.Index });
                 }
@@ -2016,6 +2023,62 @@ namespace Balance
             }
 
             return new { purchases, sessions, coins = coinsLine, steps, chests };
+        }
+
+        // 이동 시간은 빼고, 남은 돈과 개방 조건으로 한 주 안에 실제로 무엇까지 사는지 본다.
+        private static void SpendSurplus(Sim sim, Action<string, double> log)
+        {
+            Village village = sim.Mall.Village;
+            while (!village.WishesOpen)
+            {
+                if (village.TryConnect())
+                {
+                    log("굴길", village.Config.TunnelCost);
+                }
+
+                int index = village.Count;
+                Resident neighbor = village.Waiting.First();
+                if (!village.TryMoveIn(index, neighbor.Id))
+                {
+                    return;
+                }
+
+                log("입주 " + neighbor.Name, village.Config.Lots[index].Cost);
+            }
+
+            for (int i = 0; i < village.Count; i++)
+            {
+                Resident resident = village.Residents[i];
+                while (resident.Level < village.Config.Improvements.Count)
+                {
+                    if (!village.TryImprove(i))
+                    {
+                        return;
+                    }
+
+                    log("집 고치기 " + resident.Name, village.Config.Improvements[resident.Level - 1]);
+                }
+            }
+
+            FishingArea fishing = sim.Mall.Fishing;
+            while (fishing.NextRod != null)
+            {
+                if (!fishing.TryUpgradeRod())
+                {
+                    return;
+                }
+
+                log("낚싯대 " + fishing.RodLevel, fishing.RodStep.Cost);
+            }
+
+            foreach (int i in Enumerable.Range(0, village.Count).OrderBy(index => village.Residents[index].WishCost))
+            {
+                if (village.TryGrantWish(i))
+                {
+                    Resident resident = village.Residents[i];
+                    log("선물 " + resident.Name, resident.WishCost);
+                }
+            }
         }
     }
 }

@@ -14,7 +14,7 @@ namespace Balance
     // 사용: dotnet run -c Release --project Tools/Balance -- <명령|all> [출력 폴더(기본 임시 폴더 wombat-balance)]
     // 명령: solo(손맛 빵집 + 농장) · clerks(점원 자동 · 오프라인 공식) · farm(농장 점원) · eval(별 평가 연달아) · fish(손 낚시 · 잔해) · seats(좌대 손님) ·
     // restaurant(손맛 횟집) · week(「보통 플레이」 한 주 타임라인, Player.cs) · weeks(씨앗 2~5) · checks(문제 A/B) ·
-    // tutorial(첫 세 고용까지) · morning(세 번째 고용 직후 복귀 정산) · tutorialFull(마당까지 한 번에) · guide(퀘스트 사슬을 따라가는 손, 씨앗 1~5) ·
+    // tutorial(첫 세 고용까지) · morning(세 번째 고용 직후 복귀 정산) · returns(계산대 강화와 접속 간격 비교) · tutorialFull(마당까지 한 번에) · guide(퀘스트 사슬을 따라가는 손, 씨앗 1~5) ·
     // guide2(「빵집 별 5」를 새 맛 앞으로) · guide3(guide2 + 「좌대 놓기」를 바위 앞으로) · all
     internal static class Program
     {
@@ -22,6 +22,7 @@ namespace Balance
         {
             ["tutorial"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, false)).ToList(),
             ["morning"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, false, true)).ToList(),
+            ["returns"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, false, true, true)).ToList(),
             ["tutorialFull"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, true)).ToList(),
             ["solo"] = Measure.Solo,
             ["clerks"] = Measure.Clerks,
@@ -39,7 +40,7 @@ namespace Balance
         };
 
         // 설계 67. 저장·복귀 없이 첫 별 평가 직전 또는 마당까지 보상과 이동, 고용 시각을 잰다.
-        private static object Tutorial(int seed, bool full, bool morning = false)
+        private static object Tutorial(int seed, bool full, bool morning = false, bool compareReturns = false)
         {
             Sim sim = new Sim(seed);
             Mall mall = sim.Mall;
@@ -64,6 +65,12 @@ namespace Balance
                 Environment.ExitCode = 1;
             }
 
+            if (compareReturns)
+            {
+                string snapshot = JsonConvert.SerializeObject(GameSave.Capture(sim.State, mall));
+                return new { seed, basic = Returns(seed, snapshot, 0), upgraded = Returns(seed, snapshot, 1) };
+            }
+
             if (morning)
             {
                 OfflineReport report = Offline.Settle(sim.State, mall, sim.Tables, sim.Tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value);
@@ -80,6 +87,45 @@ namespace Balance
             };
         }
 
+        // 한 고용 시점에서 계산대 단계만 바꾼다. 20분마다 복귀할 때는 저장 파일까지 다시 읽는다.
+        private static object Returns(int seed, string snapshot, int level)
+        {
+            object Run(int parts, bool reload)
+            {
+                double sales = 0d;
+                double wages = 0d;
+                Sim sim = null;
+                string saved = snapshot;
+                for (int i = 0; i < parts; i++)
+                {
+                    if (i == 0 || reload)
+                    {
+                        sim = new Sim(seed + i);
+                        SaveData data = JsonConvert.DeserializeObject<SaveData>(saved);
+                        if (i == 0)
+                        {
+                            data.Areas.Single(area => area.Id == BakeryArea.k_Id).Upgrades[CounterInteractable.k_Id] = level;
+                        }
+
+                        GameSave.Apply(data, sim.State, sim.Mall, sim.Tables);
+                    }
+
+                    double seconds = sim.Tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value / parts;
+                    OfflineReport report = Offline.Settle(sim.State, sim.Mall, sim.Tables, seconds);
+                    sales += report.Sales;
+                    wages += report.Wages;
+                    if (reload && i + 1 < parts)
+                    {
+                        saved = JsonConvert.SerializeObject(GameSave.Capture(sim.State, sim.Mall));
+                    }
+                }
+
+                return new { sales, wages, net = sales - wages };
+            }
+
+            return new { once = Run(1, false), hourly = Run(8, false), split = Run(24, true), shortVisits = Run(96, false), halfMinutes = Run(960, false) };
+        }
+
         private static void Main(string[] args)
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -89,16 +135,19 @@ namespace Balance
             string file = Path.Combine(outDir, "rates.json");
             JObject all = File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : new JObject();
 
+            // questGifts [출력 폴더] [일수] [씨앗 첫 번호] [씨앗 수]는 실제 보상으로 시설 뒤 입주·집·낚싯대·소원까지 결제한다.
             // quest<이름> [출력 폴더] [시안 JSON]: 진짜 퀘스트 사슬 · 오늘의 일을 따라가는 한 주(씨앗 1~5). 시안이 없으면 보상 0(바탕선).
             // 이름에 save가 있으면 저축 손(걸음 값을 남기며 벌기), 아니면 보통 플레이를 하며 알약을 따르는 손
             if (cmd.StartsWith("quest"))
             {
-                Action<GameKit.Tables.TableSet> edit = Proposal.Load(args.Length > 2 ? args[2] : null);
+                bool gifts = cmd == "questGifts";
+                Action<GameKit.Tables.TableSet> edit = gifts ? null : Proposal.Load(args.Length > 2 ? args[2] : null);
                 bool invest = !cmd.Contains("save");
                 // [씨앗 첫 번호] [씨앗 수]: 판을 여러 프로세스로 나눠 돌릴 때
                 int first = args.Length > 3 ? int.Parse(args[3]) : 1;
                 int count = args.Length > 4 ? int.Parse(args[4]) : 5;
-                all[cmd] = JToken.FromObject(Enumerable.Range(first, count).Select(seed => Week.Run(7, seed, quests: true, edit: edit, invest: invest)).ToList());
+                int days = gifts && args.Length > 2 ? int.Parse(args[2]) : 7;
+                all[cmd] = JToken.FromObject(Enumerable.Range(first, count).Select(seed => Week.Run(days, seed, quests: true, edit: edit, invest: invest, gifts: gifts)).ToList());
                 File.WriteAllText(file, all.ToString(Formatting.Indented));
                 return;
             }
