@@ -113,6 +113,8 @@ namespace ZooTycoon.Core
             AreaSave save = new AreaSave
             {
                 Id = area.Id,
+                LeadResidentId = area.ShiftLead?.ResidentId,
+                LeadWorkSeconds = area.LeadWorkSeconds,
                 Stored = new Dictionary<string, int>(area.Stored),
                 Upgrades = new Dictionary<string, int>(area.UpgradeLevels),
             };
@@ -324,6 +326,7 @@ namespace ZooTycoon.Core
                 }
             }
 
+            area.RestoreLead(save.LeadResidentId, save.LeadWorkSeconds);
             area.RestoreCandidates(save.Candidates
                 .Where(c => Find<VisitorTable>(tables, c.Look) != null)
                 .Select(c => new Candidate(c.Name, c.Skill, Find<VisitorTable>(tables, c.Look), Find<TraitTable>(tables, c.Trait))));

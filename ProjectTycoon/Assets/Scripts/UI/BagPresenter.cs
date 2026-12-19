@@ -4,11 +4,12 @@ using ZooTycoon.Core;
 
 namespace ZooTycoon.UI
 {
-    // 설계 55: 가방 = 창고(재료) + 유물. 가방 단추(창고 화면의 여는 단추)는 마지막에 본 탭을 열고(2026-10-09 사용자), 탭을 누르면 같은 자리에서 다른 팝업으로 바꾼다
+    // 설계 55·70: 가방은 마지막으로 본 탭을 연다. 창고와 낚시 도감은 같은 격자를 쓰고 유물은 별도 팝업을 쓴다.
     public sealed class BagPresenter : IDisposable
     {
         public const int k_Items = 0;
         public const int k_Relics = 1;
+        public const int k_FishBook = 2;
 
         private readonly InventoryView m_itemsView;
         private readonly RelicView m_relicsView;
@@ -23,7 +24,7 @@ namespace ZooTycoon.UI
             m_relicsView = relicsView;
             m_items = items;
             m_relics = relics;
-            m_labels = new[] { tables.Text("inventory_title"), tables.Text("relic_title") };
+            m_labels = new[] { tables.Text("inventory_title"), tables.Text("relic_title"), tables.Text("fish_book") };
             m_itemsView.OpenClicked += Open;
             m_itemsView.BagTabs.Clicked += Show;
             m_relicsView.BagTabs.Clicked += Show;
@@ -53,7 +54,7 @@ namespace ZooTycoon.UI
             else
             {
                 m_relicsView.Close();
-                m_items.Open();
+                m_items.Open(tab == k_FishBook);
             }
 
             m_itemsView.BagTabs.Show(tab, m_labels);

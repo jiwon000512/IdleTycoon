@@ -26,6 +26,176 @@ namespace ZooTycoon.Tests
             return game;
         }
 
+        private static TestGame WithBakeryPair()
+        {
+            TestGame game = WithResident();
+            BakeryArea shop = game.Bakery;
+            Village village = game.Mall.Village;
+            Candidate first = shop.Candidates.Single();
+            Assert.That(shop.TryHire(first, shop.Counter, shop.WageFor(first, shop.Counter)), Is.True);
+            Assert.That(shop.TrySetLead(shop.ClerkOf(shop.Counter)), Is.False);
+            Assert.That(village.TryMoveIn(1, village.Waiting.First().Id), Is.True);
+            Candidate second = shop.Candidates.Single();
+            OvenInteractable oven = shop.Ovens[0];
+            Assert.That(shop.TryHire(second, oven, shop.WageFor(second, oven)), Is.True);
+            game.State.TrySpendItem("wheat", game.State.Count("wheat"));
+            game.Mall.Start(FarmArea.k_Id);
+            return game;
+        }
+
+        private static void TickUntil(BakeryArea shop, Func<bool> done)
+        {
+            for (int i = 0; i < 1600 && !done(); i++)
+            {
+                shop.Tick(0.05d);
+            }
+
+            Assert.That(done(), Is.True);
+        }
+
+        [Test]
+        public void ShiftLead_OnlyInOwnBakery_ReassignWithoutChangingJobOrWages()
+        {
+            TestGame game = WithBakeryPair();
+            BakeryArea shop = game.Bakery;
+            Clerk counter = shop.Clerks[0];
+            Clerk baker = shop.Clerks[1];
+            double coins = game.State.Coins;
+            int wages = counter.Wage + baker.Wage;
+            string product = baker.Product;
+            Assert.That(game.Mall.Farm.TrySetLead(counter), Is.False);
+            Assert.That(shop.TrySetLead(counter), Is.True);
+            shop.Tick(0.05d);
+            Assert.That(shop.LeadWorkSeconds, Is.Zero, "입장 중에는 쌓이지 않는다");
+            TickUntil(shop, () => counter.Working);
+            Assert.That(shop.LeadWorkSeconds, Is.Zero, "도착한 틱은 근무로 세지 않는다");
+            TickUntil(shop, () => shop.LeadWorkSeconds > 1d);
+            Assert.That(shop.TrySetLead(counter), Is.False);
+            Assert.That(shop.LeadWorkSeconds, Is.GreaterThan(1d));
+            Assert.That(shop.TrySetLead(baker), Is.True);
+            Assert.That(shop.LeadWorkSeconds, Is.Zero);
+            Assert.That(shop.ShiftLead, Is.SameAs(baker));
+            Assert.That(baker.Product, Is.EqualTo(product));
+            Assert.That(counter.Wage + baker.Wage, Is.EqualTo(wages));
+            Assert.That(game.State.Coins, Is.EqualTo(coins));
+            Assert.That(shop.TrySetLead(null), Is.True);
+            Assert.That(shop.ShiftLead, Is.Null);
+            Assert.That(shop.Clerks.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ShiftLead_FiringOrMissingPayrollClearsResponsibility()
+        {
+            TestGame game = WithBakeryPair();
+            BakeryArea shop = game.Bakery;
+            Clerk counter = shop.Clerks[0];
+            Clerk baker = shop.Clerks[1];
+            Assert.That(shop.TrySetLead(counter), Is.True);
+            shop.Fire(counter, FireReason.Fired);
+            Assert.That(shop.ShiftLead, Is.Null);
+            Candidate back = shop.Candidates.Single();
+            Assert.That(shop.TryHire(back, shop.Counter, shop.WageFor(back, shop.Counter)), Is.True);
+            Assert.That(shop.TrySetLead(counter), Is.False, "재고용 전의 점원");
+            Assert.That(shop.TrySetLead(shop.ClerkOf(shop.Counter)), Is.True);
+            game.State.TrySpendCoins(game.State.Coins - shop.ClerkOf(shop.Counter).Wage);
+            game.Mall.Payroll.Tick(shop.ClerkConfig.WagePeriodSeconds);
+            Assert.That(shop.Clerks.Count, Is.EqualTo(1));
+            Assert.That(shop.Clerks.Contains(baker), Is.False);
+            Assert.That(shop.ShiftLead, Is.Null);
+            Assert.That(shop.LeadWorkSeconds, Is.Zero);
+        }
+
+        [Test]
+        public void ShiftLead_OvenMissingWheat_CallLastsUntilWaitBubbleResumes()
+        {
+            TestGame first = WithBakeryPair();
+            SaveData data = GameSave.Capture(first.State, first.Mall);
+            data.Areas.Single(a => a.Id == first.Bakery.Id).Clerks[0].Mood = 100d;
+            TestGame game = new TestGame();
+            GameSave.Apply(data, game.State, game.Mall, game.Tables);
+            BakeryArea shop = game.Bakery;
+            shop.ClerkConfig.ChatChance = shop.ClerkConfig.OutingChance = shop.ClerkConfig.StrollChance = 0d;
+            Clerk lead = shop.ClerkOf(shop.Ovens[0]);
+            Assert.That(shop.TrySetLead(lead), Is.True);
+            TickUntil(shop, () => shop.LeadWorkSeconds >= shop.ClerkConfig.LeadSeconds);
+            Assert.That(lead.Bubble.Id, Is.EqualTo(BubbleTable.k_Wait));
+            shop.Shelves[0].Put(game.Tables.Get<BreadTable>("b01"), 4);
+            shop.Admit(game.Tables.GetAll<VisitorTable>().First(look => look.Role == VisitorRole.Customer));
+            TickUntil(shop, () => lead.Bubble.Id == BubbleTable.k_LeadCall);
+            shop.Tick(0.05d);
+            Assert.That(lead.Bubble.Id, Is.EqualTo(BubbleTable.k_LeadCall));
+            TickUntil(shop, () => lead.Bubble.Id == BubbleTable.k_Wait);
+        }
+
+        [Test]
+        public void ShiftLead_SaveRestoresWorkWithoutOfflineCharge_UnknownLeadIgnored()
+        {
+            TestGame game = WithBakeryPair();
+            BakeryArea shop = game.Bakery;
+            Assert.That(shop.TrySetLead(shop.Clerks[0]), Is.True);
+            TickUntil(shop, () => shop.LeadWorkSeconds >= 3d);
+            SaveData data = JsonConvert.DeserializeObject<SaveData>(game.Json());
+            TestGame loaded = new TestGame();
+            GameSave.Apply(data, loaded.State, loaded.Mall, loaded.Tables);
+            Assert.That(loaded.Bakery.ShiftLead, Is.SameAs(loaded.Bakery.ClerkOf(loaded.Bakery.Counter)));
+            Assert.That(loaded.Bakery.ShiftLead.ResidentId, Is.EqualTo(shop.ShiftLead.ResidentId));
+            Offline.Settle(loaded.State, loaded.Mall, loaded.Tables, 180d);
+            Assert.That(loaded.Bakery.LeadWorkSeconds, Is.EqualTo(shop.LeadWorkSeconds).Within(1e-6));
+            data.Areas.Single(a => a.Id == shop.Id).LeadResidentId = "missing";
+            TestGame stale = new TestGame();
+            GameSave.Apply(data, stale.State, stale.Mall, stale.Tables);
+            Assert.That(stale.Bakery.ShiftLead, Is.Null);
+            Assert.That(stale.Bakery.LeadWorkSeconds, Is.Zero);
+        }
+
+        // 재료를 보류해 먼저 한 번을 모으고, 빵 한 판을 채운 뒤의 딴짓을 확정한다.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ShiftLead_BanksOneCall_SkipsOutingsAndManualWakeCredit(bool outing)
+        {
+            TestGame first = WithBakeryPair();
+            SaveData data = GameSave.Capture(first.State, first.Mall);
+            data.Areas.Single(a => a.Id == first.Bakery.Id).Clerks[1].Mood = 100d;
+            TestGame game = new TestGame();
+            GameSave.Apply(data, game.State, game.Mall, game.Tables);
+            BakeryArea shop = game.Bakery;
+            Clerk baker = shop.Clerks[1];
+            ClerkConfigTable config = shop.ClerkConfig;
+            config.ChatChance = 0d;
+            config.OutingChance = outing ? 1d : 0d;
+            config.StrollChance = 0d;
+            config.IdleSecondsMin = config.IdleSecondsMax = 100d;
+            int manual = 0;
+            game.Bus.Subscribe<Events.ClerkWoke>(_ => manual++);
+            Assert.That(shop.TrySetLead(shop.Clerks[0]), Is.True);
+            TickUntil(shop, () => shop.LeadWorkSeconds >= config.LeadSeconds);
+            for (int i = 0; i < 500; i++)
+            {
+                shop.Tick(0.05d);
+            }
+
+            Assert.That(shop.LeadWorkSeconds, Is.EqualTo(config.LeadSeconds));
+            game.State.AddItem("wheat", 100);
+            TickUntil(shop, () => shop.LeadWorkSeconds == 0d || baker.Idling);
+            Assert.That(manual, Is.Zero);
+            Assert.That(baker.Idling, Is.EqualTo(outing));
+            Assert.That(shop.LeadWorkSeconds, Is.EqualTo(outing ? config.LeadSeconds : 0d));
+            if (!outing)
+            {
+                Assert.That(baker.Bubble.Id, Is.EqualTo(BubbleTable.k_Alert));
+                Clerk lead = shop.ShiftLead;
+                Assert.That(lead.Bubble.Id, Is.EqualTo(BubbleTable.k_LeadCall));
+                Assert.That(shop.TrySetLead(null), Is.True);
+                shop.Tick(game.Tables.Get<BubbleTable>(BubbleTable.k_LeadCall).Seconds + 0.01d);
+                Assert.That(lead.Bubble.Id, Is.Not.EqualTo(BubbleTable.k_LeadCall));
+                TickUntil(shop, () => baker.Idling);
+            }
+
+            baker.WakeUp();
+            Assert.That(manual, Is.EqualTo(1));
+            Assert.That(baker.Idling, Is.False);
+        }
+
         [Test]
         public void StartNew_NoHomes_NoOutsideHireOrPaidRefresh()
         {

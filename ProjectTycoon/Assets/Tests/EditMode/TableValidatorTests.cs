@@ -14,10 +14,10 @@ namespace ZooTycoon.Tests
     {
         [TestCase("VillageTable", 1)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 70)]
+        [TestCase("StringTable", 72)]
         [TestCase("ClerkTable", 5)]
-        [TestCase("ClerkConfigTable", 8)]
-        [TestCase("BubbleTable", 4)]
+        [TestCase("ClerkConfigTable", 9)]
+        [TestCase("BubbleTable", 5)]
         [TestCase("DialogueTable", 7)]
         [TestCase("BreadTable", 4)]
         [TestCase("ActionTable", 32)]
@@ -29,7 +29,7 @@ namespace ZooTycoon.Tests
         [TestCase("BakeryConfigTable", 10)]
         [TestCase("PlazaConfigTable", 13)]
         [TestCase("PlazaDecorTable", 2)]
-        [TestCase("ItemTable", 10)]
+        [TestCase("ItemTable", 11)]
         [TestCase("CropTable", 4)]
         [TestCase("FarmConfigTable", 7)]
         [TestCase("FarmFloorTable", 2)]
@@ -587,6 +587,35 @@ namespace ZooTycoon.Tests
 
             Assert.That(TableValidator.Validate(unknownAction), Is.Not.Empty);
             Assert.That(TableValidator.Validate(zeroRange), Is.Not.Empty);
+        }
+
+        [Test]
+        public void Validate_FishBookShortNameCannotBeBlank()
+        {
+            TableSet tables = TestTables.Load();
+            tables.Get<ItemTable>("fish_gold_koi").ShortName = " ";
+            Assert.That(TableValidator.Validate(tables), Has.Some.Contains("shortName"));
+        }
+
+        [Test]
+        public void Validate_ShiftLeadCallMustExpire()
+        {
+            TableSet tables = TestTables.Load();
+            tables.Get<BubbleTable>(BubbleTable.k_LeadCall).Seconds = 0d;
+            Assert.That(TableValidator.Validate(tables), Has.Some.Contains("lead_call"));
+        }
+
+        [Test]
+        public void Validate_ShiftLeadRequiresCoworkersAndPositiveWorkTime()
+        {
+            TableSet tables = TestTables.Load();
+            ClerkConfigTable config = tables.Get<ClerkConfigTable>(ClerkConfigTable.k_Main);
+            int min = config.LeadMinResidents;
+            config.LeadMinResidents = 1;
+            Assert.That(TableValidator.Validate(tables), Has.Some.Contains("leadMinResidents"));
+            config.LeadMinResidents = min;
+            config.LeadSeconds = 0d;
+            Assert.That(TableValidator.Validate(tables), Has.Some.Contains("leadSeconds"));
         }
 
         // 설계 59 ⓒ · 8.16 · 8.39: 부탁 숫자(월급 횟수 ≥ 1 · 기분 ≥ 1), 점원 편지 행 r_upgrade 필수, 걸음 편지는 sender 글 필수(clerk 편지는 빼고)

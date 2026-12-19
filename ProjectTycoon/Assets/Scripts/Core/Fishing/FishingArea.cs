@@ -72,7 +72,7 @@ namespace ZooTycoon.Core
         public double DistanceStart { get; private set; }
         public double Tension { get; private set; }
         public bool Running { get; private set; }
-        // 어종 id → 기록(도감 화면은 다음, 기록은 지금부터)
+        // 설계 70. 창고에 든 수와 별도로 손으로 낚아 올린 기록만 도감에 남는다.
         public IReadOnlyDictionary<string, FishRecord> Log => m_log;
         // 설계 61: 닿은 섬 · 보이는 섬(index) · 놓은 좌대 · 좌대 손님
         public IReadOnlyCollection<int> Reached => m_reached;
@@ -388,8 +388,9 @@ namespace ZooTycoon.Core
         private void Land()
         {
             Fish fish = Fish;
-            Wombat.Worker.Wallet.AddItem(fish.Kind.Item, 1);
+            // 창고의 ItemsChanged에서도 첫 발견이 바로 보이도록 기록부터 갱신한다.
             Record(fish);
+            Wombat.Worker.Wallet.AddItem(fish.Kind.Item, 1);
             Clear();
             Wombat.Hold(Facing(), Config.LandSeconds);
             Bus.Publish(new Events.FishLanded(this, fish));
@@ -483,9 +484,27 @@ namespace ZooTycoon.Core
             return items[items.Count - 1];
         }
 
+        public FishRecord PersonalRecord(FishTable kind)
+        {
+            return m_log.TryGetValue(kind.Id, out FishRecord record) && record != null && record.Caught > 0 ? record : null;
+        }
+
+        // 물가·다리·명물에서 같은 섬이 겹치면 한 번만, 방문하기 전인 섬도 순서대로 안내한다.
+        public IEnumerable<FishingIslandTable> CatchSites(FishTable kind)
+        {
+            bool Matches(FishingFishData row) => row.Id == kind.Id && row.Chance > 0d;
+            foreach (FishingIslandTable island in Layout.Islands)
+            {
+                if (island.Boss == kind.Id || island.Fish.Any(Matches) || island.Bridge?.Fish.Any(Matches) == true)
+                {
+                    yield return island;
+                }
+            }
+        }
+
         private void Record(Fish fish)
         {
-            if (!m_log.TryGetValue(fish.Kind.Id, out FishRecord record))
+            if (!m_log.TryGetValue(fish.Kind.Id, out FishRecord record) || record == null)
             {
                 record = new FishRecord();
                 m_log[fish.Kind.Id] = record;

@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
     {
         public const string k_Wait = "wait";
         public const string k_Note = "note";
+        public const string k_LeadCall = "lead_call";
         public const string k_Question = "question";
         public const string k_Alert = "alert";
         public const string k_Heart = "heart";

@@ -21,6 +21,7 @@ namespace ZooTycoon.UI
             public string Count;
             public string Name;
             public bool Dim;
+            public bool Hidden;
         }
 
         // 획득처 한 줄: 곳 · 걸리는 초 · 한 번에 얻는 개수(재료 아이콘 + 개수)
@@ -69,6 +70,8 @@ namespace ZooTycoon.UI
         [SerializeField] private Image m_infoIcon;
         [SerializeField] private TextMeshProUGUI m_infoName;
         [SerializeField] private TextMeshProUGUI m_infoCount;
+        [SerializeField] private GameObject m_countRow;
+        [SerializeField] private GameObject m_usesBox;
         [SerializeField] private TextMeshProUGUI m_infoDesc;
         [SerializeField] private TextMeshProUGUI m_sourceLabel;
         [SerializeField] private RectTransform m_sourceTemplate;
@@ -214,9 +217,12 @@ namespace ZooTycoon.UI
                 SlotData data = slots[i];
                 bool empty = data.IconPath == null;
                 slot.interactable = !empty;
+                // 미발견 물고기는 그림만 흐리게 하고 장소는 선명하게 남긴다.
                 slot.GetComponent<CanvasGroup>().alpha = empty || data.Dim ? k_FadedAlpha : 1f;
-                SetIcon(slot.transform.Find("Icon").GetComponent<Image>(), data.IconPath, k_SlotIconScale, m_slotIconBox);
-                slot.transform.Find("CountBadge").gameObject.SetActive(!empty);
+                Image icon = slot.transform.Find("Icon").GetComponent<Image>();
+                icon.color = new Color(1f, 1f, 1f, data.Hidden && !data.Dim ? k_FadedAlpha : 1f);
+                SetIcon(icon, data.IconPath, k_SlotIconScale, m_slotIconBox, true);
+                slot.transform.Find("CountBadge").gameObject.SetActive(!empty && data.Count != null);
                 slot.transform.Find("CountBadge/Count").GetComponent<TMP_Text>().text = data.Count;
                 slot.transform.Find("Name").GetComponent<TMP_Text>().text = data.Name;
 
@@ -230,9 +236,12 @@ namespace ZooTycoon.UI
         }
 
         // 정보 창 내용. 열려 있지 않으면 연다
-        public void ShowInfo(string iconPath, string name, string count, string desc, IReadOnlyList<SourceData> sources, IReadOnlyList<UseData> uses)
+        public void ShowInfo(string iconPath, string name, string count, string desc, IReadOnlyList<SourceData> sources, IReadOnlyList<UseData> uses, bool dim = false)
         {
-            SetIcon(m_infoIcon, iconPath, k_BigIconScale, m_infoIconBox);
+            m_countRow.SetActive(!string.IsNullOrEmpty(count));
+            m_usesBox.SetActive(!dim || uses.Count > 0);
+            SetIcon(m_infoIcon, iconPath, k_BigIconScale, m_infoIconBox, true);
+            m_infoIcon.color = new Color(1f, 1f, 1f, dim ? k_FadedAlpha : 1f);
             m_infoName.text = name;
             m_infoCount.text = count;
             m_infoDesc.text = desc;
@@ -316,9 +325,9 @@ namespace ZooTycoon.UI
             }
         }
 
-        // 레이아웃이 크기를 정하므로 LayoutElement에도 준다. 배율은 정수(픽셀), 높이가 상자를 넘치면 드는 만큼 줄이되 1배 아래로는 안 간다(폭은 줄 · 칸이 받아 준다).
+        // 배율은 정수(픽셀). 칸과 상세는 긴 변을, 가로로 넓은 줄은 높이를 상자 안에 맞춘다.
         // 상자보다 조금(배율 1/4까지) 큰 정수 배는 봐준다(케이크 2배 104 > 줄 92): k_IconBoxSlack
-        private void SetIcon(Image icon, string path, float scale, float box)
+        private void SetIcon(Image icon, string path, float scale, float box, bool square = false)
         {
             Sprite sprite = path == null ? null : Load(path);
             icon.sprite = sprite;
@@ -329,7 +338,11 @@ namespace ZooTycoon.UI
                 return;
             }
 
-            float fit = Mathf.Max(1f, Mathf.Min(scale, Mathf.Floor(box / sprite.rect.height + k_IconBoxSlack)));
+            float span = square ? Mathf.Max(sprite.rect.width, sprite.rect.height) : sprite.rect.height;
+            // 명물 원본은 한 칸이 2px라서 원본보다 작은 틀에서는 한 칸을 화면 1px로 그린다.
+            float fit = square && span > box
+                ? 0.5f
+                : Mathf.Max(1f, Mathf.Min(scale, Mathf.Floor(box / span + k_IconBoxSlack)));
             Vector2 size = sprite.rect.size * fit;
             icon.rectTransform.sizeDelta = size;
 

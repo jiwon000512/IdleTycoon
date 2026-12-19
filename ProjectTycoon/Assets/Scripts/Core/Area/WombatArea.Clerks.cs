@@ -23,6 +23,9 @@ namespace ZooTycoon.Core
 
         public ClerkConfigTable ClerkConfig => m_clerkConfig;
         public IReadOnlyList<Clerk> Clerks => m_clerks;
+        public Clerk ShiftLead { get; private set; }
+        public double LeadWorkSeconds { get; private set; }
+        public bool CanAssignLead => this is BakeryArea && m_clerks.Count(c => c.ResidentId != null) >= ClerkConfig.LeadMinResidents;
         private Village Village => Wombat.Worker.Wallet.Village;
         public bool HiresResidents => Village?.Enabled == true;
 
@@ -195,6 +198,59 @@ namespace ZooTycoon.Core
             return true;
         }
 
+        // 설계 69. 직책은 빵집에 하나. 교체할 때도 일자리와 월급은 그대로 둔다.
+        public bool TrySetLead(Clerk clerk)
+        {
+            if (ShiftLead == clerk || (clerk != null && (clerk.ResidentId == null || !m_clerks.Contains(clerk) || !CanAssignLead)))
+            {
+                return false;
+            }
+
+            ShiftLead = clerk;
+            LeadWorkSeconds = 0d;
+            return true;
+        }
+
+        internal void RestoreLead(string residentId, double seconds)
+        {
+            if (string.IsNullOrEmpty(residentId))
+            {
+                return;
+            }
+
+            Clerk clerk = m_clerks.FirstOrDefault(c => c.ResidentId == residentId);
+            if (clerk != null && TrySetLead(clerk) && seconds >= 0d)
+            {
+                LeadWorkSeconds = Math.Min(seconds, ClerkConfig.LeadSeconds);
+            }
+        }
+
+        // 자리를 지킨 시간만 센다. 동료가 모두 일하고 있으면 부를 기회 하나를 남겨 둔다.
+        private void TickLead(double dt)
+        {
+            if (ShiftLead == null || !ShiftLead.Working)
+            {
+                return;
+            }
+
+            LeadWorkSeconds = Math.Min(LeadWorkSeconds + dt, ClerkConfig.LeadSeconds);
+            if (LeadWorkSeconds < ClerkConfig.LeadSeconds)
+            {
+                return;
+            }
+
+            foreach (Clerk other in m_clerks)
+            {
+                if (other != ShiftLead && other.Idling && !other.Away && other.Idle != IdleKind.Outing)
+                {
+                    LeadWorkSeconds = 0d;
+                    ShiftLead.Bubble.Show(BubbleTable.k_LeadCall);
+                    other.ResumeWork();
+                    break;
+                }
+            }
+        }
+
         // 설계 43: 저장할 대기 후보(아직 안 채웠으면 비었다)
         internal IReadOnlyList<Candidate> WaitingCandidates => m_candidates;
 
@@ -233,6 +289,11 @@ namespace ZooTycoon.Core
             if (!m_clerks.Remove(clerk))
             {
                 return;
+            }
+
+            if (ShiftLead != null && (ShiftLead == clerk || !CanAssignLead))
+            {
+                TrySetLead(null);
             }
 
             clerk.Leave();
@@ -297,9 +358,16 @@ namespace ZooTycoon.Core
         // 점원 틱 → 딴짓 사물 → 대화 → 나간 점원 정리
         private void TickClerks(double dt)
         {
+            // 이동이나 딴짓이 끝난 틱 전체를 근무 시간으로 세지 않는다.
+            bool wasWorking = ShiftLead?.Working == true;
             foreach (Clerk clerk in m_clerks)
             {
                 clerk.Tick(dt);
+            }
+
+            if (wasWorking)
+            {
+                TickLead(dt);
             }
 
             SyncClerkThings();

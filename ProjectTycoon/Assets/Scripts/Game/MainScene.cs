@@ -71,7 +71,7 @@ namespace ZooTycoon.Game
             m_sheetPresenter = new ObjectSheetPresenter(sheetView, game.Mall.Bakery, game.Bus, game.Tables);
             m_editPresenter = new EditModePresenter(editView, game.Mall, game.Bus, game.Tables, world.OriginOf);
             m_clerkPresenter = new ClerkPresenter(clerkView, game.Mall, game.Bus, game.Tables);
-            m_inventoryPresenter = new InventoryPresenter(inventoryView, game.State, game.Bus, game.Tables);
+            m_inventoryPresenter = new InventoryPresenter(inventoryView, game.State, game.Mall.Fishing, game.Bus, game.Tables);
             m_statuePresenter = new StatuePresenter(statueView, game.State, game.Bus, game.Tables);
             m_evaluationPresenter = new EvaluationPresenter(evaluationView, game.State, game.Bus, game.Tables);
             m_relicsPresenter = new RelicPresenter(relicsView, game.State, game.Bus, game.Tables);

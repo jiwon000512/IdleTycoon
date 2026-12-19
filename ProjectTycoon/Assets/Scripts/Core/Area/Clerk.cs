@@ -259,7 +259,12 @@ namespace ZooTycoon.Core
 
             m_skipIdle = m_config.WakeSkips;
             Home.Bus.Publish(new Events.ClerkWoke(this));
+            ResumeWork();
+        }
 
+        // 매니저의 부름은 복귀만 한다. 직접 깨운 경우에만 미션과 딴짓 면제가 적용된다.
+        internal void ResumeWork()
+        {
             if (m_partner != null)
             {
                 EndChat();
@@ -409,7 +414,11 @@ namespace ZooTycoon.Core
             {
                 IngredientData lacking = bread.Ingredients.Find(i => oven.Bakery.Wallet.Count(i.Item) < i.Count);
                 Missing = lacking != null ? Home.Tables.Get<ItemTable>(lacking.Item) : null;
-                Bubble.Show(BubbleTable.k_Wait);
+                if (Bubble.Id != BubbleTable.k_LeadCall)
+                {
+                    Bubble.Show(BubbleTable.k_Wait);
+                }
+
                 return;
             }
 

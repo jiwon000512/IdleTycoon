@@ -95,6 +95,8 @@ namespace ZooTycoon.Core
         public Dictionary<string, int> Stored = new Dictionary<string, int>();
         public Dictionary<string, int> Upgrades = new Dictionary<string, int>();
         public List<ClerkSave> Clerks = new List<ClerkSave>();
+        public string LeadResidentId;
+        public double LeadWorkSeconds;
         public List<CandidateSave> Candidates = new List<CandidateSave>();
         // 연 빵(빵집) · 연 작물(농장 1층, 층 공용)
         public List<string> Unlocked = new List<string>();

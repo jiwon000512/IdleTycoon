@@ -26,7 +26,7 @@ namespace ZooTycoon.Data
         private static readonly string[] k_BubbleIds =
         {
             BubbleTable.k_Wait, BubbleTable.k_Note, BubbleTable.k_Question, BubbleTable.k_Alert, BubbleTable.k_Heart, BubbleTable.k_Angry, BubbleTable.k_Chat,
-            BubbleTable.k_Yuck, BubbleTable.k_Wow,
+            BubbleTable.k_Yuck, BubbleTable.k_Wow, BubbleTable.k_LeadCall,
         };
         // 시트를 열거나 곳을 옮기는 행동은 버튼으로만
         private static readonly string[] k_ManualOnlyActionIds = { ActionTable.k_Open, ActionTable.k_OpenDig, ActionTable.k_OpenPlant, ActionTable.k_CheckMissions, ActionTable.k_VisitFishing };
@@ -230,6 +230,11 @@ namespace ZooTycoon.Data
                 }
 
                 // 설계 59 ⓒ
+                if (config.LeadMinResidents < 2 || !(config.LeadSeconds > 0d) || double.IsInfinity(config.LeadSeconds))
+                {
+                    errors.Add($"ClerkConfigTable '{config.Id}': leadMinResidents는 2 이상, leadSeconds는 0보다 큰 유한한 값이어야 한다.");
+                }
+
                 if (config.RequestAfterPaydays < 1 || config.RequestSeconds <= 0d || config.RequestSkill < 0 || config.RequestSulk < 1d)
                 {
                     errors.Add($"ClerkConfigTable '{config.Id}': requestAfterPaydays ≥ 1, requestSeconds > 0, requestSkill ≥ 0, requestSulk ≥ 1이어야 한다.");
@@ -266,6 +271,11 @@ namespace ZooTycoon.Data
         {
             foreach (BubbleTable bubble in tables.GetAll<BubbleTable>())
             {
+                if (bubble.Id == BubbleTable.k_LeadCall && !(bubble.Seconds > 0d))
+                {
+                    errors.Add("BubbleTable 'lead_call': seconds는 0보다 커야 한다.");
+                }
+
                 CheckId("BubbleTable", bubble.Id, errors);
 
                 if (bubble.Frame < 0 || bubble.Frames < 1 || bubble.Seconds < 0d || bubble.Frames > 1 && bubble.FrameSeconds <= 0d)
@@ -375,6 +385,11 @@ namespace ZooTycoon.Data
                 if (string.IsNullOrEmpty(item.Name) || string.IsNullOrEmpty(item.Desc) || string.IsNullOrEmpty(item.Icon) || item.Start < 0)
                 {
                     errors.Add($"ItemTable '{item.Id}': name·desc·icon이 있고 start는 0 이상이어야 한다.");
+                }
+
+                if (item.ShortName != null && string.IsNullOrWhiteSpace(item.ShortName))
+                {
+                    errors.Add($"ItemTable '{item.Id}': shortName을 지정하면 비울 수 없다.");
                 }
 
                 // 설계 28: 획득처 · 사용처 글은 있으면 StringTable에

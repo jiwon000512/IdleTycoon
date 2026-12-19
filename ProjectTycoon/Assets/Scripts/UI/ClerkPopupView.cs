@@ -344,6 +344,11 @@ namespace ZooTycoon.UI
             }
         }
 
+        public void SetTitle(string title)
+        {
+            m_title.text = title;
+        }
+
         // 월급날 게이지. label이 null이면 숨긴다(점원이 없다 · 후보 목록). 모자라면(low) 채움이 빨강
         public void SetPayday(string label, float progress, bool low)
         {

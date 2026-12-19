@@ -51,6 +51,7 @@ namespace ZooTycoon.Core
             foreach (ItemTable row in tables.GetAll<ItemTable>())
             {
                 Add(chars, row.Name);
+                Add(chars, row.ShortName ?? string.Empty);
                 Add(chars, row.Desc);
             }
 

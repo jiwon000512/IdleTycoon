@@ -43,7 +43,8 @@ namespace ZooTycoon.UI
         private bool m_editing;
         private IDisposable m_quest;
         private bool m_asking;
-        // 해고할까 창에 올라 있는 점원
+        private int m_leadSeconds;
+        // 직책 변경·휴식·해고를 확인하는 점원
         private Clerk m_firing;
         private Negotiation m_negotiation;
         private double m_resultTimer;
@@ -150,6 +151,16 @@ namespace ZooTycoon.UI
             return wage.ToString();
         }
 
+        private static ClerkBadge StatusOf(Clerk clerk)
+        {
+            if (clerk == null)
+            {
+                return ClerkBadge.Empty;
+            }
+
+            return clerk.Away ? ClerkBadge.Away : clerk.Idling ? ClerkBadge.Idling : ClerkBadge.Working;
+        }
+
         private void ShowSlots()
         {
             m_mode = Mode.Slots;
@@ -158,6 +169,7 @@ namespace ZooTycoon.UI
             m_slots.Clear();
             m_slots.AddRange(m_area.ClerkSlots);
             m_rows.Clear();
+            bool canAssignLead = m_area.CanAssignLead;
             int wageSum = 0;
 
             foreach (Clerk clerk in m_mall.Payroll.Clerks)
@@ -186,7 +198,13 @@ namespace ZooTycoon.UI
                     continue;
                 }
 
-                ClerkBadge badge = clerk.Away ? ClerkBadge.Away : clerk.Idling ? ClerkBadge.Idling : ClerkBadge.Working;
+                ClerkBadge badge = StatusOf(clerk);
+                string action = clerk.ResidentId == null ? "clerk_fire" : "clerk_rest";
+                if (canAssignLead && clerk.ResidentId != null)
+                {
+                    action = clerk == m_area.ShiftLead ? "clerk_lead" : "clerk_manage";
+                }
+
                 m_rows.Add(new ClerkPopupView.RowData
                 {
                     IconPath = clerk.Look.Sprite,
@@ -198,13 +216,14 @@ namespace ZooTycoon.UI
                     WageHeader = m_tables.Text("clerk_col_wage"),
                     Skill = clerk.Skill,
                     Wage = Wage(clerk.Wage),
-                    Button = m_tables.Text(clerk.ResidentId != null ? "clerk_rest" : "clerk_fire"),
+                    Button = m_tables.Text(action),
                     Enabled = true,
                     ProductIcon = clerk.Product != null ? ProductIcon(clerk, clerk.Product) : null,
                 });
             }
 
-            m_view.ShowList(m_tables.Text("clerk_title"), m_tabs, m_shops.IndexOf(m_area),
+            string title = m_area.ShiftLead != null ? LeadTitle() : m_tables.Text(canAssignLead ? "clerk_lead_pick" : "clerk_title");
+            m_view.ShowList(title, m_tabs, m_shops.IndexOf(m_area),
                 m_tables.Format("clerk_summary_count", m_area.Clerks.Count, m_slots.Count), m_tables.Text("clerk_summary_wage"), Wage(wageSum),
                 m_rows, null, null, null, false);
 
@@ -219,6 +238,15 @@ namespace ZooTycoon.UI
             }
 
             SetPayday();
+        }
+
+        private int LeadSecondsLeft => (int)Math.Ceiling(m_area.ClerkConfig.LeadSeconds - m_area.LeadWorkSeconds);
+
+        private string LeadTitle()
+        {
+            m_leadSeconds = LeadSecondsLeft;
+            string name = m_area.ShiftLead.Name;
+            return m_leadSeconds == 0 ? m_tables.Format("clerk_lead_ready", name) : m_tables.Format("clerk_lead_wait", name, m_leadSeconds);
         }
 
         // 월급날은 모든 곳 공통: 어느 곳에든 점원이 있으면 게이지
@@ -320,11 +348,23 @@ namespace ZooTycoon.UI
         private void ShowFireAsk()
         {
             bool resident = m_firing.ResidentId != null;
-            m_view.ShowAsk(m_firing.Look.Sprite, m_tables.Text(resident ? "clerk_rest_ask" : "clerk_fire_ask"), m_firing.Name,
+            string title = resident ? "clerk_rest_ask" : "clerk_fire_ask";
+            string action = "clerk_fire_cancel";
+            string hint = m_tables.Text(resident ? "clerk_rest_hint" : "clerk_fire_hint");
+            if (resident && m_area.CanAssignLead)
+            {
+                Clerk lead = m_area.ShiftLead;
+                title = lead == null ? "clerk_lead_ask" : lead == m_firing ? "clerk_lead_now" : "clerk_lead_switch";
+                action = lead == null ? "clerk_lead_promote" : lead == m_firing ? "clerk_lead_release" : "clerk_lead_replace";
+                hint = lead != null && lead != m_firing
+                    ? m_tables.Format("clerk_lead_prev", lead.Name)
+                    : m_tables.Format("clerk_lead_hint", m_area.ClerkConfig.LeadSeconds);
+            }
+
+            m_view.ShowAsk(m_firing.Look.Sprite, m_tables.Text(title), m_firing.Name,
                 m_tables.Format("clerk_slot", m_tables.Text("kind_" + m_firing.Thing.Table.Id), IndexAmongKind(m_firing.Thing)),
                 m_tables.Text("clerk_col_skill"), m_tables.Text("clerk_col_wage"), m_firing.Skill, Wage(m_firing.Wage),
-                m_tables.Text("clerk_fire_cancel"), m_tables.Text(resident ? "clerk_rest" : "clerk_fire"),
-                m_tables.Text(resident ? "clerk_rest_hint" : "clerk_fire_hint"));
+                m_tables.Text(action), m_tables.Text(resident ? "clerk_rest" : "clerk_fire"), hint);
         }
 
         private void Hire(int wage)
@@ -489,7 +529,13 @@ namespace ZooTycoon.UI
         {
             if (m_firing != null)
             {
+                Clerk selected = m_firing;
                 View_AskCancelClicked();
+                if (selected.ResidentId != null && m_area.CanAssignLead && m_area.TrySetLead(selected == m_area.ShiftLead ? null : selected))
+                {
+                    ShowSlots();
+                }
+
                 return;
             }
 
@@ -547,7 +593,21 @@ namespace ZooTycoon.UI
             {
                 if (m_mode == Mode.Slots)
                 {
+                    // 자동 복귀와 딴짓 시작은 코인이나 사물이 바뀌지 않아도 배지를 갱신한다.
+                    for (int i = 0; i < m_slots.Count; i++)
+                    {
+                        if (m_rows[i].Badge != StatusOf(m_area.ClerkOf(m_slots[i])))
+                        {
+                            ShowSlots();
+                            return;
+                        }
+                    }
+
                     SetPayday();
+                    if (m_area.ShiftLead != null && m_leadSeconds != LeadSecondsLeft)
+                    {
+                        m_view.SetTitle(LeadTitle());
+                    }
                 }
 
                 return;

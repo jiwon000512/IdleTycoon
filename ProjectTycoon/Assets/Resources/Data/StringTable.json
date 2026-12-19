@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 70,
+  "version": 72,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -73,7 +73,9 @@
     "version 67 (2026-10-15, 설계 63): kind_mailbox 삭제(우체통 사물 없음)",
     "version 68 (2026-10-15, 설계 64 가지 굴 광장): quest_q32~q37 · letter_l12_1 · 2 추가, quest_q18 「낚시터 가기」, letter_l01_1 · l07_2 · 소문 글을 굴길 파기로",
     "version 69 (2026-12-19): 주민 입주·집 개선·도감·굴길·납품(설계 66)",
-    "version 70 (2026-12-19): 설계 68 온천섬·등불섬의 수면 표식, 황금 비단잉어와 명물 회, 유물 조각, 낚시 알바"
+    "version 70 (2026-12-19): 설계 68 온천섬·등불섬의 수면 표식, 황금 비단잉어와 명물 회, 유물 조각, 낚시 알바",
+    "version 71 (2026-12-19): 설계 69 빵집 매니저 승진과 동료 복귀",
+    "version 72 (2026-12-19): 설계 70 가방의 낚시 도감과 개인 기록"
   ],
   "rows": [
     {
@@ -532,6 +534,14 @@
       "id": "harvest_popup",
       "ko": "+{0}"
     },
+    {"id":"fish_book","ko":"낚시 도감"},
+    {"id":"fish_book_progress","ko":"낚시 도감  {0}/{1}"},
+    {"id":"fish_book_place","ko":"낚는 곳"},
+    {"id":"fish_book_best","ko":"최고 기록"},
+    {"id":"fish_book_hidden","ko":"미발견"},
+    {"id":"fish_book_hint","ko":"직접 낚으면 이름과 기록이 열려요"},
+    {"id":"fish_book_caught","ko":"{0}마리"},
+    {"id":"fish_book_weight","ko":"{0:0.##}kg"},
     {
       "id": "inventory_title",
       "ko": "창고"
@@ -1824,6 +1834,19 @@
     {"id":"clerk_need_home","ko":"입주"},
     {"id":"clerk_no_residents","ko":"지금은 일할 이웃이 없어요"},
     {"id":"clerk_village_hint","ko":"광장 계단에서 이웃을 맞아요"},
+    {"id":"clerk_manage","ko":"관리"},
+    {"id":"clerk_lead","ko":"매니저"},
+    {"id":"clerk_lead_pick","ko":"매니저를 골라요"},
+    {"id":"clerk_lead_wait","ko":"{0}의 도움까지 {1}초"},
+    {"id":"clerk_lead_ready","ko":"{0}의 도움 준비 완료"},
+    {"id":"clerk_lead_ask","ko":"매니저로 뽑을까?"},
+    {"id":"clerk_lead_switch","ko":"매니저를 바꿀까?"},
+    {"id":"clerk_lead_now","ko":"매니저 관리"},
+    {"id":"clerk_lead_promote","ko":"승진하기"},
+    {"id":"clerk_lead_replace","ko":"교체하기"},
+    {"id":"clerk_lead_release","ko":"직책 해제"},
+    {"id":"clerk_lead_hint","ko":"{0}초 일하면 딴짓 중인 동료를 불러요"},
+    {"id":"clerk_lead_prev","ko":"지금은 {0} 매니저가 맡고 있어요"},
     {"id":"clerk_rest","ko":"쉬게 하기"},
     {"id":"clerk_rest_ask","ko":"잠시 쉴까?"},
     {"id":"clerk_rest_hint","ko":"집에서 쉬다가 다시 일할 수 있어요"},

@@ -41,6 +41,9 @@ namespace ZooTycoon.Core
         public double RequestSeconds { get; set; }
         public int RequestSkill { get; set; }
         public double RequestSulk { get; set; }
+        // 설계 69. 매니저를 둘 주민 수와 동료를 부르기까지 필요한 근무 시간
+        public int LeadMinResidents { get; set; }
+        public double LeadSeconds { get; set; }
         public double WagePerSkill { get; set; }
         // 한 바퀴 끝날 때마다 확률 (100 − 일머리)/100로 딴짓(멍 때리기), 이 사이 균등 초
         public double IdleSecondsMin { get; set; }

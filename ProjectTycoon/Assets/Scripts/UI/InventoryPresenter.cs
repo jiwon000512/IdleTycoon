@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GameKit.Events;
 using GameKit.Tables;
 using ZooTycoon.Core;
@@ -20,13 +21,16 @@ namespace ZooTycoon.UI
         private readonly TableSet m_tables;
         private readonly IDisposable m_items;
         private readonly IDisposable m_manure;
-        // 정보 창에 보이는 재료. 없으면 null
-        private ItemTable m_shown;
+        private readonly FishingArea m_fishing;
+        private readonly IDisposable m_landed;
+        private bool m_book;
+        private int m_selected = -1;
 
-        public InventoryPresenter(InventoryView view, ZooState state, EventBus bus, TableSet tables)
+        public InventoryPresenter(InventoryView view, ZooState state, FishingArea fishing, EventBus bus, TableSet tables)
         {
             m_view = view;
             m_state = state;
+            m_fishing = fishing;
             m_tables = tables;
             m_view.CloseRequested += View_CloseRequested;
             m_view.SlotClicked += View_SlotClicked;
@@ -34,7 +38,14 @@ namespace ZooTycoon.UI
             m_items = bus.Subscribe<Events.ItemsChanged>(Bus_ItemsChanged);
             // 설계 37: 똥을 치워 거름이 들면 창고 버튼이 톡
             m_manure = bus.Subscribe<Events.PoopsCleaned>(_ => m_view.Bump());
-            m_view.SetLabels(tables.Text("inventory_title"), tables.Text("inventory_source"), tables.Text("inventory_uses"), tables.Text("inventory_none"));
+            m_landed = bus.Subscribe<Events.FishLanded>(e =>
+            {
+                if (m_book && m_view.IsOpen && e.Fishing == m_fishing)
+                {
+                    RefreshBook();
+                    RefreshInfo();
+                }
+            });
         }
 
         public void Dispose()
@@ -44,6 +55,7 @@ namespace ZooTycoon.UI
             m_view.InfoCloseRequested -= View_InfoCloseRequested;
             m_items.Dispose();
             m_manure.Dispose();
+            m_landed.Dispose();
         }
 
         // 편집 모드에서는 버튼을 숨긴다(점원 버튼과 같이)
@@ -55,6 +67,13 @@ namespace ZooTycoon.UI
             {
                 m_view.Close();
             }
+        }
+
+        // 창고에 선물이나 알바의 물고기가 있어도 손낚시 전에는 이름을 숨긴다.
+        private bool Undiscovered(ItemTable item)
+        {
+            FishTable kind = m_tables.GetAll<FishTable>().FirstOrDefault(fish => fish.Item == item.Id);
+            return kind != null && m_fishing.PersonalRecord(kind) == null;
         }
 
         private void RefreshSlots()
@@ -72,12 +91,14 @@ namespace ZooTycoon.UI
                 }
 
                 int have = m_state.Count(items[i].Id);
+                bool hidden = Undiscovered(items[i]);
                 slots.Add(new InventoryView.SlotData
                 {
                     IconPath = items[i].Icon,
                     Count = m_tables.Format("inventory_count", have),
-                    Name = items[i].Name,
+                    Name = hidden ? m_tables.Text("fish_book_hidden") : items[i].ShortName ?? items[i].Name,
                     Dim = have == 0,
+                    Hidden = hidden,
                 });
             }
 
@@ -86,7 +107,6 @@ namespace ZooTycoon.UI
 
         private void ShowInfo(ItemTable item)
         {
-            m_shown = item;
             List<InventoryView.SourceData> sources = new List<InventoryView.SourceData>();
 
             foreach (CropTable crop in m_tables.GetAll<CropTable>())
@@ -126,14 +146,83 @@ namespace ZooTycoon.UI
                 uses.Add(new InventoryView.UseData { Name = m_tables.Text(item.Use) });
             }
 
-            m_view.ShowInfo(item.Icon, item.Name, m_tables.Format("inventory_have", m_state.Count(item.Id)), item.Desc, sources, uses);
+            bool hidden = Undiscovered(item);
+            m_view.ShowInfo(item.Icon, hidden ? m_tables.Text("fish_book_hidden") : item.Name,
+                m_tables.Format("inventory_have", m_state.Count(item.Id)), hidden ? m_tables.Text("fish_book_hint") : item.Desc,
+                sources, uses, hidden);
         }
 
-        // 설계 55: 가방의 재료 탭으로 연다(BagPresenter)
-        public void Open()
+        // 설계 70. 그림과 장소는 처음부터 보인다. 창고 수량과 개인 기록은 구분한다.
+        private string PlaceOf(FishingIslandTable island)
         {
-            m_shown = null;
-            RefreshSlots();
+            return m_tables.Text("island_" + island.Id);
+        }
+
+        private void RefreshBook()
+        {
+            IReadOnlyList<FishTable> kinds = m_tables.GetAll<FishTable>();
+            List<InventoryView.SlotData> slots = new List<InventoryView.SlotData>();
+            int known = 0;
+            foreach (FishTable kind in kinds)
+            {
+                ItemTable item = m_tables.Get<ItemTable>(kind.Item);
+                FishRecord record = m_fishing.PersonalRecord(kind);
+                FishingIslandTable first = record == null ? m_fishing.CatchSites(kind).FirstOrDefault() : null;
+                slots.Add(new InventoryView.SlotData
+                {
+                    IconPath = item.Icon,
+                    Count = record != null ? m_tables.Format("inventory_count", record.Caught) : null,
+                    Name = record != null ? item.ShortName ?? item.Name : first != null ? PlaceOf(first) : m_tables.Text("fish_book_hidden"),
+                    Hidden = record == null,
+                });
+
+                if (record != null)
+                {
+                    known++;
+                }
+            }
+
+            while (slots.Count < k_MinSlots || slots.Count % k_Columns != 0)
+            {
+                slots.Add(new InventoryView.SlotData());
+            }
+
+            m_view.SetLabels(m_tables.Format("fish_book_progress", known, kinds.Count), m_tables.Text("fish_book_place"),
+                m_tables.Text("fish_book_best"), m_tables.Text("inventory_none"));
+            m_view.SetSlots(slots);
+        }
+
+        private void ShowFish(FishTable kind)
+        {
+            ItemTable item = m_tables.Get<ItemTable>(kind.Item);
+            FishRecord record = m_fishing.PersonalRecord(kind);
+            List<InventoryView.SourceData> places = m_fishing.CatchSites(kind)
+                .Select(island => new InventoryView.SourceData { Place = PlaceOf(island) }).ToList();
+            List<InventoryView.UseData> best = new List<InventoryView.UseData>();
+            if (record != null)
+            {
+                best.Add(new InventoryView.UseData { Name = m_tables.Format("fish_book_weight", record.Best) });
+            }
+
+            m_view.ShowInfo(item.Icon, record != null ? item.Name : m_tables.Text("fish_book_hidden"),
+                record != null ? m_tables.Format("fish_book_caught", record.Caught) : string.Empty,
+                record != null ? item.Desc : m_tables.Text("fish_book_hint"), places, best, record == null);
+        }
+
+        public void Open(bool book)
+        {
+            m_selected = -1;
+            m_book = book;
+            if (book)
+            {
+                RefreshBook();
+            }
+            else
+            {
+                m_view.SetLabels(m_tables.Text("inventory_title"), m_tables.Text("inventory_source"), m_tables.Text("inventory_uses"), m_tables.Text("inventory_none"));
+                RefreshSlots();
+            }
+
             m_view.Open();
         }
 
@@ -144,27 +233,39 @@ namespace ZooTycoon.UI
 
         private void View_SlotClicked(int index)
         {
-            ShowInfo(m_tables.GetAll<ItemTable>()[index]);
+            m_selected = index;
+            if (m_book)
+            {
+                ShowFish(m_tables.GetAll<FishTable>()[index]);
+            }
+            else
+            {
+                ShowInfo(m_tables.GetAll<ItemTable>()[index]);
+            }
         }
 
         private void View_InfoCloseRequested()
         {
-            m_shown = null;
+            m_selected = -1;
             m_view.HideInfo();
         }
 
         private void Bus_ItemsChanged(Events.ItemsChanged e)
         {
-            if (e.Wallet != m_state || !m_view.IsOpen)
+            if (m_book || e.Wallet != m_state || !m_view.IsOpen)
             {
                 return;
             }
 
             RefreshSlots();
+            RefreshInfo();
+        }
 
-            if (m_shown != null && m_view.IsInfoOpen)
+        private void RefreshInfo()
+        {
+            if (m_selected >= 0 && m_view.IsInfoOpen)
             {
-                ShowInfo(m_shown);
+                View_SlotClicked(m_selected);
             }
         }
     }

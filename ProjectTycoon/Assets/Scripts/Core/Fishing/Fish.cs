@@ -13,7 +13,7 @@ namespace ZooTycoon.Core
         }
     }
 
-    // 설계 44: 어종 하나의 기록(도감 화면은 다음). Sizes = 본 크기 비트(옛 저장 칸, 지금은 쓰지 않는다)
+    // 설계 70: 어종별 손낚시 기록. Sizes는 옛 저장의 크기 비트로 지금은 쓰지 않는다.
     public sealed class FishRecord
     {
         public int Caught;

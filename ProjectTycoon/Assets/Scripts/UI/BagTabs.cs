@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ZooTycoon.UI
 {
-    // 설계 55: 가방(창고 · 유물) 팝업 머리의 탭 둘(점원 팝업 가게 탭과 같은 조각). 고른 탭은 selected 그림
+    // 설계 55·70: 가방의 창고·유물·낚시 도감. 고른 탭은 selected 그림.
     public sealed class BagTabs : MonoBehaviour
     {
         [SerializeField] private Button[] m_tabs;

@@ -305,6 +305,65 @@ namespace ZooTycoon.Tests
 
         // 저장은 어종 기록만: 낚은 뒤 저장 · 새 게임에 불러오면 기록이 남고 던진 줄은 없다
         [Test]
+        public void FishBook_ShowsLocationsBeforeFirstCatch_WithSpecialsAndNoDuplicates()
+        {
+            Create();
+            string Places(string id) => string.Join(",", m_fishing.CatchSites(m_tables.Get<FishTable>(id)).Select(x => x.Id));
+            Assert.That(Places("minnow"), Is.EqualTo("reed_island"));
+            Assert.That(Places("crucian"), Is.EqualTo("reed_island,rock_island,drift_island,spring_island,lantern_island"));
+            Assert.That(Places("catfish"), Is.EqualTo("rock_island,drift_island,spring_island,lantern_island"));
+            Assert.That(Places("king_catfish"), Is.EqualTo("rock_island"));
+            Assert.That(Places("gold_koi"), Is.EqualTo("lantern_island"));
+            Assert.That(m_fishing.Log, Is.Empty);
+        }
+
+        [Test]
+        public void FishBook_OnlyLandedFishCount_StockAndSpendingDoNotChangeRecords()
+        {
+            Create();
+            FishTable kind = m_tables.Get<FishTable>("crucian");
+            m_state.AddItem(kind.Item, 10);
+            Assert.That(m_fishing.PersonalRecord(kind), Is.Null);
+            int stock = m_state.Count(kind.Item);
+            bool visibleInBag = false;
+            m_bus.Subscribe<Events.ItemsChanged>(e =>
+            {
+                if (e.Wallet == m_state && m_state.Count(kind.Item) == stock + 1)
+                {
+                    visibleInBag = m_fishing.PersonalRecord(kind)?.Caught == 1;
+                }
+            });
+            Hook();
+            Assert.That(m_fishing.PersonalRecord(kind), Is.Null);
+            Tug(false);
+            Assert.That(m_fishing.PersonalRecord(kind).Caught, Is.EqualTo(1));
+            Assert.That(visibleInBag, Is.True);
+            Assert.That(m_state.TrySpendItem(kind.Item, m_state.Count(kind.Item)), Is.True);
+            Run(Config.LandSeconds + k_Dt);
+            Hook();
+            Tug(false);
+            Assert.That(m_fishing.PersonalRecord(kind).Caught, Is.EqualTo(2));
+            Assert.That(m_fishing.PersonalRecord(kind).Best, Is.EqualTo(k_Weight).Within(1e-9));
+            Assert.That(m_state.Count(kind.Item), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FishBook_OlderRecordWithHeavierCatchIsKeptAfterRestart()
+        {
+            Create();
+            SaveData data = GameSave.Capture(m_state, m_mall);
+            data.Areas.Single(a => a.Id == FishingArea.k_Id).Fishing.Log["crucian"] = new FishRecord { Caught = 3, Best = 2.7d };
+            Create();
+            GameSave.Apply(data, m_state, m_mall, m_tables);
+            FishTable kind = m_tables.Get<FishTable>("crucian");
+            Assert.That(m_fishing.PersonalRecord(kind).Caught, Is.EqualTo(3));
+            Hook();
+            Tug(false);
+            Assert.That(m_fishing.PersonalRecord(kind).Caught, Is.EqualTo(4));
+            Assert.That(m_fishing.PersonalRecord(kind).Best, Is.EqualTo(2.7d));
+        }
+
+        [Test]
         public void Save_KeepsTheCatchLog()
         {
             Create();
