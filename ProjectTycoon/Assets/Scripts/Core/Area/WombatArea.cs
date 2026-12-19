@@ -255,6 +255,7 @@ namespace ZooTycoon.Core
             Wombat.Mover.Place(position);
             Wombat.Mover.Facing = Facing.Down;
             WombatPresent = true;
+            Wombat.Worker.Hands.SetKitchen(this is RestaurantArea);
             RefreshTarget();
         }
 
@@ -337,8 +338,8 @@ namespace ZooTycoon.Core
 
             foreach (Interactable thing in m_inRange)
             {
-                // 설계 21: 점원이 붙은 사물은 웜뱃의 auto 행동을 건너뛴다(시트 열기·대상은 그대로)
-                if (ClerkOf(thing) != null)
+                // 점원 자리에서도 주인이 수조에서 먼저 꺼낸 물고기는 도마에 넘긴다.
+                if (!(thing is CuttingBoardInteractable) && ClerkOf(thing) != null)
                 {
                     continue;
                 }

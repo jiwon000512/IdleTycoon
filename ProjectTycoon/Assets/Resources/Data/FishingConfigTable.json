@@ -1,6 +1,6 @@
 {
   "table": "FishingConfigTable",
-  "version": 12,
+  "version": 13,
   "notes": [
     "설계 52 · 61 낚시터 숫자. id = 낚시터(지금 main 하나). 좌표는 낚시터 원점(구멍 위 가운데) 기준 유닛, y 위. 전부 시작값이며 플레이로 튠한다(값은 밸런스방).",
     "호수(설계 61): lakeMargin 보이는 섬 뭍 둘레에 이만큼 더 판 칸이 굴(물)이 된다. castReach 던지면 물가에서 물 안쪽으로 닿는 최대 거리(건너편 뭍 · 벽이 더 가까우면 거기까지). bobberIn 찌는 그 깊이의 이 비율에 뜬다(0~1). 섬은 FishingIslandTable.",
@@ -17,7 +17,8 @@
     "version 10 (2026-10-07): 2026-10-07 사용자 「손님이 의자 뒤에 묻힌다」: 처음 구간 좌대(x ±4.6) 앞을 가리던 둑 소품 bank_rock −4.6 → −3.6 · bank_reeds 4.5 → 3.7",
     "version 11 (2026-10-14, 설계 61 지하 호수의 섬들, 사용자 「전제 C」): stretchCols · rows · water · decor(섬 표로) · debris* 삭제, lakeMargin · castReach · bobberIn(뷰 상수 0.45를 표로) · shadow*(depth 포함) · crate*(depth 포함) 추가. 값은 임시(밸런스방).",
     "2026-10-14 밸런스방(설계 61 값 시안 B, 사용자 선택): crateEvery 150 → 120 · crateSeconds 40 → 45 · crateCoins 60 → 150(끌어내기 12초, 유목섬에서 낚으며 잡으면 분당 37코인). 그림자는 그대로(150초 · 30초로 줄이면 가만히 낚다 우연히 거는 왕메기가 세 배)",
-    "version 12 (2026-12-19): 설계 68 온천섬·등불섬의 수면 표식, 황금 비단잉어와 명물 회, 유물 조각, 낚시 알바"
+    "version 12 (2026-12-19): 설계 68 온천섬·등불섬의 수면 표식, 황금 비단잉어와 명물 회, 유물 조각, 낚시 알바",
+    "version 13 (2026-12-19): 설계 71 손낚싯대 rod.steps에 단계별 비용, 감는 속도, 일반 입질 대기 배율과 도감 아이콘을 추가."
   ],
   "rows": [
     {
@@ -35,7 +36,22 @@
       "runPull": 0.15,
       "tensionRise": 0.9,
       "tensionFall": 0.6,
-      "rod": { "reel": 0.3, "line": 1.0 },
+      "rod": {
+        "reel": 0.3, "line": 1.0, "icon": "Sprites/Rods/bamboo",
+        "steps": [
+          {"cost":100,"reel":0.31,"biteWaitScale":0.98,"icon":"Sprites/Rods/bamboo"},
+          {"cost":150,"reel":0.32,"biteWaitScale":0.96,"icon":"Sprites/Rods/bamboo"},
+          {"cost":250,"reel":0.33,"biteWaitScale":0.95,"icon":"Sprites/Rods/iron"},
+          {"cost":400,"reel":0.34,"biteWaitScale":0.93,"icon":"Sprites/Rods/iron"},
+          {"cost":650,"reel":0.35,"biteWaitScale":0.92,"icon":"Sprites/Rods/iron"},
+          {"cost":1000,"reel":0.36,"biteWaitScale":0.9,"icon":"Sprites/Rods/bait"},
+          {"cost":1600,"reel":0.372,"biteWaitScale":0.88,"icon":"Sprites/Rods/bait"},
+          {"cost":2500,"reel":0.384,"biteWaitScale":0.86,"icon":"Sprites/Rods/bait"},
+          {"cost":4000,"reel":0.396,"biteWaitScale":0.84,"icon":"Sprites/Rods/net"},
+          {"cost":6300,"reel":0.408,"biteWaitScale":0.82,"icon":"Sprites/Rods/net"},
+          {"cost":10000,"reel":0.42,"biteWaitScale":0.8,"icon":"Sprites/Rods/net"}
+        ]
+      },
       "landSeconds": 1.0,
       "shadowEvery": 180,
       "shadowSeconds": 20,

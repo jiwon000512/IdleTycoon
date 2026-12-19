@@ -90,7 +90,13 @@ namespace ZooTycoon.World
             // 재료가 모자라 기다리는 오븐 점원은 「밀 모자라요」(기다림 말풍선만으로는 왜 멈췄는지 모른다)
             unit.SayWhile(() => clerk.Missing != null && clerk.Bubble.Id == BubbleTable.k_Wait ? m_tables.Format("clerk_missing", clerk.Missing.Name) : null);
             m_units[clerk] = unit;
-            Action<Interactable> handler = _ => unit.ShowCarry(clerk.Worker.Hands.Bread != null ? m_frames.Get(clerk.Worker.Hands.Bread.Sprite)[0] : null);
+            Action<Interactable> handler = _ =>
+            {
+                Hands hands = clerk.Worker.Hands;
+                RestaurantVisitor order = hands.Order;
+                string path = order == null ? hands.Bread?.Sprite : order.Cut ? order.Dish.Sprite : m_tables.Get<ItemTable>(order.Dish.Fish).Icon;
+                unit.ShowCarry(path == null ? null : m_frames.Get(path)[0]);
+            };
             clerk.Worker.Hands.Changed += handler;
             // 불러오기 전에 이미 손에 든 빵은 변경 알림이 오지 않는다.
             handler(null);

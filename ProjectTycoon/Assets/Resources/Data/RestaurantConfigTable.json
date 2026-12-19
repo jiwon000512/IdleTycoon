@@ -1,12 +1,13 @@
 {
   "table": "RestaurantConfigTable",
-  "version": 1,
+  "version": 2,
   "notes": [
     "설계 47 수조 횟집 숫자. 행 하나(restaurant). 좌표는 가게 원점(입구 줄 윗변 가운데) 기준 유닛, y 위. 전부 시작값.",
     "maxCustomers: 횟집 안 손님 상한. patienceSeconds: 수조 앞에서 물고기 · 빈 탁자 자리를 기다리는 초(다 쓰면 화나서 나감). pickSeconds: 고르는 초. eatSeconds: 접시가 온 뒤 먹는 초.",
     "tankCapacity: 수조 기본 용량(업그레이드마다 InteractableTable tank effectPerLevel). digBaseCost × digCostGrowth^n: 굴 파기 값(빵집과 같은 틀).",
     "openStar · openCost: 빵집 별이 openStar 이상이면 광장 문 앞 시트에서 openCost로 연다. start: 새 게임 배치(수조 · 도마 · 탁자 둘).",
-    "version 1 (2026-10-06, 설계 47): 처음 만듦."
+    "version 1 (2026-10-06, 설계 47): 처음 만듦.",
+    "version 2 (2026-12-19): 설계 72 횟집 점원의 손질 속도(cutSpeed), 특기 포함 상한(cutSpeedMax), 오프라인 한 접시 이동 시간(tripSeconds)."
   ],
   "rows": [
     {
@@ -16,6 +17,9 @@
       "pickSeconds": 0.4,
       "eatSeconds": 4,
       "tankCapacity": 6,
+      "cutSpeed": 0.8,
+      "cutSpeedMax": 1.0,
+      "tripSeconds": 7.5,
       "digBaseCost": 300,
       "digCostGrowth": 1.4,
       "openStar": 5,

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using GameKit.Tables;
 
 namespace ZooTycoon.Core
@@ -44,5 +45,12 @@ namespace ZooTycoon.Core
         public string JudgeLook { get; set; }
         // 광장 손님 감탄 ✨ 확률 = admirePerStar × 별(과시)
         public double AdmirePerStar { get; set; }
+        public List<MenuGoalData> Menus { get; set; }
+    }
+
+    public sealed class MenuGoalData
+    {
+        public int Serve { get; set; }
+        public Dictionary<string, int> Dishes { get; set; }
     }
 }

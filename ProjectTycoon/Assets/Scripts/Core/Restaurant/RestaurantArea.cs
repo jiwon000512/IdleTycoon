@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using GameKit.Events;
 using GameKit.Tables;
@@ -19,6 +20,9 @@ namespace ZooTycoon.Core
         private readonly List<IPlacedKind> m_shopKinds = new List<IPlacedKind>();
         private readonly DigSet m_digs;
         private readonly PassageInteractable m_exit;
+        private readonly BoardInteractable m_board;
+        public Evaluation Evaluation { get; }
+        public override bool CanLeave => !Evaluation.Running;
 
         public RestaurantConfigTable Config { get; }
         public ZooState Wallet { get; }
@@ -40,6 +44,7 @@ namespace ZooTycoon.Core
         public int GateCount => 0;
         public override IReadOnlyList<IPlacedKind> ShopKinds => m_shopKinds;
         public override string Id => k_Id;
+        public override IEnumerable<Interactable> ClerkSlots => IsOpen ? m_boards : Array.Empty<Interactable>();
 
         protected override BurrowNav WombatNav => Layout.WombatNav;
         protected override Vector2 Entrance => Layout.HoleFloor;
@@ -75,6 +80,8 @@ namespace ZooTycoon.Core
         {
             Config = tables.Get<RestaurantConfigTable>(RestaurantConfigTable.k_Main);
             Wallet = state;
+            Evaluation = new Evaluation(this, state.Stars, bus);
+            m_board = new BoardInteractable(Row(BoardInteractable.k_Id), this, Evaluation);
             Grid = new BurrowGrid(BurrowGrid.Columns(2, 4), Config.DigBaseCost, Config.DigCostGrowth, CellBounds.None, bus);
             bus.Subscribe<Events.Dug>(Bus_Dug);
             Layout = new RestaurantLayout(tables);
@@ -136,13 +143,18 @@ namespace ZooTycoon.Core
             return best;
         }
 
-        // 주문이 가장 적은 도마, 같으면 가까운 도마
+        // 점원이 있으면 맡은 도마끼리 나눈다. 주문 수가 같으면 가까운 쪽이 먼저다.
         public CuttingBoardInteractable ShortestBoard(Vector2 from)
         {
             CuttingBoardInteractable best = null;
 
             foreach (CuttingBoardInteractable board in m_boards)
             {
+                if (Clerks.Count > 0 && ClerkOf(board) == null)
+                {
+                    continue;
+                }
+
                 if (best == null || board.Orders.Count < best.Orders.Count
                     || board.Orders.Count == best.Orders.Count && board.DistanceTo(from) < best.DistanceTo(from))
                 {
@@ -161,12 +173,29 @@ namespace ZooTycoon.Core
         // 다 먹은 손님이 탁자에서 값을 낸다(황금 축복 · 행운 동전, 반올림)
         internal void Pay(RestaurantVisitor visitor)
         {
-            double price = Math.Round(visitor.Dish.Price * Wallet.Scale(BlessingTable.k_Price));
+            double price = UnitPrice(visitor.Dish);
+            double chance = FinalTipChance(visitor.TipBoost);
+            if (chance > 0d && Random.NextDouble() < chance)
+            {
+                price += Tip(price);
+            }
+
             Wallet.AddCoins(price);
             Bus.Publish(new Events.RestaurantVisitorPaid(visitor, price));
         }
 
-        // 그 수조에서 웜뱃이 다음에 꺼낼 물고기(도마 순서 · 주문 순서로 아직 꺼내지 않은 첫 주문). 없으면 null
+        internal double UnitPrice(DishTable dish) => Math.Round(dish.Price * Wallet.Scale(BlessingTable.k_Price));
+        internal double Tip(double price) => Math.Max(1d, Math.Round(price * Evaluation.Config.TipRate));
+
+        internal void Fetch(RestaurantVisitor order, Worker worker)
+        {
+            order.Tank.TakeReserved(order.Dish);
+            order.FishTaken = true;
+            worker.Hands.HoldOrder(order, order.Tank);
+            Bus.Publish(new Events.FishTaken(order.Tank, order));
+        }
+
+        // 그 수조에서 손님이 고르고 아직 꺼내지 않은 첫 주문.
         internal RestaurantVisitor NextFetch(TankInteractable tank)
         {
             foreach (CuttingBoardInteractable board in m_boards)
@@ -196,15 +225,66 @@ namespace ZooTycoon.Core
                 visitor.Tank.Unreserve(visitor.Dish);
             }
 
+            if (visitor.FishTaken && !visitor.Paid)
+            {
+                Wallet.AddItem(visitor.Dish.Fish, 1);
+                visitor.FishTaken = false;
+            }
+
+            foreach (Clerk clerk in Clerks)
+            {
+                if (clerk.Worker.Hands.Order == visitor)
+                {
+                    clerk.Worker.Hands.DropOrder(null);
+                }
+            }
+
             if (Wombat.Worker.Hands.Order == visitor)
             {
                 Wombat.Worker.Hands.DropOrder(null);
             }
         }
 
+        protected override void OnWombatLeft()
+        {
+            Hands hands = Wombat.Worker.Hands;
+            if (hands.Order != null)
+            {
+                CuttingBoardInteractable board = ShortestBoard(Wombat.Mover.Position);
+                board.HandOver(hands.Order);
+                hands.DropOrder(board);
+            }
+        }
+
         protected override void TickArea(double dt)
         {
             TickVisitors(dt);
+            Evaluation.Tick(dt);
+
+            // 고용·해고 전의 주문이나 주인이 다른 도마에 놓은 것도 남은 점원이 끝낸다.
+            if (Clerks.Count > 0 && Clerks.Count < m_boards.Count)
+            {
+                foreach (CuttingBoardInteractable board in m_boards)
+                {
+                    if (board.Orders.Count == 0 || ClerkOf(board) != null)
+                    {
+                        continue;
+                    }
+
+                    for (int i = board.Orders.Count - 1; i >= 0; i--)
+                    {
+                        RestaurantVisitor order = board.Orders[i];
+                        if (Wombat.Worker.Hands.Order == order
+                            || WombatPresent && board.OnBoard == order && board.WombatAtSpot && Wombat.Worker.Hands.Empty)
+                        {
+                            continue;
+                        }
+
+                        board.Remove(order);
+                        ShortestBoard(board.Position).Add(order);
+                    }
+                }
+            }
         }
 
         protected override IPlacedKind KindOf(string kindId)
@@ -243,9 +323,22 @@ namespace ZooTycoon.Core
 
         protected override void Destroy(IPlaced thing)
         {
+            if (ClerkOf((Interactable)thing) is Clerk clerk)
+            {
+                Fire(clerk, FireReason.Stored);
+            }
+
             switch (thing)
             {
                 case TankInteractable tank:
+                    foreach (DishTable dish in Dishes)
+                    {
+                        if (tank.CountOf(dish) > 0)
+                        {
+                            Wallet.AddItem(dish.Fish, tank.CountOf(dish));
+                        }
+                    }
+
                     m_tanks.Remove(tank);
                     break;
                 case CuttingBoardInteractable board:
@@ -263,14 +356,20 @@ namespace ZooTycoon.Core
             switch (thing)
             {
                 case CuttingBoardInteractable board:
-                    return m_boards.Count > 1 && board.Orders.Count == 0;
+                    return m_boards.Count > 1 && board.Orders.Count == 0 && board.CanPlace;
                 case TankInteractable tank:
-                    return m_tanks.Count > 1 && tank.Reserved == 0;
+                    return m_tanks.Count > 1 && tank.Reserved == 0
+                        && !m_visitors.Any(visitor => visitor.Tank == tank && visitor.Dish == null && !visitor.Angry);
                 case DiningTableInteractable table:
                     return !Seated(table);
                 default:
                     return true;
             }
+        }
+
+        protected override void OnClerkThingsChanged()
+        {
+            SyncThings();
         }
 
         protected override void OnPlacementChanged()
@@ -305,10 +404,13 @@ namespace ZooTycoon.Core
         private void RebuildLayout()
         {
             Layout.Rebuild(Grid.Cells, m_tanks, m_boards, m_tables);
+            ScoreRoutes(Layout.Nav, m_tanks.SelectMany(Layout.TankSpots),
+                m_tables.SelectMany(Layout.Seats).Select(seat => seat.Position));
             ClearBuriedPoops();
             ApplyPoopObstacles(Layout.Nav);
             SyncThings();
             RepathVisitors();
+            RepathClerks();
             Unstick();
         }
 
@@ -317,11 +419,13 @@ namespace ZooTycoon.Core
         {
             m_digs.Sync();
             Placed.Clear();
+            Placed.AddRange(ClerkThings);
             Placed.AddRange(Poops);
             Placed.AddRange(m_tanks);
             Placed.AddRange(m_boards);
             Placed.AddRange(m_tables);
             Placed.Add(m_exit);
+            Placed.Add(m_board);
             Placed.AddRange(m_digs.Things);
         }
     }

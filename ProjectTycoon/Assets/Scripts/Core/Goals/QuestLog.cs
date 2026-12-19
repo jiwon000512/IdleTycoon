@@ -25,9 +25,35 @@ namespace ZooTycoon.Core
         public int Progress { get; private set; }
         public QuestTable Current => Index < m_steps.Count ? m_steps[Index] : null;
         // 지금 걸음의 진행. 상태 종류는 지금 상태를 읽고, count에서 멈춘다. 할 수 없는 걸음(유물을 다 모은 뒤 뽑기)은 다 된 것(옛 저장이 막히지 않게, 2026-10-09 리뷰)
-        // 설계 59: 조건이 될 때까지 숨는 걸음 — 카드가 안 보이고 세지도 않는다
+        // 고용 조건 전에는 준비할 일만 보이고 고용 횟수와 보상은 잠긴다.
         public bool Hidden => Current != null && Current.After != null && !m_revealed;
         public bool Revealed => m_revealed;
+        public string Prerequisite => Hidden ? Current.After.Split(':')[0] : null;
+        public string PrerequisiteCount => Hidden ? Current.After.Split(':')[1] : null;
+
+        public bool GuidePrerequisite()
+        {
+            switch (Prerequisite)
+            {
+                case "queue":
+                    return m_guide.TryStart(BakeryArea.k_Id, ShelfInteractable.k_Id, GoalCounter.k_Stock, null);
+                case "plots":
+                    FarmArea farm = m_mall.Farms.FirstOrDefault(f => f.IsOpen && f.Plots.Any(plot => !plot.IsTilled));
+                    return farm != null
+                        ? m_guide.TryStart(farm.Id, PlotInteractable.k_Id, GoalCounter.k_Till, null)
+                        : m_guide.TryStart(FarmArea.k_Id, DigInteractable.k_Id, GoalCounter.k_Dig, null);
+                case "ovens":
+                    if (m_mall.Active != m_mall.Bakery)
+                    {
+                        return m_guide.TryStart(BakeryArea.k_Id, OvenInteractable.k_Id, GoalCounter.k_Place, OvenInteractable.k_Id);
+                    }
+
+                    m_bus.Publish(new Events.MenuPointed(QuestTable.k_MenuEdit));
+                    return true;
+                default:
+                    return false;
+            }
+        }
         public int Count => Current == null || Hidden ? 0 : !GoalCounter.IsPossible(Current.Kind, m_mall, Current.Area) ? Current.Count
             : Math.Min(Current.Count, GoalCounter.IsState(Current.Kind, Current.Param) ? GoalCounter.Current(Current.Kind, Current.Param, m_mall, Current.Count) : Progress);
         public bool IsDone => Current != null && !Hidden && Count >= Current.Count;
@@ -181,7 +207,7 @@ namespace ZooTycoon.Core
         {
             int count = Count;
 
-            if (IsDone || Index != m_shownIndex)
+            if (IsDone || Index != m_shownIndex || Hidden != m_shownHidden)
             {
                 m_guide.Stop();
             }

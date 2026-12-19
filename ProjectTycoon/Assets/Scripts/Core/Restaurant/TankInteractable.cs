@@ -98,6 +98,12 @@ namespace ZooTycoon.Core
         }
 
         // 웜뱃이 잡아 둔 물고기를 꺼낸다
+        internal void SellFree(DishTable dish)
+        {
+            Add(dish, -1);
+            OnChanged();
+        }
+
         internal void TakeReserved(DishTable dish)
         {
             Reserve(dish, -1);

@@ -11,6 +11,8 @@ namespace ZooTycoon.Core
         // 총매출 중 납품한 개수와 금액은 따로도 보여 준다.
         public double Sales;
         public int Shipped;
+        public int Dishes;
+        public double DishSales;
         public double Revenue;
         public double Wages;
         public Dictionary<string, int> Items = new Dictionary<string, int>();
@@ -61,6 +63,7 @@ namespace ZooTycoon.Core
             // 축복이 끝나는 시점에 속도와 단가를 다시 읽는다. 판매와 납품이 겹치면 손님 먼저.
             double customers = mall.OfflineOrderProgress;
             Dictionary<BreadTable, double> weights = new Dictionary<BreadTable, double>();
+            double kitchenSeconds = 0d;
             double blessed = Math.Min(t, state.Blessing.Remaining);
             Run(blessed);
             Run(t - blessed);
@@ -74,6 +77,7 @@ namespace ZooTycoon.Core
                 }
 
                 // 비율을 초로 되돌릴 때 생기는 잔차를 틱으로 재시도하지 않는다. 횟수와 시각을 먼저 정한다.
+                kitchenSeconds += ServeDishes(mall, plaza, idle, duration, report);
                 double rate = SalesRate(bakery, plaza, idle, out double tipChance);
                 double start = customers;
                 customers += duration * rate;
@@ -143,7 +147,8 @@ namespace ZooTycoon.Core
 
             report.Shipped = delivery.Shipped - shipped;
             report.Revenue = delivery.Revenue - revenue;
-            report.Sales = Math.Round(report.Sales) + report.Revenue;
+            report.DishSales = Math.Round(report.DishSales);
+            report.Sales = Math.Round(report.Sales) + report.Revenue + report.DishSales;
             foreach (KeyValuePair<string, int> item in state.Items)
             {
                 before.TryGetValue(item.Key, out int count);
@@ -156,7 +161,9 @@ namespace ZooTycoon.Core
             // 월급은 판 돈 안에서 한 번만. 온라인 월급날에는 남은 시간부터 이어 간다.
             Payroll payroll = mall.Payroll;
             int paydays = t < payroll.UntilPayday ? 0 : 1 + (int)Math.Floor((t - payroll.UntilPayday) / payroll.Period);
-            report.Wages = Math.Min(report.Sales, paydays * payroll.Clerks.Sum(clerk => clerk.Wage));
+            int kitchenPaydays = kitchenSeconds < payroll.UntilPayday ? 0 : 1 + (int)Math.Floor((kitchenSeconds - payroll.UntilPayday) / payroll.Period);
+            report.Wages = Math.Min(report.Sales, payroll.Clerks.Sum(clerk =>
+                (clerk.Thing is CuttingBoardInteractable ? kitchenPaydays : paydays) * (double)clerk.Wage));
             payroll.UntilPayday += paydays * payroll.Period - t;
             state.AddCoins(report.Coins);
 
@@ -164,7 +171,88 @@ namespace ZooTycoon.Core
             double until = merchant.UntilNext - t;
             merchant.Restore(until > 0d ? until : plaza.MerchantEvery - (-until % plaza.MerchantEvery));
             bakery.Evaluation.Cooldown = Math.Max(0d, bakery.Evaluation.Cooldown - t);
+            mall.Restaurant.Evaluation.Cooldown = Math.Max(0d, mall.Restaurant.Evaluation.Cooldown - t);
             return report;
+        }
+
+        // 수조에서 예약되지 않은 몫만 판다. 재고가 떨어진 시각까지만 횟집 점원의 월급을 센다.
+        private static double ServeDishes(Mall mall, PlazaConfigTable plaza, Dictionary<Clerk, double> idle, double duration, OfflineReport report)
+        {
+            RestaurantArea shop = mall.Restaurant;
+            if (!shop.IsOpen || shop.Clerks.Count == 0 || !shop.DiningTables.Any(table => shop.Layout.Seats(table).Count > 0))
+            {
+                return 0d;
+            }
+
+            List<(TankInteractable tank, DishTable dish, int count)> menu = new List<(TankInteractable, DishTable, int)>();
+            int stock = 0;
+            double cut = 0d;
+            foreach (TankInteractable tank in shop.Tanks)
+            {
+                foreach (DishTable dish in shop.Dishes)
+                {
+                    int count = tank.FreeOf(dish);
+                    if (count > 0)
+                    {
+                        menu.Add((tank, dish, count));
+                        stock += count;
+                        cut += count * dish.CutSeconds;
+                    }
+                }
+            }
+
+            if (stock == 0)
+            {
+                mall.OfflineDishProgress = 0d;
+                return 0d;
+            }
+
+            double service = 0d;
+            double tips = 0d;
+            foreach (Clerk clerk in shop.Clerks)
+            {
+                Interactable board = clerk.Thing;
+                double speed = board.UpgradeValue(board.UpgradeLevel) * clerk.CutSpeed(shop.Config);
+                double rate = 1d / (shop.Config.TripSeconds + cut / stock / speed + idle[clerk]);
+                service += rate;
+                tips += rate * shop.FinalTipChance(clerk.Boost(TraitTable.k_Tip));
+            }
+
+            double demand = shop.Wallet.Scale(BlessingTable.k_Visitors) / plaza.ArrivalSeconds * (1d - plaza.BrowseChance);
+            double capacity = Math.Min(demand, service);
+            if (capacity <= 0d)
+            {
+                return 0d;
+            }
+
+            double start = mall.OfflineDishProgress;
+            double worked = Math.Min(duration, (stock - start) / capacity);
+            double progress = start + worked * capacity;
+            int sold = Math.Min(stock, (int)Math.Floor(progress + 1e-10d));
+            mall.OfflineDishProgress = Math.Max(0d, progress - sold);
+
+            // 원래 비율에 가장 못 미치는 종류부터 하나씩. 여러 수조의 같은 종도 각자 가진 만큼만 빠진다.
+            int[] taken = new int[menu.Count];
+            for (int n = 1; n <= sold; n++)
+            {
+                int pick = 0;
+                for (int i = 1; i < menu.Count; i++)
+                {
+                    if (n * menu[i].count - stock * taken[i] > n * menu[pick].count - stock * taken[pick])
+                    {
+                        pick = i;
+                    }
+                }
+
+                taken[pick]++;
+                (TankInteractable tank, DishTable dish, _) = menu[pick];
+                tank.SellFree(dish);
+                double price = shop.UnitPrice(dish);
+                report.Dishes++;
+                report.DishSales += price + tips / service * shop.Tip(price);
+            }
+
+            return worked;
         }
 
         private static double SalesRate(BakeryArea bakery, PlazaConfigTable plaza, Dictionary<Clerk, double> idle, out double tipChance)
@@ -184,7 +272,7 @@ namespace ZooTycoon.Core
                 double speed = counter.UpgradeValue(counter.UpgradeLevel) * state.Scale(BlessingTable.k_Checkout) * clerk.Boost(TraitTable.k_Speed);
                 double rate = 1d / (bakery.Config.CheckoutSeconds / speed + idle[clerk]);
                 checkout += rate;
-                tips += rate * Math.Min(1d, state.Stars.TipChance(bakery.Id) * clerk.Boost(TraitTable.k_Tip));
+                tips += rate * bakery.FinalTipChance(clerk.Boost(TraitTable.k_Tip));
             }
 
             tipChance = checkout > 0d ? tips / checkout : 0d;
@@ -392,12 +480,15 @@ namespace ZooTycoon.Core
             double interval = Math.Ceiling(config.RequestSeconds / payroll.Period) * payroll.Period;
             double total = 0d;
             double start = 0d;
-            while (deadline < t && chance < 1d)
+            // 짧은 부재는 실제 근무처럼 계산한다. 오래 비울수록 새로 쌓이는 불이익의 상한을 낮춘다.
+            double relief = Math.Clamp((t - config.OfflineIdleGraceSeconds) / config.OfflineIdleRampSeconds, 0d, 1d);
+            double limit = Math.Max(chance, 1d - (1d - config.OfflineIdleChanceMax) * relief);
+            while (deadline < t && chance < limit)
             {
                 total += (deadline - start) * chance;
                 start = deadline;
                 deadline += interval;
-                chance = Math.Min(1d, chance * config.RequestSulk);
+                chance = Math.Min(limit, chance * config.RequestSulk);
             }
 
             return (total + (t - start) * chance) / t;

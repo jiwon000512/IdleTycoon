@@ -17,6 +17,11 @@ namespace ZooTycoon.Core
         public double RestBonus { get; set; }
         public double ExtraVisitChance { get; set; }
         public int DecorLimit { get; set; }
+        public int DecorPoints { get; set; }
+        public int RouteStep { get; set; }
+        public List<double> RouteThresholds { get; set; }
+        public int PointsPerTip { get; set; }
+        public double TipStep { get; set; }
         public int DeliveryLimit { get; set; }
         public int Reserve { get; set; }
         public double DeliverySeconds { get; set; }

@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 72,
+  "version": 73,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -75,7 +75,8 @@
     "version 69 (2026-12-19): 주민 입주·집 개선·도감·굴길·납품(설계 66)",
     "version 70 (2026-12-19): 설계 68 온천섬·등불섬의 수면 표식, 황금 비단잉어와 명물 회, 유물 조각, 낚시 알바",
     "version 71 (2026-12-19): 설계 69 빵집 매니저 승진과 동료 복귀",
-    "version 72 (2026-12-19): 설계 70 가방의 낚시 도감과 개인 기록"
+    "version 72 (2026-12-19): 설계 70 가방의 낚시 도감과 개인 기록",
+    "version 73 (2026-12-19): 설계 71~74 손낚시 강화, 도마 점원과 횟집 평가, 배치 점수와 설정"
   ],
   "rows": [
     {
@@ -248,15 +249,15 @@
     },
     {
       "id": "clerk_tab_farm",
-      "ko": "농장1층"
+      "ko": "밭 1층"
     },
     {
       "id": "clerk_tab_farm2",
-      "ko": "농장2층"
+      "ko": "밭 2층"
     },
     {
       "id": "clerk_tab_farm3",
-      "ko": "농장3층"
+      "ko": "밭 3층"
     },
     {
       "id": "sheet_stair_title",
@@ -542,6 +543,35 @@
     {"id":"fish_book_hint","ko":"직접 낚으면 이름과 기록이 열려요"},
     {"id":"fish_book_caught","ko":"{0}마리"},
     {"id":"fish_book_weight","ko":"{0:0.##}kg"},
+    {"id":"bag_settings","ko":"설정"},
+    {"id":"music_volume","ko":"배경음"},
+    {"id":"effects_volume","ko":"효과음"},
+    {"id":"phone_vibration","ko":"휴대폰 진동"},
+    {"id":"vibration_on","ko":"켜짐"},
+    {"id":"vibration_off","ko":"꺼짐"},
+    {"id":"clerk_tab_restaurant","ko":"횟집"},
+    {"id":"eval_restaurant","ko":"횟집 평가"},
+    {"id":"rod_level","ko":"낚싯대 {0}단계"},
+    {"id":"rod_reel","ko":"감기 {0}"},
+    {"id":"rod_wait","ko":"대기 {0}"},
+    {"id":"rod_cost","ko":"강화  {0}"},
+    {"id":"rod_need","ko":"{0}코인 부족"},
+    {"id":"rod_max","ko":"최고 단계"},
+    {"id":"rod_locked","ko":"낚시터를 여세요"},
+    {"id":"rod_busy","ko":"낚시 중"},
+    {"id":"layout_decor","ko":"장식 {0}"},
+    {"id":"layout_route","ko":"동선 {0}"},
+    {"id":"layout_tip","ko":"팁 +{0}%"},
+    {"id":"layout_locked","ko":"별 {0}개부터 팁"},
+    {"id":"quest_wait_queue","ko":"빵을 채워 줄 {0}명 모으기"},
+    {"id":"quest_wait_plots","ko":"밭 {0}칸 갈기"},
+    {"id":"quest_wait_ovens","ko":"오븐 {0}대 놓기"},
+    {"id":"eval_max","ko":"최고 별 달성"},
+    {"id":"layout_total","ko":"배치 {0}점"},
+    {"id":"rod_coin","ko":"보유 {0}코인"},
+    {"id":"offline_dishes","ko":"회 {0}접시"},
+    {"id":"news_restaurant","ko":"웜뱃 횟집, 별 {0}개!"},
+    {"id":"judge_fresh","ko":"회가 참 신선해요!"},
     {
       "id": "inventory_title",
       "ko": "창고"

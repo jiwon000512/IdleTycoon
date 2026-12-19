@@ -28,6 +28,7 @@ namespace ZooTycoon.Core
         public Delivery Delivery { get; }
         // 짧게 여러 번 접속해도 다음 주문까지 쌓인 비율을 잃지 않는다.
         internal double OfflineOrderProgress { get; set; }
+        internal double OfflineDishProgress { get; set; }
         private readonly Regulars m_regulars;
         // 설계 54: 퀘스트 사슬 · 오늘의 일 · 「가기」 길잡이
         public QuestLog Quests { get; }

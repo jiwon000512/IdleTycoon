@@ -76,6 +76,7 @@ namespace ZooTycoon.World
         private PoopViews m_poopViews;
         private GhostView m_ghost;
         private Interactable m_shownTarget;
+        private ClerkViews m_clerks;
         private bool m_built;
         private bool m_editing;
         private IPlaced m_held;
@@ -112,6 +113,7 @@ namespace ZooTycoon.World
         public void Bind(RestaurantArea shop, EventBus bus, FrameCache frames, TableSet tables)
         {
             m_shop = shop;
+            m_clerks = new ClerkViews(this, shop, bus, m_visitorPrefab, tables, frames, transform, null);
             m_frames = frames;
             m_tables = tables;
             foreach (FishTable fish in tables.GetAll<FishTable>())
@@ -210,6 +212,7 @@ namespace ZooTycoon.World
 
         private void OnDestroy()
         {
+            m_clerks?.Dispose();
             if (m_subscriptions == null)
             {
                 return;
@@ -525,6 +528,7 @@ namespace ZooTycoon.World
             RestaurantVisitor visitor = e.Visitor;
             VisitorView unit = Instantiate(m_visitorPrefab, transform);
             unit.Initialize(visitor, m_frames, transform);
+            unit.MarkWhile(() => m_shop.Evaluation.IsJudge(visitor));
             unit.IconWhile(() => visitor.Dish != null && !visitor.Served && !visitor.Angry ? m_frames.Get(m_tables.Get<ItemTable>(visitor.Dish.Fish).Icon)[0] : null);
             m_units[visitor] = unit;
         }

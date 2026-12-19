@@ -12,11 +12,11 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 1)]
+        [TestCase("VillageTable", 2)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 72)]
-        [TestCase("ClerkTable", 5)]
-        [TestCase("ClerkConfigTable", 9)]
+        [TestCase("StringTable", 73)]
+        [TestCase("ClerkTable", 6)]
+        [TestCase("ClerkConfigTable", 10)]
         [TestCase("BubbleTable", 5)]
         [TestCase("DialogueTable", 7)]
         [TestCase("BreadTable", 4)]
@@ -31,17 +31,17 @@ namespace ZooTycoon.Tests
         [TestCase("PlazaDecorTable", 2)]
         [TestCase("ItemTable", 11)]
         [TestCase("CropTable", 4)]
-        [TestCase("FarmConfigTable", 7)]
+        [TestCase("FarmConfigTable", 8)]
         [TestCase("FarmFloorTable", 2)]
-        [TestCase("StarConfigTable", 1)]
+        [TestCase("StarConfigTable", 2)]
         [TestCase("StarMilestoneTable", 1)]
         [TestCase("BlessingTable", 1)]
         [TestCase("RelicTable", 2)]
-        [TestCase("FishingConfigTable", 12)]
+        [TestCase("FishingConfigTable", 13)]
         [TestCase("FishTable", 4)]
         [TestCase("FishingIslandTable", 2)]
         [TestCase("DishTable", 2)]
-        [TestCase("RestaurantConfigTable", 1)]
+        [TestCase("RestaurantConfigTable", 2)]
         [TestCase("QuestTable", 9)]
         [TestCase("LetterTable", 5)]
         [TestCase("TraitTable", 1)]
@@ -136,6 +136,11 @@ namespace ZooTycoon.Tests
                 c => c.BobberIn = 2d,
                 c => c.BiteWaitMax = c.BiteWaitMin - 1d,
                 c => c.Rod.Line = 0d,
+                c => c.Rod.Steps = null,
+                c => c.Rod.Steps[0].Reel = c.Rod.Reel,
+                c => c.Rod.Steps[0].Cost = -1d,
+                c => c.Rod.Steps[1].BiteWaitScale = 1d,
+                c => c.Rod.Steps[0].Icon = null,
                 c => c.TensionRise = 0d,
                 c => c.CrateWeight = 0d,
                 c => c.ShardItem = "no_such_item",
@@ -506,10 +511,40 @@ namespace ZooTycoon.Tests
             badText.Get<StarMilestoneTable>("bakery_3").Text = "no_such_key";
 
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StarConfigTable", BakeryArea.k_Id)), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StarConfigTable", RestaurantArea.k_Id)), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("ClerkTable", CuttingBoardInteractable.k_Id)), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "rod_coin")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(slowRush), Is.Not.Empty);
             Assert.That(TableValidator.Validate(customerJudge), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StarMilestoneTable", "bakery_0")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(badText), Is.Not.Empty);
+        }
+
+        [Test]
+        public void Validate_BrokenKitchenOrLayout_ReportsError()
+        {
+            foreach (System.Action<TableSet> change in new System.Action<TableSet>[]
+            {
+                t => t.Get<StarConfigTable>(RestaurantArea.k_Id).Menus.Clear(),
+                t => t.Get<StarConfigTable>(RestaurantArea.k_Id).Menus[0].Dishes["missing"] = 1,
+                t => t.Get<StarConfigTable>(RestaurantArea.k_Id).Menus[0].Serve = 0,
+                t => t.Get<StarConfigTable>(BakeryArea.k_Id).Menus = new List<MenuGoalData>(),
+                t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).CutSpeed = 0d,
+                t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).CutSpeedMax = 0d,
+                t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).TripSeconds = -1d,
+                t => t.Get<VillageTable>(VillageTable.k_Main).PointsPerTip = 0,
+                t => t.Get<VillageTable>(VillageTable.k_Main).RouteThresholds.Reverse(),
+                t => t.Get<VillageTable>(VillageTable.k_Main).TipStep = -1d,
+                t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineIdleChanceMax = 1.2d,
+                t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineIdleGraceSeconds = -1d,
+                t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineIdleRampSeconds = 0d,
+                t => t.Get<FarmConfigTable>(FarmConfigTable.k_Main).OfflineBonusChance = -0.1d,
+            })
+            {
+                TableSet tables = TestTables.Load();
+                change(tables);
+                Assert.That(TableValidator.Validate(tables), Is.Not.Empty);
+            }
         }
 
         // 설계 30: 코드가 거는 축복이 표에 없음, 시간이 0, 효과 글이 없음, 쉬는 시간이 0

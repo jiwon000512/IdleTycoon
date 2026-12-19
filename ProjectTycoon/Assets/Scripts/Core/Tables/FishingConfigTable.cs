@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using GameKit.Tables;
 
 namespace ZooTycoon.Core
@@ -61,5 +62,15 @@ namespace ZooTycoon.Core
     {
         public double Reel { get; set; }
         public double Line { get; set; }
+        public string Icon { get; set; }
+        public List<RodStepData> Steps { get; set; }
+    }
+
+    public sealed class RodStepData
+    {
+        public double Cost { get; set; }
+        public double Reel { get; set; }
+        public double BiteWaitScale { get; set; }
+        public string Icon { get; set; }
     }
 }

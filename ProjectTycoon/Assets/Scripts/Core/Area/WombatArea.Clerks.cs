@@ -66,9 +66,10 @@ namespace ZooTycoon.Core
             return !resident.IsWorking && !resident.IsShopping;
         }
 
-        private static Candidate AsCandidate(Resident resident)
+        private Candidate AsCandidate(Resident resident)
         {
-            return new Candidate(resident.Name, resident.Skill, resident.Look, resident.Trait, resident.Id);
+            VisitorTable uniform = m_clerkLooks.FirstOrDefault(look => look.Area == LookArea);
+            return new Candidate(resident.Name, resident.Skill, uniform ?? resident.Look, resident.Trait, resident.Id);
         }
 
         // 집 개선은 일할 때만 적용한다. 월급과 협상은 원래 일머리 기준이다.
@@ -260,6 +261,11 @@ namespace ZooTycoon.Core
             if (wage <= 0)
             {
                 return;
+            }
+
+            if (candidate.ResidentId != null && Village?.Find(candidate.ResidentId) is Resident resident)
+            {
+                candidate = AsCandidate(resident);
             }
 
             Clerk clerk = new Clerk(++m_nextClerkId, candidate, thing, wage, this);

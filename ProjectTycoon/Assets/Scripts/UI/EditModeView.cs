@@ -41,6 +41,8 @@ namespace ZooTycoon.UI
         [SerializeField] private EditCardView m_cardTemplate;
         [SerializeField] private PointerRelay m_dragArea;
         [SerializeField] private TextMeshProUGUI m_storeHint;
+        [SerializeField] private GameObject m_score;
+        [SerializeField] private TextMeshProUGUI[] m_scoreLabels;
         [SerializeField] private TextMeshProUGUI m_doneLabel;
         [Tooltip("Resources에 없는 종류(진열대·오븐·계산대)의 카드 그림. 굽기가 채운다")]
         [SerializeField] private List<KindIcon> m_kindIcons = new List<KindIcon>();
@@ -112,6 +114,20 @@ namespace ZooTycoon.UI
         {
             m_editable = editable;
             m_editButton.gameObject.SetActive(editable && !m_dragArea.gameObject.activeSelf);
+        }
+
+        public void ShowScore(string total, string decor, string route, string tip)
+        {
+            m_score.SetActive(true);
+            m_scoreLabels[0].text = total;
+            m_scoreLabels[1].text = decor;
+            m_scoreLabels[2].text = route;
+            m_scoreLabels[3].text = tip;
+        }
+
+        public void HideScore()
+        {
+            m_score.SetActive(false);
         }
 
         public void SetTexts(string storeHint, string done)

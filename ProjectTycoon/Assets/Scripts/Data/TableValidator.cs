@@ -85,6 +85,14 @@ namespace ZooTycoon.Data
             HashSet<string> labels = Ids<StringTable>(tables);
             foreach (VillageTable row in tables.GetAll<VillageTable>())
             {
+                if (row.DecorPoints <= 0 || row.RouteStep <= 0 || row.PointsPerTip <= 0 || row.TipStep <= 0d || row.TipStep > 1d
+                    || row.RouteThresholds == null || row.RouteThresholds.Count == 0
+                    || row.RouteThresholds.Any(n => n <= 0d || n > 1d)
+                    || !row.RouteThresholds.SequenceEqual(row.RouteThresholds.Distinct().OrderBy(n => n)))
+                {
+                    errors.Add("VillageTable 배치 점수와 팁은 양수, 동선 기준은 0 초과 1 이하 오름차순이어야 한다.");
+                }
+
                 HashSet<string> ids = new HashSet<string>();
                 int capacity = VillageArea.k_Lots * 2;
                 if (row.Neighbors?.Count != capacity || row.Neighbors.Any(n => n == null || !labels.Contains(n.Id)
@@ -178,7 +186,7 @@ namespace ZooTycoon.Data
                 }
             }
 
-            CheckRequired<ClerkTable>(tables, new[] { OvenInteractable.k_Id, CounterInteractable.k_Id, BarnInteractable.k_Id, AnglerInteractable.k_Id }, errors);
+            CheckRequired<ClerkTable>(tables, new[] { OvenInteractable.k_Id, CounterInteractable.k_Id, BarnInteractable.k_Id, AnglerInteractable.k_Id, CuttingBoardInteractable.k_Id }, errors);
         }
 
         private static bool HasWorkerSpot(InteractableTable thing)
@@ -235,9 +243,11 @@ namespace ZooTycoon.Data
                     errors.Add($"ClerkConfigTable '{config.Id}': leadMinResidents는 2 이상, leadSeconds는 0보다 큰 유한한 값이어야 한다.");
                 }
 
-                if (config.RequestAfterPaydays < 1 || config.RequestSeconds <= 0d || config.RequestSkill < 0 || config.RequestSulk < 1d)
+                if (config.RequestAfterPaydays < 1 || config.RequestSeconds <= 0d || config.RequestSkill < 0 || config.RequestSulk < 1d
+                    || config.OfflineIdleChanceMax <= 0d || config.OfflineIdleChanceMax > 1d
+                    || config.OfflineIdleGraceSeconds < 0d || config.OfflineIdleRampSeconds <= 0d)
                 {
-                    errors.Add($"ClerkConfigTable '{config.Id}': requestAfterPaydays ≥ 1, requestSeconds > 0, requestSkill ≥ 0, requestSulk ≥ 1이어야 한다.");
+                    errors.Add($"ClerkConfigTable '{config.Id}': requestAfterPaydays ≥ 1, requestSeconds > 0, requestSkill ≥ 0, requestSulk ≥ 1, 0 < offlineIdleChanceMax ≤ 1, offlineIdleGraceSeconds ≥ 0, offlineIdleRampSeconds > 0이어야 한다.");
                 }
 
                 if (config.StrollRadius <= 0d || config.StrollChance < 0d || config.OutingChance < 0d || config.ChatChance < 0d
@@ -620,6 +630,15 @@ namespace ZooTycoon.Data
 
         private static void ValidateStrings(TableSet tables, List<string> errors)
         {
+            CheckRequired<StringTable>(tables, new[]
+            {
+                "bag_settings", "music_volume", "effects_volume", "phone_vibration", "vibration_on", "vibration_off",
+                "clerk_tab_restaurant", "eval_restaurant", "eval_max", "news_restaurant", "judge_fresh", "offline_dishes",
+                "rod_level", "rod_reel", "rod_wait", "rod_cost", "rod_need", "rod_max", "rod_locked", "rod_busy", "rod_coin",
+                "layout_total", "layout_decor", "layout_route", "layout_tip", "layout_locked",
+                "quest_wait_queue", "quest_wait_plots", "quest_wait_ovens",
+            }, errors);
+
             foreach (StringTable row in tables.GetAll<StringTable>())
             {
                 CheckId("StringTable", row.Id, errors);
@@ -898,7 +917,8 @@ namespace ZooTycoon.Data
             foreach (FarmConfigTable farm in tables.GetAll<FarmConfigTable>())
             {
                 if (farm.ManureItem == null || !itemIds.Contains(farm.ManureItem) || farm.BonusItem == null || !itemIds.Contains(farm.BonusItem)
-                    || farm.ManureGrowScale <= 0d || farm.ManureGrowScale > 1d || farm.BonusChance < 0d || farm.BonusChance > 1d || farm.ManureBonusScale < 1d)
+                    || farm.ManureGrowScale <= 0d || farm.ManureGrowScale > 1d || farm.BonusChance < 0d || farm.BonusChance > 1d || farm.ManureBonusScale < 1d
+                    || farm.OfflineBonusChance < 0d || farm.OfflineBonusChance > 1d)
                 {
                     errors.Add($"FarmConfigTable '{farm.Id}': manureItem·bonusItem은 ItemTable에 있고, manureGrowScale은 0 초과 1 이하, bonusChance는 0~1, manureBonusScale은 1 이상이어야 한다.");
                 }
@@ -958,8 +978,24 @@ namespace ZooTycoon.Data
             {
                 VisitorTable judge = tables.GetAll<VisitorTable>().FirstOrDefault(v => v.Id == star.JudgeLook);
 
+                bool restaurant = star.Id == RestaurantArea.k_Id;
+                if (restaurant)
+                {
+                    HashSet<string> dishes = Ids<DishTable>(tables);
+                    if (star.Menus == null || star.Menus.Count != star.BigEvery || star.Menus.Any(menu =>
+                        menu == null || menu.Serve < 1 || menu.Dishes == null || menu.Dishes.Count < 1 || menu.Dishes.Count > 2
+                        || menu.Dishes.Any(pair => !dishes.Contains(pair.Key) || pair.Value <= 0) || menu.Dishes.Values.Sum() > menu.Serve))
+                    {
+                        errors.Add("StarConfigTable 횟집 별마다 결제 인원과 지정 회 한두 종류의 수량을 확인하세요.");
+                    }
+                }
+                else if (star.Menus != null)
+                {
+                    errors.Add("StarConfigTable 지정 회는 횟집만 쓴다.");
+                }
+
                 if (star.TimeBase <= 0d || star.TimePerStar < 0d || star.TimeMax < star.TimeBase || star.BigTime <= 0d || star.BigEvery < 2 || star.Rush < 1d
-                    || star.ServeBase < 1 || star.ServePerStar < 0 || star.SellBase < 1 || star.SellPerStar < 0d || star.LostBase < 0 || star.LostEvery < 1
+                    || !restaurant && (star.ServeBase < 1 || star.ServePerStar < 0 || star.SellBase < 1 || star.SellPerStar < 0d) || star.LostBase < 0 || star.LostEvery < 1
                     || star.PriceBonus < 0d || star.VisitorsBonus < 0d || star.AdmirePerStar < 0d || star.Cooldown < 0d)
                 {
                     errors.Add($"StarConfigTable '{star.Id}': 시간 > 0(최대 ≥ 기본), bigEvery ≥ 2, rush ≥ 1, 만족 · 판매 기본 ≥ 1, lostEvery ≥ 1, 나머지 값 ≥ 0이어야 한다.");
@@ -977,7 +1013,7 @@ namespace ZooTycoon.Data
 
                 StarMilestoneTable start = milestones.FirstOrDefault(m => m.Shop == star.Id && m.Star == 0);
 
-                if (start == null || start.ShelfMax <= 0 || start.OvenMax <= 0 || start.CounterMax <= 0 || start.UpgradeMax <= 0)
+                if (!restaurant && (start == null || start.ShelfMax <= 0 || start.OvenMax <= 0 || start.CounterMax <= 0 || start.UpgradeMax <= 0))
                 {
                     errors.Add($"StarMilestoneTable: '{star.Id}' 가게의 star 0 행이 있고 상한이 모두 0보다 커야 한다.");
                 }
@@ -993,7 +1029,7 @@ namespace ZooTycoon.Data
                 }
             }
 
-            CheckRequired<StarConfigTable>(tables, new[] { BakeryArea.k_Id }, errors);
+            CheckRequired<StarConfigTable>(tables, new[] { BakeryArea.k_Id, RestaurantArea.k_Id }, errors);
         }
 
         // 설계 47: 횟집 — 회는 창고 물고기 하나씩(서로 다른 물고기), 값 · 뜨는 초 > 0, 접시 그림 있음. 설정은 시간 · 용량 · 문 값, 시작 배치는 횟집 사물만
@@ -1026,6 +1062,11 @@ namespace ZooTycoon.Data
 
             foreach (RestaurantConfigTable config in tables.GetAll<RestaurantConfigTable>())
             {
+                if (config.CutSpeed <= 0d || config.CutSpeedMax < config.CutSpeed || config.TripSeconds <= 0d)
+                {
+                    errors.Add("RestaurantConfigTable 점원 손질 속도와 이동 시간은 양수, 속도 상한은 기본 이상이어야 한다.");
+                }
+
                 if (config.MaxCustomers < 1 || config.TankCapacity < 1 || config.PatienceSeconds < 0d || config.PickSeconds < 0d || config.EatSeconds < 0d)
                 {
                     errors.Add($"RestaurantConfigTable '{config.Id}': maxCustomers · tankCapacity는 1 이상, patienceSeconds · pickSeconds · eatSeconds는 0 이상이어야 한다.");
@@ -1110,7 +1151,11 @@ namespace ZooTycoon.Data
                     errors.Add($"FishingConfigTable '{config.Id}': shardItem은 ItemTable에 있고 shardCost는 1 이상이어야 한다.");
                 }
 
-                if (config.Rod == null || config.Rod.Reel <= 0d || config.Rod.Line <= 0d || config.LandSeconds <= 0d)
+                if (config.Rod == null || config.Rod.Reel <= 0d || config.Rod.Line <= 0d || config.LandSeconds <= 0d
+                    || string.IsNullOrEmpty(config.Rod.Icon) || config.Rod.Steps == null || config.Rod.Steps.Count == 0
+                    || config.Rod.Steps.Where((step, i) => step == null || string.IsNullOrEmpty(step.Icon)
+                        || step.Cost <= 0d || step.Reel <= (i == 0 ? config.Rod.Reel : config.Rod.Steps[i - 1].Reel)
+                        || step.BiteWaitScale <= 0d || step.BiteWaitScale >= (i == 0 ? 1d : config.Rod.Steps[i - 1].BiteWaitScale)).Any())
                 {
                     errors.Add($"FishingConfigTable '{config.Id}': rod.reel · rod.line · landSeconds > 0이어야 한다.");
                 }

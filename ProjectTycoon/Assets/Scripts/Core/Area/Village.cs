@@ -54,6 +54,7 @@ namespace ZooTycoon.Core
         public IEnumerable<Resident> Waiting => m_roster.Where(r => !m_residents.Contains(r)).Take(VillageArea.k_Lots);
         public int Stars => m_wallet.Stars.Count(BakeryArea.k_Id);
         public bool RestaurantOpen => m_mall.Restaurant.GateOpen;
+        internal bool FishingOpen => m_mall.Plaza.Grid.Contains(m_mall.Plaza.Layout.DoorTo(FishingArea.k_Id).Cell);
 
         internal Village(Mall mall)
         {

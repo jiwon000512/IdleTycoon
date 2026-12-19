@@ -101,7 +101,7 @@ namespace ZooTycoon.Core
         {
             CropTable crop = Crop;
             FarmConfigTable config = Farm.Config;
-            double chance = config.BonusChance * (1d + wallet.Blessing.Boost(BlessingTable.k_Bonus));
+            double chance = (offline ? config.OfflineBonusChance : config.BonusChance) * (1d + wallet.Blessing.Boost(BlessingTable.k_Bonus));
             bool bonus = random.NextDouble() < chance * (IsFertilized ? config.ManureBonusScale : 1d);
             double basket = wallet.Relics.Value(RelicTable.k_Basket);
             int count = Yield(wallet, crop) + (basket > 0d && random.NextDouble() < basket ? 1 : 0);

@@ -113,6 +113,19 @@ namespace ZooTycoon.UI
                 return;
             }
 
+            if (Area is BakeryArea || Area is RestaurantArea)
+            {
+                StarConfigTable config = m_mall.Wombat.Worker.Wallet.Stars.Config(Area.Id);
+                m_view.ShowScore(m_tables.Format("layout_total", Area.LayoutPoints), m_tables.Format("layout_decor", Area.DecorPoints),
+                    m_tables.Format("layout_route", Area.RoutePoints), Area.TipChance > 0d
+                        ? m_tables.Format("layout_tip", Math.Round(Area.LayoutTip * 100d))
+                        : m_tables.Format("layout_locked", config.TipFrom));
+            }
+            else
+            {
+                m_view.HideScore();
+            }
+
             m_cards.Clear();
             double coins = m_mall.Wombat.Worker.Wallet.Coins;
 

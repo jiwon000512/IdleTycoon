@@ -365,6 +365,8 @@ namespace ZooTycoon.Core
         private void RebuildLayout()
         {
             Layout.Rebuild(Grid.Cells, m_shelves, m_ovens, m_counters, m_config.MaxCustomers);
+            ScoreRoutes(Layout.Nav, m_shelves.SelectMany(Layout.ShelfSpots),
+                m_counters.SelectMany(counter => Layout.QueueSlots(counter).Take(1)));
             ClearBuriedPoops();
             ApplyPoopObstacles(Layout.Nav);
             SyncThings();

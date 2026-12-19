@@ -43,10 +43,20 @@ namespace ZooTycoon.UI
         {
             QuestTable step = m_quests.Current;
 
-            // 설계 59: 숨는 걸음은 카드도 없다
-            if (step == null || m_quests.Hidden)
+            if (step == null)
             {
                 m_card.Hide();
+                return;
+            }
+
+            if (m_quests.Hidden)
+            {
+                m_card.Show(new QuestCard.Data
+                {
+                    Icon = Resources.Load<Sprite>(step.Icon),
+                    Text = m_tables.Format("quest_wait_" + m_quests.Prerequisite, m_quests.PrerequisiteCount),
+                    Count = 1,
+                });
                 return;
             }
 
@@ -77,6 +87,12 @@ namespace ZooTycoon.UI
                     SoundManager.Instance.Play(SoundTable.k_Pay);
                 }
 
+                return;
+            }
+
+            if (m_quests.Hidden)
+            {
+                m_quests.GuidePrerequisite();
                 return;
             }
 

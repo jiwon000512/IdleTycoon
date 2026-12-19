@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using GameKit.Events;
 using GameKit.Tables;
@@ -7,6 +8,16 @@ using ZooTycoon.Core;
 
 namespace ZooTycoon.UI
 {
+    public interface IDeviceSettings
+    {
+        int Music { get; }
+        int Effects { get; }
+        bool Vibration { get; }
+        void AdjustMusic(int steps);
+        void AdjustEffects(int steps);
+        void ToggleVibration();
+    }
+
     // 설계 26 창고(인벤토리): 칸 = ItemTable 행 순서(0개는 흐리게, 4열을 채우도록 빈 칸, 최소 두 줄). 처음에는 아무 칸도 고르지 않는다.
     // 칸을 누르면 정보 창: 이름 · 개수 · 설명(ItemTable), 획득처 = 그 재료를 거두는 작물(CropTable: 농장 밭 · 자라는 초 · 한 번에 몇 개), 사용처 = 레시피에 그 재료가 든 빵(BreadTable).
     // 설계 28: 작물 · 빵 표에서 찾을 수 없는 획득처 · 사용처(똥 치우기 · 심을 때 자동 · 거둘 때 덤 · 석상)는 ItemTable source · use 글 한 줄.
@@ -23,12 +34,23 @@ namespace ZooTycoon.UI
         private readonly IDisposable m_manure;
         private readonly FishingArea m_fishing;
         private readonly IDisposable m_landed;
+        private readonly IDisposable m_coins;
+        private readonly IDisposable m_ended;
+        private readonly IDisposable m_pulled;
         private bool m_book;
+        private bool m_options;
+        private readonly IDeviceSettings m_settings;
         private int m_selected = -1;
 
-        public InventoryPresenter(InventoryView view, ZooState state, FishingArea fishing, EventBus bus, TableSet tables)
+        public InventoryPresenter(InventoryView view, ZooState state, FishingArea fishing, EventBus bus, TableSet tables, IDeviceSettings settings)
         {
             m_view = view;
+            m_settings = settings;
+            m_view.SettingClicked += View_SettingClicked;
+            m_view.UpgradeClicked += View_UpgradeClicked;
+            m_coins = bus.Subscribe<Events.CoinsChanged>(_ => RefreshRodIfOpen());
+            m_ended = bus.Subscribe<Events.FishingEnded>(_ => RefreshRodIfOpen());
+            m_pulled = bus.Subscribe<Events.CratePulled>(_ => RefreshRodIfOpen());
             m_state = state;
             m_fishing = fishing;
             m_tables = tables;
@@ -53,9 +75,14 @@ namespace ZooTycoon.UI
             m_view.CloseRequested -= View_CloseRequested;
             m_view.SlotClicked -= View_SlotClicked;
             m_view.InfoCloseRequested -= View_InfoCloseRequested;
+            m_view.SettingClicked -= View_SettingClicked;
             m_items.Dispose();
             m_manure.Dispose();
             m_landed.Dispose();
+            m_view.UpgradeClicked -= View_UpgradeClicked;
+            m_coins.Dispose();
+            m_ended.Dispose();
+            m_pulled.Dispose();
         }
 
         // 편집 모드에서는 버튼을 숨긴다(점원 버튼과 같이)
@@ -158,8 +185,53 @@ namespace ZooTycoon.UI
             return m_tables.Text("island_" + island.Id);
         }
 
+        private void View_UpgradeClicked()
+        {
+            if (m_book && m_fishing.TryUpgradeRod())
+            {
+                RefreshRod();
+            }
+        }
+
+        private void RefreshRodIfOpen()
+        {
+            if (m_book && m_view.IsOpen)
+            {
+                RefreshRod();
+            }
+        }
+
+        private void RefreshRod()
+        {
+            RodStepData next = m_fishing.NextRod;
+            FishingRodData rod = m_fishing.Config.Rod;
+            bool enough = next != null && m_state.Coins >= next.Cost;
+            bool ready = m_fishing.RodUnlocked && m_fishing.Phase == FishingPhase.Idle;
+            string button = !m_fishing.RodUnlocked ? m_tables.Text("rod_locked")
+                : next == null ? m_tables.Text("rod_max")
+                : !ready ? m_tables.Text("rod_busy")
+                : enough ? m_tables.Format("rod_cost", BigNumberFormatter.Format(next.Cost))
+                : m_tables.Format("rod_need", BigNumberFormatter.Format(next.Cost - m_state.Coins));
+            m_view.ShowRod(m_fishing.RodStep?.Icon ?? rod.Icon, m_tables.Format("rod_level", m_fishing.RodLevel + 1),
+                m_tables.Format("rod_reel", Compare(m_fishing.ReelSpeed / rod.Reel, next?.Reel / rod.Reel)),
+                m_tables.Format("rod_wait", Compare(m_fishing.RodStep?.BiteWaitScale ?? 1d, next?.BiteWaitScale)),
+                m_tables.Format("rod_coin", BigNumberFormatter.Format(m_state.Coins)), button, ready && enough);
+
+            string Compare(double current, double? upcoming)
+            {
+                string from = Percent(current);
+                return upcoming.HasValue ? m_tables.Format("eval_from_to", from, Percent(upcoming.Value)) : from;
+            }
+
+            string Percent(double scale)
+            {
+                return (scale - 1d).ToString("+0%;-0%;0%", CultureInfo.InvariantCulture);
+            }
+        }
+
         private void RefreshBook()
         {
+            RefreshRod();
             IReadOnlyList<FishTable> kinds = m_tables.GetAll<FishTable>();
             List<InventoryView.SlotData> slots = new List<InventoryView.SlotData>();
             int known = 0;
@@ -209,11 +281,44 @@ namespace ZooTycoon.UI
                 record != null ? item.Desc : m_tables.Text("fish_book_hint"), places, best, record == null);
         }
 
-        public void Open(bool book)
+        private void View_SettingClicked(int index)
+        {
+            switch (index)
+            {
+                case 0:
+                case 1:
+                    m_settings.AdjustMusic(index == 0 ? -1 : 1);
+                    break;
+                case 2:
+                case 3:
+                    m_settings.AdjustEffects(index == 2 ? -1 : 1);
+                    break;
+                case 4:
+                    m_settings.ToggleVibration();
+                    break;
+            }
+
+            RefreshSettings();
+        }
+
+        private void RefreshSettings()
+        {
+            m_view.ShowSettings(m_tables.Text("bag_settings"), m_tables.Text("music_volume"),
+                m_tables.Text("effects_volume"), m_tables.Text("phone_vibration"), m_settings.Music,
+                m_settings.Effects, m_tables.Text(m_settings.Vibration ? "vibration_on" : "vibration_off"));
+        }
+
+        public void Open(bool book, bool settings = false)
         {
             m_selected = -1;
             m_book = book;
-            if (book)
+            m_options = settings;
+            m_view.SelectPage(book, settings);
+            if (settings)
+            {
+                RefreshSettings();
+            }
+            else if (book)
             {
                 RefreshBook();
             }
@@ -252,7 +357,7 @@ namespace ZooTycoon.UI
 
         private void Bus_ItemsChanged(Events.ItemsChanged e)
         {
-            if (m_book || e.Wallet != m_state || !m_view.IsOpen)
+            if (m_book || m_options || e.Wallet != m_state || !m_view.IsOpen)
             {
                 return;
             }

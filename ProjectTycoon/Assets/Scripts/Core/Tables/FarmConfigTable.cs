@@ -16,6 +16,7 @@ namespace ZooTycoon.Core
         // 거둘 때 bonusChance로 하나 나오는 덤 재료. 거름 준 밭은 확률 × manureBonusScale
         public string BonusItem { get; set; }
         public double BonusChance { get; set; }
+        public double OfflineBonusChance { get; set; }
         public double ManureBonusScale { get; set; }
         // 설계 38: 농장 점원 자리(작업대 앞 바닥, 농장 원점 기준 유닛). 그림은 입구 장식 모종 작업대
         public double BarnX { get; set; }

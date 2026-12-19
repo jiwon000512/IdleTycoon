@@ -956,6 +956,7 @@ namespace ZooTycoon.Editor
                 timerFrames[i] = Load(CounterTimerFrame(i));
             }
 
+            Renderer(root.transform, "EvaluationBoard", Load("bakery_prop_chalkboard"), k_BakeryPropOffsets[2], 0);
             RestaurantView view = root.AddComponent<RestaurantView>();
             Set(view, "m_burrow", burrow);
             SetBurrowTextures(view);

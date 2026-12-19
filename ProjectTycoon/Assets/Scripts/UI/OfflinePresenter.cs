@@ -46,6 +46,16 @@ namespace ZooTycoon.UI
                 });
             }
 
+            if (report.Dishes > 0)
+            {
+                tiles.Add(new InfoTile.Data
+                {
+                    Icon = k_CoinIcon,
+                    Value = BigNumberFormatter.Format(report.DishSales),
+                    Caption = m_tables.Format("offline_dishes", report.Dishes),
+                });
+            }
+
             if (report.Shipped > 0 && !onlyDelivery)
             {
                 tiles.Add(new InfoTile.Data

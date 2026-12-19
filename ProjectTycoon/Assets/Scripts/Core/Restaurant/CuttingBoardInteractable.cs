@@ -24,6 +24,7 @@ namespace ZooTycoon.Core
         // 놓인 물고기를 뜨기 시작했다(웜뱃이 자리를 비우면 멈춘 채 남는다). 화면이 게이지를 보인다
         public double Progress => OnBoard != null ? 1d - m_remaining / OnBoard.Dish.CutSeconds : 0d;
         public bool Cutting => Progress > 0d;
+        internal bool CanPlace => OnBoard == null && Restaurant.ClerkOf(this)?.Worker.Hands.Order == null;
         public Vector2 WorkerSpot => Placement.SpotOf(this, SpotRole.Worker);
 
         public CuttingBoardInteractable(InteractableTable table, Vector2 position, RestaurantArea restaurant) : base(table, restaurant)
@@ -46,7 +47,19 @@ namespace ZooTycoon.Core
 
         public override void Tick(double dt)
         {
-            if (OnBoard == null || !Area.IsInRange(this))
+            if (CanPlace)
+            {
+                for (int i = 0; i < m_orders.Count; i++)
+                {
+                    if (m_orders[i].AtBoard)
+                    {
+                        Place(m_orders[i]);
+                        break;
+                    }
+                }
+            }
+
+            if (OnBoard == null || !Area.IsInRange(this) || Restaurant.ClerkOf(this) != null)
             {
                 return;
             }
@@ -68,11 +81,16 @@ namespace ZooTycoon.Core
                 return;
             }
 
+            Cut(wombat.Worker, dt);
+        }
+
+        internal void Cut(Worker worker, double dt)
+        {
             m_remaining -= dt * UpgradeValue(UpgradeLevel);
 
             if (m_remaining <= 0d)
             {
-                Finish(wombat.Worker);
+                Finish(worker);
             }
         }
 
@@ -83,8 +101,26 @@ namespace ZooTycoon.Core
         }
 
         // 웜뱃이 든 물고기를 놓는다. 다른 도마 줄의 주문이면 이 도마 줄 머리로 옮긴다
+        internal void HandOver(RestaurantVisitor order)
+        {
+            if (CanPlace)
+            {
+                Place(order);
+                return;
+            }
+
+            foreach (CuttingBoardInteractable board in Restaurant.Boards)
+            {
+                board.Remove(order);
+            }
+
+            order.AtBoard = true;
+            Add(order);
+        }
+
         internal void Place(RestaurantVisitor order)
         {
+            order.AtBoard = true;
             foreach (CuttingBoardInteractable board in Restaurant.Boards)
             {
                 board.m_orders.Remove(order);
@@ -92,7 +128,7 @@ namespace ZooTycoon.Core
 
             m_orders.Insert(0, order);
             OnBoard = order;
-            m_remaining = order.Dish.CutSeconds;
+            m_remaining = order.Cut ? 0d : order.Dish.CutSeconds;
             Restaurant.Bus.Publish(new Events.FishPlaced(this, order));
             OnChanged();
         }
@@ -116,6 +152,7 @@ namespace ZooTycoon.Core
             RestaurantVisitor order = OnBoard;
             m_orders.Remove(order);
             OnBoard = null;
+            order.AtBoard = false;
             order.Cut = true;
             worker.Hands.HoldOrder(order, this);
             Restaurant.Bus.Publish(new Events.DishCut(this, order));

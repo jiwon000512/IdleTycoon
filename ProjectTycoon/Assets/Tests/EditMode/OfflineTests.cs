@@ -56,6 +56,47 @@ namespace ZooTycoon.Tests
         }
 
         [Test]
+        public void MissedRequests_ReliefStartsAfterGraceAndReachesCap()
+        {
+            double Sales(double seconds, double grace)
+            {
+                TestGame game = Staffed(60);
+                game.Bakery.ClerkConfig.OfflineIdleGraceSeconds = grace;
+                return Offline.Settle(game.State, game.Mall, game.Tables, seconds).Sales;
+            }
+
+            ClerkConfigTable config = Staffed(60).Bakery.ClerkConfig;
+            double start = config.OfflineIdleGraceSeconds;
+            double middle = start + config.OfflineIdleRampSeconds / 2d;
+            double end = start + config.OfflineIdleRampSeconds;
+            Assert.That(Sales(start, start), Is.EqualTo(Sales(start, end)));
+            Assert.That(Sales(middle, start), Is.GreaterThan(Sales(middle, end)).And.LessThan(Sales(middle, 0d)));
+            Assert.That(Sales(end, start), Is.EqualTo(Sales(end, 0d)));
+        }
+
+        [Test]
+        public void FarmBonus_UsesSeparateChanceOnReturn()
+        {
+            TestGame game = new TestGame();
+            FarmArea farm = game.Mall.Farm;
+            farm.Config.BonusChance = 1d;
+            farm.Config.OfflineBonusChance = 0d;
+            PlotInteractable plot = farm.Plots.First(p => p.IsTilled);
+            int initial = game.State.Count(farm.Config.BonusItem);
+            plot.Plant(farm.UnlockedCrops[0], false);
+            plot.Tick(3600d);
+            plot.Harvest(game.State, new SequenceRandom(new[] { 0.5d }));
+            Assert.That(game.State.Count(farm.Config.BonusItem), Is.EqualTo(initial + 1));
+
+            game.Hire(farm, farm.Barn, 100);
+            Offline.Settle(game.State, game.Mall, game.Tables, 600d);
+            Assert.That(game.State.Count(farm.Config.BonusItem), Is.EqualTo(initial + 1));
+            farm.Config.OfflineBonusChance = 1d;
+            Offline.Settle(game.State, game.Mall, game.Tables, 600d);
+            Assert.That(game.State.Count(farm.Config.BonusItem), Is.GreaterThan(initial + 1));
+        }
+
+        [Test]
         public void Settle_WithoutClerks_EarnsNothing()
         {
             TestGame game = new TestGame();

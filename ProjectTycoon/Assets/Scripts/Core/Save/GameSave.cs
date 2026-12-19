@@ -27,6 +27,9 @@ namespace ZooTycoon.Core
                 Stars = new Dictionary<string, int>(state.Stars.Counts),
                 UntilPayday = mall.Payroll.UntilPayday,
                 OfflineOrderProgress = mall.OfflineOrderProgress,
+                OfflineDishProgress = mall.OfflineDishProgress,
+                HeldBread = mall.Wombat.Worker.Hands.StoredBread?.Id,
+                HeldCount = mall.Wombat.Worker.Hands.StoredCount,
                 QuestId = mall.Quests.Current?.Id,
                 QuestRevealed = mall.Quests.Revealed,
                 Area = mall.Active.Id,
@@ -52,6 +55,16 @@ namespace ZooTycoon.Core
                 },
             };
 
+            // 손님은 저장하지 않는다. 꺼냈지만 아직 돈을 받지 않은 물고기는 복귀할 때 창고로 돌린다.
+            foreach (RestaurantVisitor order in mall.Restaurant.Visitors)
+            {
+                if (order.FishTaken && !order.Paid)
+                {
+                    string fish = order.Dish.Fish;
+                    data.Items[fish] = data.Items.TryGetValue(fish, out int count) ? count + 1 : 1;
+                }
+            }
+
             foreach (WombatArea area in mall.Areas)
             {
                 data.Areas.Add(CaptureArea(area));
@@ -70,8 +83,10 @@ namespace ZooTycoon.Core
             state.Relics.Restore(data.Relics.Where(pair => Find<RelicTable>(tables, pair.Key) != null).ToDictionary(pair => pair.Key, pair => pair.Value),
                 data.RelicSlots.Select(id => Find<RelicTable>(tables, id)).ToList(), data.RelicSales);
             state.Stars.Restore(data.Stars);
+            mall.Wombat.Worker.Hands.RestoreBread(Find<BreadTable>(tables, data.HeldBread), data.HeldCount);
             mall.Payroll.UntilPayday = data.UntilPayday;
             mall.OfflineOrderProgress = data.OfflineOrderProgress >= 0d && data.OfflineOrderProgress < 1d ? data.OfflineOrderProgress : 0d;
+            mall.OfflineDishProgress = data.OfflineDishProgress >= 0d && data.OfflineDishProgress < 1d ? data.OfflineDishProgress : 0d;
             mall.Village.Restore(data.Village);
             mall.Delivery.Elapsed = Math.Clamp(data.Village?.DeliveryElapsed ?? 0d, 0d, mall.Village.Config.DeliverySeconds);
             mall.Delivery.Shipped = Math.Max(0, data.Village?.Shipped ?? 0);
@@ -203,6 +218,7 @@ namespace ZooTycoon.Core
                     break;
                 case RestaurantArea restaurant:
                     save.Open = restaurant.IsOpen;
+                    save.EvaluationCooldown = restaurant.Evaluation.Cooldown;
                     save.Cells = CaptureCells(restaurant.Grid);
                     break;
                 case FishingArea fishing:
@@ -267,6 +283,7 @@ namespace ZooTycoon.Core
                     plaza.Merchant.Restore(save.MerchantUntil);
                     break;
                 case RestaurantArea restaurant:
+                    restaurant.Evaluation.Cooldown = save.EvaluationCooldown;
                     if (save.Open)
                     {
                         restaurant.RestoreOpen();

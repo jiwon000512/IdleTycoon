@@ -41,6 +41,9 @@ namespace ZooTycoon.Core
         public double RequestSeconds { get; set; }
         public int RequestSkill { get; set; }
         public double RequestSulk { get; set; }
+        public double OfflineIdleChanceMax { get; set; }
+        public double OfflineIdleGraceSeconds { get; set; }
+        public double OfflineIdleRampSeconds { get; set; }
         // 설계 69. 매니저를 둘 주민 수와 동료를 부르기까지 필요한 근무 시간
         public int LeadMinResidents { get; set; }
         public double LeadSeconds { get; set; }

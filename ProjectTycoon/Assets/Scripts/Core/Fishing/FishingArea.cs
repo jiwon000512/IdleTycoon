@@ -53,6 +53,23 @@ namespace ZooTycoon.Core
 
         public FishingConfigTable Config { get; }
         public FishingLayout Layout { get; }
+        public bool RodUnlocked => Wombat.Worker.Wallet.Village?.FishingOpen == true;
+        public int RodLevel => Math.Clamp(UpgradeLevel(WaterInteractable.k_Id), 0, Config.Rod.Steps.Count);
+        public RodStepData RodStep => RodLevel == 0 ? null : Config.Rod.Steps[RodLevel - 1];
+        public RodStepData NextRod => RodLevel == Config.Rod.Steps.Count ? null : Config.Rod.Steps[RodLevel];
+        public double ReelSpeed => RodStep?.Reel ?? Config.Rod.Reel;
+
+        public bool TryUpgradeRod()
+        {
+            if (!RodUnlocked || Phase != FishingPhase.Idle || NextRod == null || !Wombat.Worker.Wallet.TrySpendCoins(NextRod.Cost))
+            {
+                return false;
+            }
+
+            LevelUp(WaterInteractable.k_Id);
+            return true;
+        }
+
         public WaterInteractable Water { get; }
         public AnglerInteractable Angler { get; }
         public FishingPhase Phase { get; private set; } = FishingPhase.Idle;
@@ -196,6 +213,7 @@ namespace ZooTycoon.Core
         private void PrepareNormalBite()
         {
             m_phaseLeft = Config.BiteWaitMin + Random.NextDouble() * (Config.BiteWaitMax - Config.BiteWaitMin);
+            m_phaseLeft *= RodStep?.BiteWaitScale ?? 1d;
             int nibbles = (int)Math.Floor(Random.NextDouble() * (Config.NibbleMax + 1));
 
             for (int i = 0; i < nibbles; i++)
@@ -352,7 +370,7 @@ namespace ZooTycoon.Core
 
                 if (holding)
                 {
-                    Distance -= Config.Rod.Reel * dt;
+                    Distance -= ReelSpeed * dt;
                 }
             }
 

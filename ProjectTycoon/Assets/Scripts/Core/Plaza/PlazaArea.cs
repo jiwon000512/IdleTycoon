@@ -116,7 +116,7 @@ namespace ZooTycoon.Core
         // 설계 40: 빵집 평가 중에는 손님(맛 평가단)이 rush배로 몰려온다
         // 설계 47: 가게마다 손님이 따로 온다(간격을 연 가게 수로 나눈다)
         private double ArrivalSeconds => m_config.ArrivalSeconds / Wombat.Worker.Wallet.Scale(BlessingTable.k_Visitors)
-            / (Bakery.Evaluation.Running ? Bakery.Evaluation.Config.Rush : 1d) / Math.Max(1, m_shops.Count(shop => shop.IsOpen));
+            / Rush / Math.Max(1, m_shops.Count(shop => shop.IsOpen));
 
         // 첫 손님은 첫 틱에 온다. 시작 장식은 PlazaDecorTable. 시작 굴은 굴길 startRows줄
         public PlazaArea(TableSet tables, BakeryArea bakery, IRandom random, Wombat wombat, EventBus bus) : base(tables, random, wombat, bus)
@@ -247,6 +247,27 @@ namespace ZooTycoon.Core
         }
 
         // 그 가게(IShop id)가 열렸나. null이면 조건 없음
+        private double Rush
+        {
+            get
+            {
+                if (Bakery.Evaluation.Running)
+                {
+                    return Bakery.Evaluation.Config.Rush;
+                }
+
+                foreach (IShop shop in m_shops)
+                {
+                    if (shop is RestaurantArea restaurant && restaurant.Evaluation.Running)
+                    {
+                        return restaurant.Evaluation.Config.Rush;
+                    }
+                }
+
+                return 1d;
+            }
+        }
+
         private bool ShopOpen(string shopId)
         {
             return shopId == null || m_shops.Any(shop => shop.Id == shopId && shop.IsOpen);

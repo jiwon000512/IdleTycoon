@@ -25,6 +25,8 @@ namespace ZooTycoon.Core
         public int Seat { get; private set; } = -1;
         // 웜뱃이 수조에서 이 손님 물고기를 꺼냈다 · 도마에서 회를 다 떴다(웜뱃 손의 것이 접시)
         public bool FishTaken { get; internal set; }
+        internal double TipBoost { get; set; } = 1d;
+        internal bool AtBoard { get; set; }
         public bool Cut { get; internal set; }
         public bool Served { get; private set; }
         public bool Paid { get; private set; }
@@ -288,6 +290,7 @@ namespace ZooTycoon.Core
             HasSpot = false;
             m_blocked = false;
             Restaurant.Cancel(this);
+            Restaurant.Evaluation.Lost(this);
             Table = null;
             Seat = -1;
             Phase = VisitorPhase.Leaving;

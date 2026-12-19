@@ -71,23 +71,23 @@ namespace ZooTycoon.UI
             StarConfigTable config = m_evaluation.Config;
             int stars = Stars;
             int next = m_evaluation.NextStar;
-            double tip = m_state.Stars.TipChance(m_evaluation.Shop);
+            double tip = m_evaluation.TipChance;
             m_view.ShowBoard(new EvaluationView.BoardData
             {
-                Title = m_tables.Text("eval_title"),
+                Title = m_tables.Text(m_evaluation.Shop == RestaurantArea.k_Id ? "eval_restaurant" : "eval_title"),
                 Stars = stars,
                 Name = m_tables.Format("eval_stars", stars),
                 Sub = stars == 0 ? m_tables.Text("eval_no_stars") : tip > 0d ? m_tables.Format("eval_tip", Percent(tip)) : null,
                 Price = m_tables.Format("eval_percent", Percent(stars * config.PriceBonus)),
                 Visitors = m_tables.Format("eval_percent", Percent(stars * config.VisitorsBonus)),
-                Tag = m_tables.Format(m_evaluation.IsBig ? "eval_tag_big" : "eval_tag", next),
+                Tag = m_evaluation.Maxed ? m_tables.Text("eval_max") : m_tables.Format(m_evaluation.IsBig ? "eval_tag_big" : "eval_tag", next),
                 Time = m_tables.Format("eval_seconds", m_evaluation.Seconds.ToString("0", CultureInfo.InvariantCulture)),
                 Rush = m_tables.Format("eval_times", config.Rush.ToString("0.#", CultureInfo.InvariantCulture)),
                 Goals = m_evaluation.NextGoals.Select(goal => GoalTile(goal, false)).ToList(),
-                UnlockTag = m_tables.Format("eval_unlock", next),
-                Rewards = RewardTiles(next),
+                UnlockTag = m_evaluation.Maxed ? string.Empty : m_tables.Format("eval_unlock", next),
+                Rewards = m_evaluation.Maxed ? new List<InfoTile.Data>() : RewardTiles(next),
                 Extra = MilestoneText(next),
-                Button = () => m_evaluation.Running ? m_tables.Text("eval_running")
+                Button = () => m_evaluation.Maxed ? m_tables.Text("eval_max") : m_evaluation.Running ? m_tables.Text("eval_running")
                     : m_evaluation.CanStart ? m_tables.Text("eval_call") : m_tables.Format("eval_again", BigNumberFormatter.Clock(m_evaluation.Cooldown)),
                 ButtonEnabled = () => m_evaluation.CanStart,
             });
@@ -98,12 +98,12 @@ namespace ZooTycoon.UI
         {
             m_news = true;
             int stars = Stars;
-            double tip = m_state.Stars.TipChance(m_evaluation.Shop);
+            double tip = m_evaluation.TipChance;
             string[] extra = { tip > 0d ? m_tables.Format("eval_tip", Percent(tip)) : null, MilestoneText(stars) };
             m_view.ShowNews(new EvaluationView.NewsData
             {
                 Masthead = m_tables.Text("news_title"),
-                Title = passed ? m_tables.Format("news_pass", stars) : m_tables.Text("news_fail"),
+                Title = passed ? m_tables.Format(m_evaluation.Shop == RestaurantArea.k_Id ? "news_restaurant" : "news_pass", stars) : m_tables.Text("news_fail"),
                 Stars = passed ? stars : 0,
                 Line = m_tables.Format("news_line", m_tables.Text(m_evaluation.LastLine)),
                 BoxLabel = m_tables.Text(passed ? "news_gain" : "news_short"),
@@ -130,8 +130,8 @@ namespace ZooTycoon.UI
                     tile.Value = result ? m_tables.Format("eval_progress", goal.Progress, goal.Target) : m_tables.Format("goal_people", goal.Target);
                     break;
                 case Evaluation.GoalKind.Sell:
-                    tile.Icon = goal.Bread.Sprite;
-                    tile.Caption = m_tables.Format("goal_sell_cap", goal.Bread.Name);
+                    tile.Icon = goal.Icon;
+                    tile.Caption = m_tables.Format("goal_sell_cap", goal.Product);
                     tile.Value = result ? m_tables.Format("eval_progress", goal.Progress, goal.Target) : m_tables.Format("goal_pieces", goal.Target);
                     break;
                 default:

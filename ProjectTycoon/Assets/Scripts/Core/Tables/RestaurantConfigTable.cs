@@ -17,6 +17,9 @@ namespace ZooTycoon.Core
         // 접시가 온 뒤 먹는 초. 다 먹으면 탁자에서 값을 낸다
         public double EatSeconds { get; set; }
         public int TankCapacity { get; set; }
+        public double CutSpeed { get; set; }
+        public double CutSpeedMax { get; set; }
+        public double TripSeconds { get; set; }
         public double DigBaseCost { get; set; }
         public double DigCostGrowth { get; set; }
         // 빵집 별이 openStar 이상이면 광장 문 앞에서 openCost로 연다

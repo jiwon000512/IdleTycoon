@@ -132,7 +132,7 @@ namespace ZooTycoon.Core
         {
             Stars stars = Bakery.Wallet.Stars;
             Clerk clerk = Bakery.ClerkOf(this);
-            double chance = stars.TipChance(Bakery.Id) * (clerk != null && clerk.Working ? clerk.Boost(TraitTable.k_Tip) : 1d);
+            double chance = Bakery.FinalTipChance(clerk != null && clerk.Working ? clerk.Boost(TraitTable.k_Tip) : 1d);
 
             if (chance <= 0d || Bakery.Random.NextDouble() >= chance)
             {

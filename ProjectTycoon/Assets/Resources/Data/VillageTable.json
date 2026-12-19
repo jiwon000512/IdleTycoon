@@ -1,8 +1,9 @@
 {
   "table": "VillageTable",
-  "version": 1,
+  "version": 2,
   "notes": [
-    "설계 66 (2026-12-19). 집터는 입주 순서. 후보 셋 중 고르지 않은 이웃은 다음에 다시 만난다. 입주와 집 고치기, 단골, 납품에 함께 쓴다."
+    "설계 66 (2026-12-19). 집터는 입주 순서. 후보 셋 중 고르지 않은 이웃은 다음에 다시 만난다. 입주와 집 고치기, 단골, 납품에 함께 쓴다.",
+    "version 2 (2026-12-19): 설계 73 장식 하나의 점수(decorPoints), 동선의 기준과 점수(routeThresholds · routeStep), 팁 확률이 오르는 점수 간격과 증가량(pointsPerTip · tipStep)."
   ],
   "rows": [
     {
@@ -94,6 +95,11 @@
       "restBonus": 0.05,
       "extraVisitChance": 0.03,
       "decorLimit": 5,
+      "decorPoints": 10,
+      "routeStep": 10,
+      "routeThresholds": [0.55, 0.60, 0.65, 0.70, 0.75],
+      "pointsPerTip": 20,
+      "tipStep": 0.01,
       "reserve": 6,
       "deliverySeconds": 60,
       "deliveryLimit": 4,

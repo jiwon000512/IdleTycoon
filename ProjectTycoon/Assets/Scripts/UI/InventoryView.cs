@@ -53,6 +53,14 @@ namespace ZooTycoon.UI
 
         [SerializeField] private Button m_openButton;
         [SerializeField] private BagTabs m_bagTabs;
+        [SerializeField] private GameObject m_grid;
+        [SerializeField] private GameObject m_rod;
+        [SerializeField] private Image m_rodIcon;
+        [SerializeField] private TextMeshProUGUI[] m_rodLabels;
+        [SerializeField] private Button m_upgradeRod;
+        [SerializeField] private GameObject m_settings;
+        [SerializeField] private TextMeshProUGUI[] m_settingLabels;
+        [SerializeField] private Button[] m_settingButtons;
         [SerializeField] private GameObject m_root;
         [Tooltip("등장 · 퇴장: 팝업 전체가 나타나고 패널이 올라온다(UiFx)")]
         [SerializeField] private CanvasGroup m_rootGroup;
@@ -102,6 +110,8 @@ namespace ZooTycoon.UI
         private float m_useIconBox;
 
         public event Action OpenClicked;
+        public event Action UpgradeClicked;
+        public event Action<int> SettingClicked;
         public event Action CloseRequested;
         public event Action<int> SlotClicked;
         public event Action InfoCloseRequested;
@@ -115,6 +125,20 @@ namespace ZooTycoon.UI
         private void Awake()
         {
             m_openButton.onClick.AddListener(() => OpenClicked?.Invoke());
+            m_upgradeRod.onClick.AddListener(() =>
+            {
+                SoundManager.Instance.Play(SoundTable.k_UiTap);
+                UpgradeClicked?.Invoke();
+            });
+            for (int i = 0; i < m_settingButtons.Length; i++)
+            {
+                int index = i;
+                m_settingButtons[i].onClick.AddListener(() =>
+                {
+                    SettingClicked?.Invoke(index);
+                    SoundManager.Instance.Play(SoundTable.k_UiTap);
+                });
+            }
             m_dim.onClick.AddListener(() => CloseRequested?.Invoke());
             m_closeButton.onClick.AddListener(() => CloseRequested?.Invoke());
             m_infoDim.onClick.AddListener(() => InfoCloseRequested?.Invoke());
@@ -155,6 +179,42 @@ namespace ZooTycoon.UI
         public void SetButtonVisible(bool visible)
         {
             m_openButton.gameObject.SetActive(visible);
+        }
+
+        public void SelectPage(bool book, bool settings)
+        {
+            m_rod.SetActive(book);
+            m_grid.SetActive(!settings);
+            m_settings.SetActive(settings);
+            m_info.SetActive(false);
+        }
+
+        public void ShowRod(string icon, string level, string reel, string wait, string coins, string action, bool enabled)
+        {
+            Sprite sprite = Resources.Load<Sprite>(icon);
+            m_rodIcon.sprite = sprite;
+            m_rodIcon.rectTransform.sizeDelta = sprite.rect.size * 2f;
+            m_rodLabels[0].text = level;
+            m_rodLabels[1].text = reel;
+            m_rodLabels[2].text = wait;
+            m_rodLabels[3].text = coins;
+            m_rodLabels[4].text = action;
+            m_upgradeRod.interactable = enabled;
+        }
+
+        public void ShowSettings(string title, string music, string effects, string vibration, int bgm, int sfx, string toggle)
+        {
+            m_title.text = title;
+            m_settingLabels[0].text = music;
+            m_settingLabels[1].text = effects;
+            m_settingLabels[2].text = vibration;
+            m_settingLabels[3].text = bgm + "%";
+            m_settingLabels[4].text = sfx + "%";
+            m_settingLabels[5].text = toggle;
+            m_settingButtons[0].interactable = bgm > 0;
+            m_settingButtons[1].interactable = bgm < 100;
+            m_settingButtons[2].interactable = sfx > 0;
+            m_settingButtons[3].interactable = sfx < 100;
         }
 
         public void SetLabels(string title, string source, string uses, string none)

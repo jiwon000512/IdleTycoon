@@ -48,6 +48,8 @@ namespace ZooTycoon.Core
             Spot,
             Shelf,
             Plot,
+            Tank,
+            Table,
             Hole,
         }
 
@@ -64,6 +66,7 @@ namespace ZooTycoon.Core
         private ShelfInteractable m_shelf;
         private PlotInteractable m_plot;
         private int m_servedAtStart;
+        private RestaurantVisitor m_order;
         private bool m_idling;
         private double m_idleLeft;
         // 외출: 구멍에서 톡 뛰는 중 · 돌아오는 중(깨웠거나 시간이 다 됐다. 자리에 돌아와 딴짓이 끝날 때까지)
@@ -143,6 +146,9 @@ namespace ZooTycoon.Core
                 case CounterInteractable _:
                     m_cycle = BuildStationaryCycle(new BtAction<Clerk>(c => c.StartServe(), (c, dt) => c.TickServe()));
                     break;
+                case CuttingBoardInteractable board:
+                    m_cycle = BuildStationaryCycle(new BtAction<Clerk>(null, (c, dt) => c.TickKitchen(board, dt)));
+                    break;
                 case AnglerInteractable angler:
                     m_cycle = BuildStationaryCycle(new BtAction<Clerk>(null, (c, dt) => c.TickFishing(angler, dt)));
                     break;
@@ -198,6 +204,12 @@ namespace ZooTycoon.Core
         internal void Leave()
         {
             EndChat();
+            if (Thing is CuttingBoardInteractable board && Worker.Hands.Order != null)
+            {
+                board.Place(Worker.Hands.Order);
+                Worker.Hands.DropOrder(board);
+            }
+
             Leaving = true;
             m_idling = false;
             Idle = IdleKind.None;
@@ -302,7 +314,7 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            if (Moving || m_goal == Goal.Spot && !Leaving)
+            if (Moving || !Leaving && (m_goal == Goal.Spot || m_goal == Goal.Tank || m_goal == Goal.Table))
             {
                 WalkToGoal(m_goal);
             }
@@ -570,6 +582,73 @@ namespace ZooTycoon.Core
         private BtStatus TickServe()
         {
             return ((CounterInteractable)Thing).Served > m_servedAtStart ? BtStatus.Success : BtStatus.Running;
+        }
+
+        // 도마에 남은 주문부터 이어받는다. 수조에 도착하기 전에는 주인이 먼저 꺼낼 수 있다.
+        private BtStatus TickKitchen(CuttingBoardInteractable board, double dt)
+        {
+            if (Moving)
+            {
+                return BtStatus.Running;
+            }
+
+            Hands hands = Worker.Hands;
+            RestaurantVisitor held = hands.Order;
+            if (held != null && held.Cut)
+            {
+                m_order = held;
+                if (m_goal != Goal.Table)
+                {
+                    WalkToGoal(Goal.Table);
+                    return BtStatus.Running;
+                }
+
+                held.TipBoost = Boost(TraitTable.k_Tip);
+                if (held.Table.Serve(held))
+                {
+                    hands.DropOrder(held.Table);
+                    m_order = null;
+                    return BtStatus.Success;
+                }
+            }
+            else if (m_goal == Goal.Tank && m_order != null && board.OnBoard == null
+                && board.Orders.Contains(m_order) && !m_order.FishTaken)
+            {
+                board.Restaurant.Fetch(m_order, Worker);
+                WalkToGoal(Goal.Spot);
+            }
+            else if (m_goal != Goal.Spot || !Working)
+            {
+                WalkToGoal(Goal.Spot);
+            }
+            else if (held != null)
+            {
+                board.Place(held);
+                hands.DropOrder(board);
+            }
+            else if (board.OnBoard != null)
+            {
+                board.Cut(Worker, dt * CutSpeed(board.Restaurant.Config));
+            }
+            else
+            {
+                foreach (RestaurantVisitor order in board.Orders)
+                {
+                    if (!order.FishTaken)
+                    {
+                        m_order = order;
+                        WalkToGoal(Goal.Tank);
+                        break;
+                    }
+                }
+            }
+
+            return BtStatus.Running;
+        }
+
+        internal double CutSpeed(RestaurantConfigTable config)
+        {
+            return Math.Min(config.CutSpeedMax, config.CutSpeed * Boost(TraitTable.k_Speed));
         }
 
         private BtStatus TickFishing(AnglerInteractable angler, double dt)
@@ -912,6 +991,13 @@ namespace ZooTycoon.Core
             {
                 case Goal.Spot:
                     Mover.WalkTo(nav, WorkerSpot, WorkerFacing());
+                    break;
+                case Goal.Tank when m_order?.Table != null && !m_order.FishTaken:
+                    Mover.WalkTo(nav, m_order.Restaurant.FreeSpot(m_order.Tank), Facing.Up, true);
+                    break;
+                case Goal.Table when Worker.Hands.Order?.Table != null:
+                    RestaurantLayout.Seat seat = m_order.Restaurant.SeatOf(m_order);
+                    Mover.WalkTo(nav, seat.Position, seat.Facing, true);
                     break;
                 case Goal.Shelf:
                     Mover.WalkTo(nav, ShelfStand(nav, m_shelf), Facing.Up);

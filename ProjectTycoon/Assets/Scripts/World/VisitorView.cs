@@ -124,7 +124,7 @@ namespace ZooTycoon.World
             m_fidgetIn = Random.Range(m_fidgetEvery.x, m_fidgetEvery.y);
             m_modelRoot.localScale = Vector3.one * (float)look.Scale;
             m_height = m_frontIdle[0].bounds.size.y * (float)look.Scale;
-            m_carryOnHead = look.CarryAt == CarryAt.Head;
+            m_carryOnHead = look.CarryAt == CarryAt.Head || walker is Clerk clerk && clerk.Thing is CuttingBoardInteractable;
             m_handRatio = (float)look.HandRatio;
             m_bubble.transform.localPosition = HeadOffset;
             m_say.transform.localPosition = HeadOffset + Vector3.up * Bubbles.SayLift;

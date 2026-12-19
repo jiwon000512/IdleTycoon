@@ -20,6 +20,9 @@ namespace ZooTycoon.Core
         public Dictionary<string, int> Stars = new Dictionary<string, int>();
         public double UntilPayday;
         public double OfflineOrderProgress;
+        public double OfflineDishProgress;
+        public string HeldBread;
+        public int HeldCount;
         // 빵집 · 광장 · 농장 층마다 하나(곳 id)
         public List<AreaSave> Areas = new List<AreaSave>();
         // 설계 54: 퀘스트 걸음(id, 사슬이 끝났으면 null · 행 번호) · 사건 종류 진행, 오늘의 일. 없으면(옛 저장) 사슬 처음부터 · 다음 틱에 새로 뽑는다

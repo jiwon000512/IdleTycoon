@@ -10,6 +10,7 @@ namespace ZooTycoon.UI
         public const int k_Items = 0;
         public const int k_Relics = 1;
         public const int k_FishBook = 2;
+        public const int k_Settings = 3;
 
         private readonly InventoryView m_itemsView;
         private readonly RelicView m_relicsView;
@@ -24,7 +25,7 @@ namespace ZooTycoon.UI
             m_relicsView = relicsView;
             m_items = items;
             m_relics = relics;
-            m_labels = new[] { tables.Text("inventory_title"), tables.Text("relic_title"), tables.Text("fish_book") };
+            m_labels = new[] { tables.Text("inventory_title"), tables.Text("relic_title"), tables.Text("fish_book"), tables.Text("bag_settings") };
             m_itemsView.OpenClicked += Open;
             m_itemsView.BagTabs.Clicked += Show;
             m_relicsView.BagTabs.Clicked += Show;
@@ -54,7 +55,7 @@ namespace ZooTycoon.UI
             else
             {
                 m_relicsView.Close();
-                m_items.Open(tab == k_FishBook);
+                m_items.Open(tab == k_FishBook, tab == k_Settings);
             }
 
             m_itemsView.BagTabs.Show(tab, m_labels);

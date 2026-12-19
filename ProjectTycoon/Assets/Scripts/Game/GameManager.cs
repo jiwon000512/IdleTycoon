@@ -33,6 +33,7 @@ namespace ZooTycoon.Game
         public ZooState State { get; private set; }
         // 설계 11: 빵집 + 굴 밖 광장 + 농장(설계 25), 웜뱃이 오가는 곳
         public Mall Mall { get; private set; }
+        public PlayerSettings Settings { get; } = new PlayerSettings();
 
         // 씬을 다시 열어도 상태는 한 번만 만든다(싱글턴이 씬 사이에서 살아남는 이유)
         public void Init()
@@ -58,6 +59,7 @@ namespace ZooTycoon.Game
 
             m_autosaveSeconds = Tables.Get<ConfigTable>(ConfigTable.k_AutosaveSeconds).Value;
             m_offlineMinSeconds = Tables.Get<ConfigTable>(ConfigTable.k_OfflineMinSeconds).Value;
+            Settings.Load();
             NewGame();
             Load();
         }
@@ -160,6 +162,8 @@ namespace ZooTycoon.Game
         private void NewGame()
         {
             Bus = new EventBus();
+            Bus.Subscribe<Events.DamStruck>(_ => Settings.Pulse());
+            Bus.Subscribe<Events.FishLanded>(_ => Settings.Pulse());
             State = ZooState.CreateNew(Tables, Bus);
             SystemRandom random = new SystemRandom();
             Wombat wombat = new Wombat(Tables, State);

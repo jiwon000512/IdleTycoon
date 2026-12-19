@@ -70,7 +70,7 @@ namespace ZooTycoon.UI
             Evaluation evaluation = e.Evaluation;
             List<TopBarView.GoalData> goals = evaluation.Goals.Select(goal => new TopBarView.GoalData
             {
-                Icon = goal.Kind == Evaluation.GoalKind.Sell ? goal.Bread.Sprite : goal.Kind == Evaluation.GoalKind.Serve ? "heart" : "angry",
+                Icon = goal.Kind == Evaluation.GoalKind.Sell ? goal.Icon : goal.Kind == Evaluation.GoalKind.Serve ? "heart" : "angry",
                 Value = () => m_tables.Format("eval_progress", goal.Progress, goal.Target),
                 State = () => goal.Kind == Evaluation.GoalKind.Lost
                     ? goal.Progress >= goal.Target ? InfoTile.State.Bad : InfoTile.State.Normal

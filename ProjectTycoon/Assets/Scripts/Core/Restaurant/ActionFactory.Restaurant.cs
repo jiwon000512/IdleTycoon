@@ -51,10 +51,7 @@ namespace ZooTycoon.Core
             {
                 TankInteractable tank = (TankInteractable)target;
                 RestaurantVisitor order = tank.Restaurant.NextFetch(tank);
-                tank.TakeReserved(order.Dish);
-                order.FishTaken = true;
-                worker.Hands.HoldOrder(order, tank);
-                tank.Area.Bus.Publish(new Events.FishTaken(tank, order));
+                tank.Restaurant.Fetch(order, worker);
             }
         }
 
@@ -72,7 +69,7 @@ namespace ZooTycoon.Core
 
             public override bool CanDo(Worker worker, Interactable target)
             {
-                return target is CuttingBoardInteractable board && board.OnBoard == null && worker.Hands.Order is RestaurantVisitor order && !order.Cut;
+                return target is CuttingBoardInteractable board && board.CanPlace && worker.Hands.Order is RestaurantVisitor order && !order.Cut;
             }
 
             public override void Do(Worker worker, Interactable target)
