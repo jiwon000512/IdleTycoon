@@ -7,11 +7,8 @@ import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 
-# 2026-12-15 원본과 변경판 모두에서 실패. 표시만 구분하고 실패 판정은 유지한다.
-KNOWN_FAILURES = {
-    "ZooTycoon.Tests.OfflineTests.Settle_MatchesSimulation(60,False)",
-    "ZooTycoon.Tests.OfflineTests.Settle_MatchesSimulation(30,False)",
-}
+# 표시만 구분하고 실패 판정은 유지한다. 설계 66에서 오프라인 대조 두 건을 해결했다.
+KNOWN_FAILURES = set()
 
 
 def report_tests(summary, results):

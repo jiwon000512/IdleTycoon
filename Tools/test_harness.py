@@ -23,6 +23,7 @@ class UnityChecks(unittest.TestCase):
         self.enterContext(contextlib.redirect_stdout(self.output))
         self.enterContext(contextlib.redirect_stderr(self.output))
 
+    @patch.object(unity_check, "KNOWN_FAILURES", {"Old.One", "Old.Two"})
     def test_known_and_new_still_fail(self):
         cases = [{"FullName": name, "Status": "Failed"} for name in [*unity_check.KNOWN_FAILURES, "New.Test"]]
         self.assertEqual(unity_check.report_tests({"Total": 3, "Failed": 3}, cases), 1)
