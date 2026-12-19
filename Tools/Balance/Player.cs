@@ -107,7 +107,11 @@ namespace Balance
             {
                 foreach (Interactable slot in area.ClerkSlots.Where(s => area.CanStaff(s) && area.ClerkOf(s) == null))
                 {
-                    Candidate best = area.Candidates.OrderByDescending(c => c.Skill).First();
+                    if (!(Best(area) is Candidate best))
+                    {
+                        continue;
+                    }
+
                     int wage = area.WageFor(best, slot);
                     // 고용은 다음 다섯 번 월급(새 점원 포함)이 남을 때만
                     yield return new Goal { Name = $"점원 {area.Id} {Kind(slot.Table.Id)}", Cost = wage, Reserve = (Wages + wage) * 5d, Staff = true, Buy = () => Hire(area, slot) };
@@ -381,6 +385,12 @@ namespace Balance
         }
 
         // 점원 팝업은 어디서나: 후보 셋 중 가장 높은 일머리를 그냥 고용. 40 아래면 새 후보 보기를 한 번 누른다
+        private static Candidate? Best(WombatArea area)
+        {
+            IReadOnlyList<Candidate> candidates = area.Candidates;
+            return candidates.Count == 0 ? (Candidate?)null : candidates.OrderByDescending(c => c.Skill).First();
+        }
+
         private IEnumerable<int> Hire(WombatArea area, Interactable slot)
         {
             foreach (int _ in m_sim.Wait(Sim.Tap * 2d))
@@ -388,14 +398,12 @@ namespace Balance
                 yield return 0;
             }
 
-            if (area.Candidates.Max(c => c.Skill) < 40 && State.Coins >= area.ClerkConfig.RefreshCost * 2d && area.TryRefreshCandidates())
+            if (!area.HiresResidents && area.Candidates.Max(c => c.Skill) < 40 && State.Coins >= area.ClerkConfig.RefreshCost * 2d && area.TryRefreshCandidates())
             {
                 m_log("새 후보 보기", area.ClerkConfig.RefreshCost);
             }
 
-            Candidate best = area.Candidates.OrderByDescending(c => c.Skill).First();
-
-            if (area.TryHire(best, slot, area.WageFor(best, slot)))
+            if (Best(area) is Candidate best && area.TryHire(best, slot, area.WageFor(best, slot)))
             {
                 m_sim.Add("hireSkill", best.Skill);
                 m_sim.Add("hires", 1);
@@ -494,7 +502,9 @@ namespace Balance
         {
             foreach (Letter letter in m_sim.Mall.Mailbox.Unread.ToList())
             {
+                double before = State.Coins;
                 m_sim.Mall.Mailbox.TryRead(letter);
+                m_sim.Add("letterCoins", State.Coins - before);
                 m_sim.Add("letters", 1);
             }
 
@@ -645,7 +655,7 @@ namespace Balance
 
             if (r.IsOpen && !understaffed)
             {
-                int fish = State.Count("fish_minnow") + State.Count("fish_crucian") + State.Count("fish_catfish") + r.Tanks.Sum(t => t.Stock);
+                int fish = r.Dishes.Sum(d => State.Count(d.Fish)) + r.Tanks.Sum(t => t.Stock);
 
                 foreach (int _ in fish >= 6 ? Restaurant(120d) : Fishing(180d))
                 {
@@ -724,7 +734,7 @@ namespace Balance
             Func<double, string> coins = cost => afford(cost) ? "" : "코인";
             Func<bool> stocked = () => b.Shelves.Sum(s => s.Stock) * 2 >= b.Shelves.Sum(s => s.Capacity);
             Func<string> evalNeed = () => !b.Evaluation.CanStart ? "평가 쉼(실패 뒤 3분)" : "진열대 채우기";
-            int fishCount() => State.Count("fish_minnow") + State.Count("fish_crucian") + State.Count("fish_catfish") + r.Tanks.Sum(t => t.Stock);
+            int fishCount() => r.Dishes.Sum(d => State.Count(d.Fish)) + r.Tanks.Sum(t => t.Stock);
             string cheapKind() => b.PriceOf(ShelfInteractable.k_Id) <= b.PriceOf(OvenInteractable.k_Id) ? ShelfInteractable.k_Id : OvenInteractable.k_Id;
 
             return new List<Step>
@@ -909,6 +919,15 @@ namespace Balance
                     log("begin", row);
                 }
 
+                if (m_sim.Mall.Mailbox.Unread.Any())
+                {
+                    foreach (int _ in ReadMail())
+                    {
+                        yield return 0;
+                    }
+                    continue;
+                }
+
                 Step step = StepFor(row);
 
                 if (step.Ready())
@@ -981,7 +1000,7 @@ namespace Balance
             RestaurantArea r = m_sim.Restaurant;
             Func<double, bool> afford = cost => State.Coins >= cost + Wages * 2d;
             Func<double, string> coins = cost => afford(cost) ? "" : "코인";
-            int fishCount() => State.Count("fish_minnow") + State.Count("fish_crucian") + State.Count("fish_catfish") + r.Tanks.Sum(t => t.Stock);
+            int fishCount() => r.Dishes.Sum(d => State.Count(d.Fish)) + r.Tanks.Sum(t => t.Stock);
             Step step = new Step { Chapter = q.Chapter.ToString(), Name = q.Id, Act = BakeryWork };
 
             switch (q.Kind)
@@ -1012,6 +1031,17 @@ namespace Balance
                     step.Act = () => farm.Plots.Any(pl => !pl.IsEmpty) ? HarvestOne(farm) : PlantOne(farm, q.Param ?? "wheat");
                     break;
                 case GoalCounter.k_Dig:
+                    if (q.Area == PlazaArea.k_Id)
+                    {
+                        PlazaArea plaza = m_sim.Plaza;
+                        step.Cost = () => plaza.Dam != null && (q.Param == null || plaza.DamOnWayTo(q.Param))
+                            ? plaza.Dam.Cost : plaza.Grid.DigCost;
+                        step.Ready = () => afford(step.Cost());
+                        step.Need = () => coins(step.Cost());
+                        step.Act = DigPlaza;
+                        break;
+                    }
+
                     BurrowGrid grid = q.Area == BakeryArea.k_Id ? b.Grid : farm.Grid;
                     step.Ready = () => afford(grid.DigCost) && (grid != farm.Grid || !farm.IsFull);
                     step.Need = () => coins(grid.DigCost);
@@ -1025,6 +1055,16 @@ namespace Balance
                     step.Act = () => TillOne(farm);
                     break;
                 case GoalCounter.k_Place:
+                    if (m_sim.Plaza.ShopKinds.Any(k => k.Id == q.Param))
+                    {
+                        PlazaArea plaza = m_sim.Plaza;
+                        step.Cost = () => plaza.PriceOf(q.Param);
+                        step.Ready = () => plaza.Editable && afford(step.Cost());
+                        step.Need = () => coins(step.Cost());
+                        step.Act = () => PlaceDecor(q.Param);
+                        break;
+                    }
+
                     step.Ready = () => !b.IsMaxed(q.Param) && !b.IsCapped(q.Param) && afford(b.PriceOf(q.Param));
                     step.Need = () => b.IsCapped(q.Param) ? "별 상한" : coins(b.PriceOf(q.Param));
                     step.Cost = () => b.PriceOf(q.Param);
@@ -1047,9 +1087,36 @@ namespace Balance
                         return (b, b.Counters.FirstOrDefault(c => b.ClerkOf(c) == null) ?? b.Counter);
                     }
 
-                    step.Ready = () => hireAt().area.ClerkOf(hireAt().slot) == null && afford(b.ClerkConfig.RefreshCost + 60d);
-                    step.Need = () => coins(b.ClerkConfig.RefreshCost + 60d);
-                    step.Cost = () => b.ClerkConfig.RefreshCost + 60d;
+                    if (m_sim.Mall.Quests.Hidden)
+                    {
+                        if (q.Param == BarnInteractable.k_Id)
+                        {
+                            bool canTill = farm.Plots.Any(p => !p.IsTilled);
+                            step.Cost = () => farm.Floor.TillCost + (canTill ? 0d : farm.Grid.DigCost);
+                            step.Ready = () => afford(step.Cost());
+                            step.Need = () => coins(step.Cost());
+                            step.Act = () => canTill ? TillOne(farm) : Field(farm);
+                        }
+                        else
+                        {
+                            step.Act = WaitForQueue;
+                        }
+                        break;
+                    }
+
+                    if (m_sim.Mall.Quests.NeedsHome)
+                    {
+                        Village village = m_sim.Mall.Village;
+                        step.Cost = () => village.Config.Lots[village.Count].Cost;
+                        step.Ready = () => village.Ready(village.Count) && afford(step.Cost());
+                        step.Need = () => village.Ready(village.Count) ? "코인" : "입주 조건";
+                        step.Act = Invite;
+                        break;
+                    }
+
+                    step.Cost = () => Best(hireAt().area) is Candidate c ? hireAt().area.WageFor(c, hireAt().slot) : 0d;
+                    step.Ready = () => hireAt().area.ClerkOf(hireAt().slot) == null && Best(hireAt().area) != null && afford(step.Cost());
+                    step.Need = () => Best(hireAt().area) == null ? "이웃 귀가" : "코인";
                     step.Act = () =>
                     {
                         (WombatArea area, Interactable slot) at = hireAt();
@@ -1149,11 +1216,123 @@ namespace Balance
                 case GoalCounter.k_Serve:
                     step.Ready = () => r.IsOpen;
                     step.Need = () => "횟집";
-                    step.Act = () => fishCount() > 0 ? Restaurant(120d) : Fishing(90d);
+                    // 빵을 든 채로는 수조에서 주문을 꺼낼 수 없다. 먼저 진열대에 내려놓는다.
+                    step.Act = () => Worker.Hands.Bread != null ? BakeryWork() : fishCount() > 0 ? Restaurant(120d) : Fishing(90d);
                     break;
             }
 
             return step;
+        }
+
+        // 길잡이가 고른 사물에 직접 다가간다. 둑 한 타와 흙 한 칸의 비용은 실제 행동이 낸다.
+        private IEnumerable<int> DigPlaza()
+        {
+            PlazaArea plaza = m_sim.Plaza;
+            foreach (int _ in m_sim.GoTo(plaza.Id))
+            {
+                yield return 0;
+            }
+
+            if (m_sim.Mall.Active != plaza || !m_sim.Mall.Quests.Go())
+            {
+                yield break;
+            }
+
+            Interactable target = m_sim.Mall.Guide.Pointed;
+            if (!(target is DigInteractable) && !(target is DamInteractable))
+            {
+                yield break;
+            }
+
+            Vector2 point = target.GuidePoint(m_sim.Wombat.Mover.Position).Value;
+            Vector2 stand = Sim.StandNear(plaza.Layout.WombatNav, point, (float)target.Table.Range, Array.Empty<Vector2>());
+            foreach (int _ in m_sim.Walk(plaza.Layout.WombatNav, stand).Concat(m_sim.Wait(Sim.Tap)))
+            {
+                yield return 0;
+            }
+
+            if (plaza.Target != target)
+            {
+                m_sim.Add("stuck:dig", 1);
+                yield break;
+            }
+
+            if (target is DamInteractable dam)
+            {
+                double cost = dam.Cost;
+                if (plaza.TryInteract())
+                {
+                    m_sim.Add("damHits", 1);
+                    m_sim.Add("plazaCost", cost);
+                }
+            }
+            else
+            {
+                double cost = plaza.Grid.DigCost;
+                if (plaza.TryChoose(ActionTable.k_Dig, target, null))
+                {
+                    m_sim.Add("pockets", 1);
+                    m_sim.Add("plazaCost", cost);
+                }
+            }
+        }
+
+        private IEnumerable<int> PlaceDecor(string kind)
+        {
+            PlazaArea plaza = m_sim.Plaza;
+            foreach (int _ in m_sim.GoTo(plaza.Id).Concat(m_sim.Wait(Sim.Tap)))
+            {
+                yield return 0;
+            }
+
+            if (m_sim.Mall.Active == plaza && plaza.TryFindSpot(kind, plaza.Layout.StairsFloor, out Vector2 spot))
+            {
+                plaza.TryBuy(kind, spot);
+            }
+        }
+
+        private IEnumerable<int> WaitForQueue()
+        {
+            // 남은 손님이 모일 동안 계산대에서 비켜선다. 빵이 떨어지면 다시 굽는다.
+            if (!Bakery.Shelves.Any(s => s.Stock > 0))
+            {
+                foreach (int _ in Earn())
+                {
+                    yield return 0;
+                }
+                yield break;
+            }
+
+            foreach (int _ in m_sim.GoTo(Bakery.Id).Concat(m_sim.Walk(Bakery.Layout.WombatNav, Sim.OvenSpot(Bakery.Ovens[0]))))
+            {
+                yield return 0;
+            }
+        }
+
+        private IEnumerable<int> Invite()
+        {
+            Village village = m_sim.Mall.Village;
+            foreach (int _ in m_sim.GoTo(VillageArea.k_Id))
+            {
+                yield return 0;
+            }
+
+            if (m_sim.Mall.Active != village.First || !m_sim.Mall.Quests.Go() || !(m_sim.Mall.Guide.Pointed is HomeInteractable home))
+            {
+                yield break;
+            }
+
+            Vector2 stand = home.GuidePoint(m_sim.Wombat.Mover.Position).Value;
+            foreach (int _ in m_sim.Walk(village.First.Nav, stand).Concat(m_sim.Wait(Sim.Tap * 2d)))
+            {
+                yield return 0;
+            }
+
+            Resident next = village.Waiting.OrderByDescending(r => r.Skill).First();
+            if (village.First.Target == home && village.First.TryChoose(ActionTable.k_Settle, home, next.Id))
+            {
+                m_log("입주 " + next.Name, village.Config.Lots[home.Index].Cost);
+            }
         }
 
         private IEnumerable<int> DigFarm(FarmArea farm)
@@ -1590,7 +1769,7 @@ namespace Balance
             double end = m_sim.Time + seconds;
             IEnumerator<int> serve = m_sim.Restaurateur().GetEnumerator();
 
-            while (m_sim.Time < end && (State.Count("fish_minnow") + State.Count("fish_crucian") + State.Count("fish_catfish") + m_sim.Restaurant.Tanks.Sum(t => t.Stock) > 0 || !Worker.Hands.Empty))
+            while (m_sim.Time < end && (m_sim.Restaurant.Dishes.Sum(d => State.Count(d.Fish)) + m_sim.Restaurant.Tanks.Sum(t => t.Stock) > 0 || !Worker.Hands.Empty))
             {
                 serve.MoveNext();
                 yield return 0;
@@ -1801,7 +1980,7 @@ namespace Balance
                     }
 
                     player.NextGoal(out Player.Goal next);
-                    coinsLine.Add(new { min = Math.Round(start + online / 60d, 1), coins = Math.Round(sim.State.Coins), next = next?.Name, nextCost = next == null ? 0d : Math.Round(next.Cost), stars = sim.State.Stars.Count(BakeryArea.k_Id), gems = sim.State.Count("gem"), wheat = sim.State.Count("wheat"), berry = sim.State.Count("strawberry"), fish = sim.State.Count("fish_minnow") + sim.State.Count("fish_crucian") + sim.State.Count("fish_catfish"), clerks = sim.Mall.Payroll.Clerks.Count(),
+                    coinsLine.Add(new { min = Math.Round(start + online / 60d, 1), coins = Math.Round(sim.State.Coins), next = next?.Name, nextCost = next == null ? 0d : Math.Round(next.Cost), stars = sim.State.Stars.Count(BakeryArea.k_Id), gems = sim.State.Count("gem"), wheat = sim.State.Count("wheat"), berry = sim.State.Count("strawberry"), fish = sim.Restaurant.Dishes.Sum(d => sim.State.Count(d.Fish)), clerks = sim.Mall.Payroll.Clerks.Count(),
                         earned = Math.Round(sim["bakery"] + sim["tips"] + sim["restaurant"] + sim["seats"] + sim["crate"]), wages = Math.Round(sim["wages"]), quest = Math.Round(sim["questCoins"]), chest = Math.Round(sim["chestCoins"]), chapter = sim.Mall.Quests.Chapter, step = sim.Mall.Quests.Index });
                 }
 

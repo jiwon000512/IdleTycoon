@@ -346,7 +346,13 @@ namespace Balance
                 yield break;
             }
 
-            foreach (int _ in Pass(Plaza.Layout.WombatNav, Plaza.Layout.DoorTo(to).Floor))
+            if (Mall.Active != Plaza)
+            {
+                yield break;
+            }
+
+            Vector2 entry = to == VillageArea.k_Id ? Plaza.Layout.StairsFloor : Plaza.Layout.DoorTo(to).Floor;
+            foreach (int _ in Pass(Plaza.Layout.WombatNav, entry))
             {
                 yield return 0;
             }
@@ -358,6 +364,7 @@ namespace Balance
             {
                 case BakeryArea b: return b.Layout.WombatNav;
                 case PlazaArea p: return p.Layout.WombatNav;
+                case VillageArea v: return v.Nav;
                 case FarmArea f: return f.Layout.Nav;
                 case FishingArea f: return f.Layout.Nav;
                 case RestaurantArea r: return r.Layout.WombatNav;
