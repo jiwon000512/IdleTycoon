@@ -14,13 +14,14 @@ namespace Balance
     // 사용: dotnet run -c Release --project Tools/Balance -- <명령|all> [출력 폴더(기본 임시 폴더 wombat-balance)]
     // 명령: solo(손맛 빵집 + 농장) · clerks(점원 자동 · 오프라인 공식) · farm(농장 점원) · eval(별 평가 연달아) · fish(손 낚시 · 잔해) · seats(좌대 손님) ·
     // restaurant(손맛 횟집) · week(「보통 플레이」 한 주 타임라인, Player.cs) · weeks(씨앗 2~5) · checks(문제 A/B) ·
-    // tutorial(첫 세 고용까지) · tutorialFull(마당까지 한 번에) · guide(퀘스트 사슬을 따라가는 손, 씨앗 1~5) ·
+    // tutorial(첫 세 고용까지) · morning(세 번째 고용 직후 복귀 정산) · tutorialFull(마당까지 한 번에) · guide(퀘스트 사슬을 따라가는 손, 씨앗 1~5) ·
     // guide2(「빵집 별 5」를 새 맛 앞으로) · guide3(guide2 + 「좌대 놓기」를 바위 앞으로) · all
     internal static class Program
     {
         private static readonly Dictionary<string, Func<object>> s_jobs = new Dictionary<string, Func<object>>
         {
             ["tutorial"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, false)).ToList(),
+            ["morning"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, false, true)).ToList(),
             ["tutorialFull"] = () => Enumerable.Range(1, 5).Select(seed => Tutorial(seed, true)).ToList(),
             ["solo"] = Measure.Solo,
             ["clerks"] = Measure.Clerks,
@@ -38,7 +39,7 @@ namespace Balance
         };
 
         // 설계 67. 저장·복귀 없이 첫 별 평가 직전 또는 마당까지 보상과 이동, 고용 시각을 잰다.
-        private static object Tutorial(int seed, bool full)
+        private static object Tutorial(int seed, bool full, bool morning = false)
         {
             Sim sim = new Sim(seed);
             Mall mall = sim.Mall;
@@ -53,7 +54,7 @@ namespace Balance
                     mark(row.Id);
                 }
             }));
-            bool done() => full ? mall.Quests.Current == null : mall.Quests.Chapter >= 4;
+            bool done() => morning ? sim["hires"] >= VillageArea.k_Lots : full ? mall.Quests.Current == null : mall.Quests.Chapter >= 4;
             sim.Run(full ? 21600d : 900d, done);
             var stalls = sim.Counts.Where(x => x.Key.StartsWith("stuck:")).ToDictionary(x => x.Key, x => x.Value);
 
@@ -61,6 +62,13 @@ namespace Balance
             {
                 Console.Error.WriteLine($"씨앗 {seed} 진행 확인 필요. 걸음 {mall.Quests.Current?.Id}, 집 {mall.Village.Count}, 고용 {sim["hires"]}");
                 Environment.ExitCode = 1;
+            }
+
+            if (morning)
+            {
+                OfflineReport report = Offline.Settle(sim.State, mall, sim.Tables, sim.Tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value);
+                report.Items.TryGetValue(sim.Farm.Config.BonusItem, out int gems);
+                return new { seed, report.Seconds, report.Coins, report.Wages, gems };
             }
 
             return new

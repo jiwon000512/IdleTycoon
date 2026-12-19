@@ -1216,8 +1216,8 @@ namespace Balance
                 case GoalCounter.k_Serve:
                     step.Ready = () => r.IsOpen;
                     step.Need = () => "횟집";
-                    // 빵을 든 채로는 수조에서 주문을 꺼낼 수 없다. 먼저 진열대에 내려놓는다.
-                    step.Act = () => Worker.Hands.Bread != null ? BakeryWork() : fishCount() > 0 ? Restaurant(120d) : Fishing(90d);
+                    // 횟집에 들어가면 들고 있던 빵을 맡긴다.
+                    step.Act = () => fishCount() > 0 || Worker.Hands.Order != null ? Restaurant(120d) : Fishing(90d);
                     break;
             }
 
