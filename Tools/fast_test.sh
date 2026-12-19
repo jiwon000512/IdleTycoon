@@ -5,15 +5,32 @@
 # 사용: bash Tools/fast_test.sh [추가 dotnet test 인자(예: --filter Name~Restaurant)]
 cd "$(dirname "${BASH_SOURCE[0]}")/FastTests" || exit 1
 filter="FullyQualifiedName!~Settle_MatchesSimulation"
-for arg in "$@"; do
-  if [ "$prev" = "--filter" ]; then filter="($filter)&($arg)"; fi
-  prev="$arg"
-done
 args=()
-skip=0
-for arg in "$@"; do
-  if [ $skip = 1 ]; then skip=0; continue; fi
-  if [ "$arg" = "--filter" ]; then skip=1; continue; fi
-  args+=("$arg")
+while (( $# )); do
+  case "$1" in
+    --filter) [[ -n "$2" ]] || { echo "--filter에 식이 필요합니다." >&2; exit 2; }
+              filter="($filter)&($2)"; shift ;;
+    --filter=*) filter="($filter)&(${1#*=})" ;;
+    *) args+=("$1") ;;
+  esac
+  shift
 done
-dotnet test --nologo -v q --filter "$filter" "${args[@]}" 2>&1 | grep -E "통과|실패|Passed|Failed|error|오류|Expected|But was|at ZooTycoon" | grep -vE "^\s+통과 " | tail -40
+
+# tail의 성공 여부와 무관하게 dotnet의 종료 코드를 보존한다.
+rc=0
+out=$(/usr/bin/timeout "${FAST_TEST_TIMEOUT:-220}" dotnet test --nologo -v q --filter "$filter" "${args[@]}" 2>&1) || rc=$?
+if (( rc != 0 )); then
+  printf '%s\n' "$out" | tail -40 >&2
+  if (( rc == 124 )); then echo '빠른 테스트 시간 초과' >&2; fi
+  exit "$rc"
+fi
+
+# 필터와 일치하는 테스트가 없어도 dotnet test는 0을 반환할 수 있다.
+summary=$(printf '%s\n' "$out" | grep -E '^[[:space:]]*(통과|Passed)!' | tail -1)
+if ! grep -Eq '(통과|Passed):[[:space:]]*[1-9][0-9]*([, ]|$)' <<< "$summary" ||
+   ! grep -Eq '(실패|Failed):[[:space:]]*0([, ]|$)' <<< "$summary"; then
+  printf '%s\n' "$out" | tail -12 >&2
+  echo '빠른 테스트 실행 0건 또는 결과 확인 불가' >&2
+  exit 2
+fi
+printf '%s\n' "$summary"

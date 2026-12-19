@@ -16,6 +16,7 @@
 *.json text eol=lf
 *.cs text diff=csharp
 *.md text
+*.sh text eol=lf
 
 # 바이너리
 *.png binary

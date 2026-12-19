@@ -13,7 +13,7 @@ case "${1:-show}" in
     done
     echo "비었음" ;;
   take) lock_take "${2:?하는 일}" && lock_say ;;
-  free) lock_free; echo "놓음" ;;
-  force) rm -rf "$LOCK"; echo "지움" ;;
+  free) lock_free || exit 1; echo "놓음" ;;
+  force) lock_change force || exit 1; echo "지움" ;;
   *) sed -n '2,4p' "$0"; exit 1 ;;
 esac

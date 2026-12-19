@@ -22,10 +22,11 @@ case "$1" in
     exit 0 ;;
   check)
     [ -f "$MARK" ] || exit 0
-    out=$(bash "$ROOT/Tools/fast_test.sh" 2>&1)
+    rc=0
+    out=$(bash "$ROOT/Tools/fast_test.sh" 2>&1) || rc=$?
     line=$(printf '%s\n' "$out" | grep -E "(통과|실패|Passed|Failed)!" | tail -1)
     total=$(printf '%s' "$line" | grep -oE '(전체|Total): *[0-9]+' | grep -oE '[0-9]+')
-    if printf '%s' "$line" | grep -qE "(통과|Passed)!"; then
+    if [ "$rc" -eq 0 ] && printf '%s' "$line" | grep -qE "(통과|Passed)!"; then
       rm -f "$MARK"
       base=$(cat "$STATE/fasttest-total" 2>/dev/null || echo 0)
       echo "$total" > "$STATE/fasttest-total"
