@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 집, 한 이웃, 한 챕터 · 사업가 웜뱃</title>
+<style>
+:root{--ink:#342f26;--muted:#6a6256;--moss:#355942;--edge:#dfd6c3;--paper:#fffcf4;--clay:#954724;--leaf:#e6eedb}
+*{box-sizing:border-box}
+body{margin:0;background:#f1ecdd;color:var(--ink);font:16px/1.65 "Pretendard","Malgun Gothic",sans-serif;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1024px;margin:36px auto;background:var(--paper);border:1px solid #dbd2bd;border-radius:20px;box-shadow:0 9px 36px #5741210d;overflow:hidden}
+article{padding:36px 6% 42px}
+article+article{border-top:2px dashed var(--edge)}
+img{display:block;image-rendering:pixelated;object-fit:contain}
+h1,h2,h3,p,dl,dd,ol{margin:0}
+h1,h2,h3{line-height:1.38;letter-spacing:-.045em;text-wrap:balance}
+h1{font-size:clamp(1.95rem,4.3vw,2.85rem);margin:7px 0 13px}
+h2{font-size:1.4rem;margin-bottom:13px}
+h3,dt{font-weight:750;font-size:1.07rem}
+.meta,footer{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:.83rem;gap:12px}
+.meta b{color:var(--moss);letter-spacing:.025em}
+header{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:28px 0 22px}
+header p{max-width:570px;font-size:1.1rem}
+.scene{position:relative;width:263px;height:166px;flex:none}
+.scene img{position:absolute;bottom:3px;right:4px}
+.scene .neighbor{width:85px;left:2px;bottom:0}
+.scene .flowers{width:54px;bottom:-2px;right:0}
+.scene .house{width:191px}
+.flow{display:flex;gap:6px;justify-content:space-around;align-items:center;background:var(--moss);color:#fff9dc;padding:16px 18px;border-radius:12px;font-weight:700}
+.flow i{font-style:normal;color:#cfdaab}
+section{margin-top:32px}
+.label{display:inline-block;color:var(--clay);font-weight:700;font-size:.83rem;letter-spacing:.02em}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;list-style:none;padding:0;counter-reset:stage}
+.timeline li{background:#f6f0df;border-radius:13px;padding:15px 16px 18px;counter-increment:stage}
+.timeline li::before{content:"0"counter(stage);display:block;color:#865a32;font:700 .82rem/1.1 "Malgun Gothic",sans-serif;letter-spacing:.055em}
+.timeline img{height:54px;width:82px;margin:-5px auto 12px}
+.timeline .pastry{width:54px}
+.timeline h3{margin-bottom:6px}
+.timeline p,dd,.note,.small,.checks{font-size:.95rem;color:#514939}
+p.note{padding-top:12px;font-size:.88rem;color:var(--muted)}
+dl>div{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:11px 0;border-top:1px solid var(--edge);align-items:baseline}
+dt{color:var(--moss)}
+#growth{margin-top:20px}
+#growth>h2{font-size:clamp(1.6rem,3vw,2rem);margin-bottom:8px}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.box{padding:21px 23px;border:1px solid var(--edge);border-radius:12px}
+.box h3{margin-bottom:9px}
+.box dl>div{grid-template-columns:64px 1fr;padding:6px 0;border:0}
+.box dt{font-size:.94rem}
+.box .small+.small{margin-top:8px}
+.breads{height:50px;display:flex;align-items:center;gap:16px;margin-bottom:14px;color:var(--clay)}
+.breads img{height:44px;max-width:72px}
+.breads img:last-child{height:50px}
+.orders{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#bbc8aa;border:1px solid #bbc8aa;border-radius:12px;overflow:hidden}
+.orders div{background:var(--leaf);padding:19px}
+.orders b{color:var(--moss);display:block;margin-bottom:4px}
+.checks{padding-left:1.25em}
+.checks li{padding:4px 0 4px 3px}
+.checks li::marker{color:var(--clay);font-weight:bold}
+.conclusion{background:#f9ebce;margin-top:22px;padding:18px 22px;border-radius:12px}
+.conclusion strong{color:#733915}
+footer{padding-top:26px}
+@media(max-width:770px){
+ main{margin:0;border:0;border-radius:0}
+ .scene{width:173px;height:111px}
+ .scene .house{width:132px}.scene .neighbor{width:56px}.scene .flowers{width:34px}
+ .timeline{grid-template-columns:repeat(2,1fr)}
+ .flow{font-size:.9rem;padding:14px 9px}
+ .columns,.orders{grid-template-columns:1fr}
+ .box dl>div{grid-template-columns:64px 1fr}
+}
+@media(max-width:610px){
+ body{font-size:15px}
+ article{padding:23px 5.6% 30px}
+ header{flex-direction:column-reverse;align-items:flex-start;gap:12px;padding:19px 0}
+ header p{font-size:1rem}.scene{align-self:center}
+ h1{font-size:clamp(1.55rem,7.2vw,1.95rem)}
+ h2{font-size:1.25rem}
+ .flow{display:grid;grid-template-columns:1fr 14px 1fr 14px 1fr;text-align:center;gap:3px;font-size:.84rem}
+ .flow i:nth-child(6){grid-column:1/6;transform:rotate(90deg)}
+ .flow b:nth-child(7){grid-column:1/4}.flow b:last-child{grid-column:5}
+ .meta{font-size:.74rem;gap:4px;flex-wrap:wrap}
+ .timeline{gap:9px}.timeline li{padding:13px}
+ .timeline h3{font-size:1rem}.timeline p{font-size:.89rem}
+ .timeline img{height:44px;width:64px}
+ dl>div{grid-template-columns:1fr;gap:3px}
+ .box{padding:18px}
+ footer{flex-wrap:wrap;gap:4px}
+}
+@media print{
+ @page{size:A4;margin:13mm}
+ body{font-size:10pt;line-height:1.5;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ main{margin:0;border:0;box-shadow:none;background:white}
+ article{padding:0}
+ article+article{border:0;break-before:page}
+ header{padding:10px 0}
+ .flow{padding:12px 18px}
+ .timeline img{height:46px;margin-bottom:8px}
+ h1{font-size:23pt}
+ header p,h3,dt{font-size:11pt}
+ h2{font-size:14pt;margin-bottom:10px}
+ .timeline{grid-template-columns:repeat(4,1fr)}
+ .timeline li,.orders div,.box{padding:12px}
+ .timeline p,dd,.small,.note,.checks{font-size:9.5pt}
+ .columns{grid-template-columns:1fr 1fr}.orders{grid-template-columns:repeat(3,1fr)}
+ section{margin-top:18px}
+ dl>div{padding:7px 0;grid-template-columns:125px 1fr}
+ footer{padding-top:14px}
+}
+</style>
+</head>
+<body>
+<main>
+<article>
+<div class="meta"><b>사업가 웜뱃　/　마을 성장</b><span>검토용 초안　2026.12.19</span></div>
+<header>
+ <div>
+  <h1>한 집, 한 이웃, 한 챕터</h1>
+  <p>가게에서 번 돈으로 굴을 파고 집을 짓는다. 산불로 흩어졌던 웜뱃이 한 명 돌아올 때마다 <b>맡길 수 있는 일과 팔고 싶은 메뉴가 달라진다.</b></p>
+ </div>
+ <div class="scene" aria-hidden="true">
+  <img class="house" src="../ProjectTycoon/Assets/Sprites/World/Plaza/shore_home.png" alt="">
+  <img class="flowers" src="../ProjectTycoon/Assets/Sprites/World/Plaza/bank_bloom.png" alt="">
+  <img class="neighbor" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatGray/WombatGray.png" alt="">
+ </div>
+</header>
+<div class="flow"><b>가게 수익</b><i>→</i><b>굴과 집</b><i>→</i><b>새 이웃</b><i>→</i><b>일손과 단골</b><i>→</i><b>다음 집</b></div>
+<section>
+ <span class="label">플레이 예시</span>
+ <h2>크루아상을 좋아하는 이웃이 왔다</h2>
+ <ol class="timeline">
+  <li><img src="../ProjectTycoon/Assets/Resources/Sprites/Letters/aunt.png" alt=""><h3>편지가 온다</h3><p>빵집 줄이 길어지자 계산을 도와줄 웜뱃이 있다는 소식이 온다. 광장 아래에 첫 집을 짓는다.</p></li>
+  <li><img src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatGray/WombatGray.png" alt=""><h3>계산을 맡긴다</h3><p>이웃과 첫 월급을 정한다. 계산대를 맡아 주는 동안 나는 밀을 거두거나 다음 집터를 판다.</p></li>
+  <li><img src="../ProjectTycoon/Assets/Resources/Sprites/Decor/bench_log.png" alt=""><h3>광장에서 쉰다</h3><p>일하다 지친 이웃이 내가 놓은 통나무 벤치에서 쉰다. 잘 쉴 수 있는 자리가 있으면 더 빨리 돌아온다.</p></li>
+  <li><img class="pastry" src="../ProjectTycoon/Assets/Resources/Sprites/Shop/Breads/b02.png" alt=""><h3>단골이 된다</h3><p>일이 없는 날에는 크루아상을 사러 온다. 이웃이 좋아하는 빵을 한 판 더 구울 이유가 생긴다.</p></li>
+ </ol>
+ <p class="note">한 이웃은 한 번에 한 곳에만 등장시키는 것을 추천한다. 계산 중인 웜뱃이 동시에 손님 줄에 나타나지 않는다.</p>
+</section>
+<section>
+ <span class="label">추가 기획</span>
+ <h2>주민이 생기면 무엇이 달라질까?</h2>
+ <dl>
+  <div><dt>입주와 별 평가</dt><dd>다음 이웃이 원하는 생활 조건을 미리 알려 준다. 예를 들어 빵집이 ★3을 받으면 빵을 좋아하는 웜뱃이 찾아온다. 평가를 받을 이유가 하나 더 생긴다.</dd></div>
+  <div><dt>집과 일손</dt><dd>집을 고쳐 주면 그 집에 사는 점원의 능률이 오른다. 예를 들어 계산을 더 빨리 마쳐 줄이 짧아진다.</dd></div>
+  <div><dt>취향과 가게</dt><dd>빵을 찾는 주민도, 회를 찾는 주민도 있다. 다음에 열 가게와 진열할 메뉴를 이웃의 취향에 맞춰 고른다.</dd></div>
+  <div><dt>광장과 휴식</dt><dd>잘 꾸민 광장에서는 점원이 더 빨리 회복한다. 손님은 쉬었다가 다른 가게에도 들른다. 빵집과 횟집이 한 번의 나들이로 이어진다.</dd></div>
+ </dl>
+</section>
+<section>
+ <span class="label">기존 기획과 연결</span>
+ <h2>기다리는 이웃도 마을에 남는다</h2>
+ <p class="small">기존 기획에서는 집을 지으면 소문을 듣고 찾아오거나 깊은 굴에서 길 잃은 웜뱃을 만난다. 후보 셋 중 먼저 입주할 이웃을 고르면 나머지는 광장 텐트에서 기다린다. 월급을 못 주면 그 이웃은 집에서 쉰다.</p>
+ <p class="note">현재 게임은 외부 후보를 고용한다. 나루 옆 집은 ‘오늘의 일’을 여는 곳이다. 주민이 살 지하 집과 입주 과정은 아직 기획 단계다.</p>
+</section>
+</article>
+<article>
+<div class="meta"><b>사업가 웜뱃　/　가게와 경제</b><span>검토용 초안　02</span></div>
+<section id="growth">
+ <h2>한가로운 마을에서도 매출은 자란다</h2>
+ <p>진행도는 <b>돌아온 주민 수와 굴의 깊이</b>로 보여 준다. 화면에 보이는 손님 수는 일정하게 유지하면서, 한 번 찾아온 손님이 더 다양한 물건을 사도록 한다.</p>
+ <div class="columns">
+  <div class="box">
+   <div class="breads" aria-hidden="true"><img src="../ProjectTycoon/Assets/Resources/Sprites/Shop/Breads/b01.png" alt="">→<img src="../ProjectTycoon/Assets/Resources/Sprites/Shop/Breads/b02.png" alt="">→<img src="../ProjectTycoon/Assets/Resources/Sprites/Shop/Breads/b03.png" alt=""></div>
+   <h3>손님 한 명이 쓰는 돈</h3>
+   <dl>
+    <div><dt>단가</dt><dd>식빵에 이어 크루아상과 케이크를 열면 더 비싼 메뉴가 팔린다.</dd></div>
+    <div><dt>구매량</dt><dd>빵 한 개를 사던 손님이 한 봉지를 사 간다.</dd></div>
+    <div><dt>품질</dt><dd>거름, 점원 능률, 유물이 품질을 높여 더 좋은 값을 받는다.</dd></div>
+    <div><dt>방문</dt><dd>광장에서 쉬고 나서 횟집에도 들른다.</dd></div>
+   </dl>
+  </div>
+  <div class="box">
+   <div class="breads" aria-hidden="true"><img src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatFarmer/WombatFarmer.png" alt=""><img src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatGray/WombatGray.png" alt=""><img src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatSushi/WombatSushi.png" alt=""></div>
+   <h3>같은 공간에서 더 많이 만들기</h3>
+   <p class="small">굴 크기에 맞춰 오븐과 밭을 늘린다. 자리가 차면 오븐 하나를 큰 오븐으로 바꿔 한 판에 더 굽고, 밭은 한 칸에서 더 많이 거둔다.</p>
+   <p class="small">오븐의 크기, 한 판 가득 담긴 빵, 손에 든 봉지로 성장을 보여 준다.</p>
+   <p class="note">화면에 보일 손님 수의 예시는 가게당 4~6명, 전체 15~20명이다. 동시에 이용할 수 있는 손님 수와 화면에 표시할 인원은 따로 검토한다.</p>
+  </div>
+ </div>
+</section>
+<section>
+ <span class="label">납품 제안</span>
+ <h2>한 판 더 구운 빵은 어디로 갈까?</h2>
+ <div class="orders">
+  <div><b>① 진열할 몫부터 남긴다</b><p class="small">가게를 찾은 손님에게 제값에 판다. 다음 손님이 살 재고도 남겨 둔다.</p></div>
+  <div><b>② 여분만 수레에 싣는다</b><p class="small">수레를 끄는 웜뱃 한 명이 여러 상자를 이웃 굴로 나른다. 납품가는 가게 판매가보다 낮다.</p></div>
+  <div><b>③ 자는 동안의 납품을 본다</b><p class="small">돌아오면 밤새 보낸 상자와 번 돈을 보여 준다. 기존 오프라인 정산과 같은 물량을 두 번 계산하지 않는다.</p></div>
+ </div>
+</section>
+<section>
+ <span class="label">추천 순서 · 미확정</span>
+ <h2>처음에는 집 한 채로 확인한다</h2>
+ <ol class="checks">
+  <li><b>첫 주민</b>　기존 빵집 줄과 편지를 활용한다. 첫 고용은 별 평가 없이 가능하게 두고, 별 조건은 다음 주민부터 쓴다.</li>
+  <li><b>다음 주민</b>　좋아하는 메뉴가 다른 이웃을 들인다. 그 이웃 때문에 굽는 빵이나 손님이 들르는 가게가 바뀌는지 본다.</li>
+  <li><b>생산과 납품</b>　남는 물량이 생겼을 때 수레를 붙인다. 납품 뒤에도 진열대가 비지 않는지, 손님이 한 곳 더 들르는지 확인한다.</li>
+  <li><b>장기 성장</b>　기존의 새 산 이사와 굴 초기화 안은 보류를 추천한다. 살던 마을을 유지한 채 새 산으로 굴을 연결하고, 새 이웃 맞이와 도감 수집, 집 꾸미기를 이어 간다.</li>
+ </ol>
+ <div class="conclusion"><strong>첫 플레이에서 볼 것</strong>　지하 1층에 집 한 채를 짓고 첫 이웃에게 계산대를 맡겼다. 그 덕분에 다음 굴을 팔 시간이 생겼는가? 그 이웃이 좋아하는 빵을 기억하게 됐는가?</div>
+</section>
+<footer><span>기존 기획서 v1.05와 추가 메모를 바탕으로 정리</span><span>★3과 손님 수는 예시</span></footer>
+</article>
+</main>
+</body>
+</html>
