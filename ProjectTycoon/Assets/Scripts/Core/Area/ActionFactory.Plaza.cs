@@ -22,6 +22,28 @@ namespace ZooTycoon.Core
         }
 
         // 설계 65 둑 치기: 단추를 누를 때마다 한 번(파는 동작이 끝나야 다음 타). 첫 타에 코인이 모자라면 못 친다(값은 빨갛게 보인다)
+        private sealed class VisitShore : InteractAction
+        {
+            public VisitShore(ActionTable table) : base(table)
+            {
+            }
+
+            public override bool Accepts(Interactable target)
+            {
+                return target is ShoreInteractable shore && shore.IsHome == (Table.Id == ActionTable.k_CheckMissions);
+            }
+
+            public override bool CanDo(Worker worker, Interactable target)
+            {
+                return Accepts(target) && ((ShoreInteractable)target).Available && (target.Area.CanLeave || Table.Id == ActionTable.k_CheckMissions);
+            }
+
+            public override void Do(Worker worker, Interactable target)
+            {
+                ((ShoreInteractable)target).Visit();
+            }
+        }
+
         private sealed class BreakDam : InteractAction
         {
             public BreakDam(ActionTable table) : base(table)

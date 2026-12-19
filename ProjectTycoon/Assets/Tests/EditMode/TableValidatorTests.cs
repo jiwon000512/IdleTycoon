@@ -19,14 +19,14 @@ namespace ZooTycoon.Tests
         [TestCase("BubbleTable", 4)]
         [TestCase("DialogueTable", 7)]
         [TestCase("BreadTable", 4)]
-        [TestCase("ActionTable", 30)]
-        [TestCase("InteractableTable", 29)]
+        [TestCase("ActionTable", 31)]
+        [TestCase("InteractableTable", 30)]
         [TestCase("DecorationTable", 4)]
         [TestCase("SoundTable", 19)]
         [TestCase("BgmTable", 2)]
         [TestCase("ConfigTable", 7)]
         [TestCase("BakeryConfigTable", 10)]
-        [TestCase("PlazaConfigTable", 12)]
+        [TestCase("PlazaConfigTable", 13)]
         [TestCase("PlazaDecorTable", 2)]
         [TestCase("ItemTable", 9)]
         [TestCase("CropTable", 4)]
@@ -224,6 +224,11 @@ namespace ZooTycoon.Tests
             TableSet noWidth = TestTables.Load();
             noWidth.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).StreamWidth = 0d;
             Assert.That(TableValidator.Validate(noWidth), Is.Not.Empty);
+
+            TableSet tooShort = TestTables.Load();
+            tooShort.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).StreamVillage = true;
+            tooShort.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).ShoreRows = 1;
+            Assert.That(TableValidator.Validate(tooShort), Is.Not.Empty);
         }
 
         [Test]

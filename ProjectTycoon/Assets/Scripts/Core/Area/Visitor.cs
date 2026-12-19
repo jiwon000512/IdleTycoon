@@ -28,7 +28,7 @@ namespace ZooTycoon.Core
         private const double k_YieldSeconds = 1.5;
         private const double k_DetourGap = 0.3;
 
-        private readonly double m_walkSpeed;
+        protected double WalkSpeed { get; }
         private readonly double m_hopSeconds;
         private Vector2 m_hopFrom;
         private Vector2 m_hopTo;
@@ -84,7 +84,7 @@ namespace ZooTycoon.Core
             Look = look;
             Mover = new Mover(position, Facing.Down);
             Bubble = new BubbleState(tables);
-            m_walkSpeed = tables.Get<ConfigTable>(ConfigTable.k_WalkSpeed).Value;
+            WalkSpeed = tables.Get<ConfigTable>(ConfigTable.k_WalkSpeed).Value;
             m_hopSeconds = tables.Get<ConfigTable>(ConfigTable.k_HopSeconds).Value;
         }
 
@@ -96,7 +96,7 @@ namespace ZooTycoon.Core
 
             if (!Paused)
             {
-                Mover.Advance(m_walkSpeed * dt);
+                Mover.Advance(WalkSpeed * dt);
             }
 
             if (m_ownsBubble)

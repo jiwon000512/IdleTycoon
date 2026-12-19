@@ -85,6 +85,8 @@ namespace ZooTycoon.Core
         public double MerchantUntil;
         // 설계 65: 광장 둑을 친 횟수(첫 타에 값을 냈으니 남긴다)
         public int DamHits;
+        // 호숫가 나루로 낚시터에 들어왔다면 복귀할 때만 사용한다. 옛 저장은 기존 문으로.
+        public bool FromJetty;
         public FishingSave Fishing;
     }
 

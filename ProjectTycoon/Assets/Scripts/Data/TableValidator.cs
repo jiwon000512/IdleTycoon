@@ -20,6 +20,7 @@ namespace ZooTycoon.Data
             PlotInteractable.k_Id, StatueInteractable.k_Id, MerchantInteractable.k_Id, BarnInteractable.k_Id, StairInteractable.k_Id,
             WaterInteractable.k_Id,
             TankInteractable.k_Id, CuttingBoardInteractable.k_Id, DiningTableInteractable.k_Id, ShopGateInteractable.k_Id, DamInteractable.k_Id,
+            ShoreInteractable.k_Home, ShoreInteractable.k_Jetty,
         };
         // 설계 22: 코드가 부르는 말풍선·대화
         private static readonly string[] k_BubbleIds =
@@ -28,7 +29,7 @@ namespace ZooTycoon.Data
             BubbleTable.k_Yuck, BubbleTable.k_Wow,
         };
         // 시트를 열거나 곳을 옮기는 행동은 버튼으로만
-        private static readonly string[] k_ManualOnlyActionIds = { ActionTable.k_Open, ActionTable.k_OpenDig, ActionTable.k_OpenPlant };
+        private static readonly string[] k_ManualOnlyActionIds = { ActionTable.k_Open, ActionTable.k_OpenDig, ActionTable.k_OpenPlant, ActionTable.k_CheckMissions, ActionTable.k_VisitFishing };
         private static readonly string[] k_ConfigIds =
         {
             ConfigTable.k_StartCoins, ConfigTable.k_CellWidth, ConfigTable.k_CellHeight, ConfigTable.k_EntranceHeight,
@@ -705,6 +706,11 @@ namespace ZooTycoon.Data
                 PlazaPocketData[] pockets = plaza.Pockets ?? new PlazaPocketData[0];
                 int firstCol = -plaza.ShaftCols / 2;
                 PlazaPocketData[] doors = pockets.Where(p => p.Use == PlazaPocketData.k_Door).ToArray();
+
+                if (plaza.StreamVillage && (plaza.ShoreRows < 2 || doors.All(d => d.To != FishingArea.k_Id)))
+                {
+                    errors.Add($"PlazaConfigTable '{plaza.Id}': 냇물 마을에는 호숫가 두 줄 이상과 낚시터 문이 필요하다.");
+                }
 
                 if (pockets.Any(p => p.Col != firstCol - 1 && p.Col != firstCol + plaza.ShaftCols || p.Row < 1 || p.Row >= plaza.Rows || !uses.Contains(p.Use)
                         || (p.Use == PlazaPocketData.k_Door ? string.IsNullOrEmpty(p.To) : p.To != null) || p.After != null && !shopIds.Contains(p.After))

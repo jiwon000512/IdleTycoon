@@ -48,6 +48,11 @@ namespace ZooTycoon.World
         // 물결 프레임마다 픽셀 한 벌(Unity API 없음). 물 마스크 · 흙 면 · 거품 줄 · 옆 그늘 · 둑 고리는 한 번만 계산하고 프레임은 물 타일 칸만 바꾼다(섬을 열 때 멈칫하던 것, 사용자 2026-10-14)
         public static Color32[][] Pixels(BurrowShape.Result shape, NavRect[] lands, Textures t)
         {
+            return Pixels(shape, p => !OnLand(lands, p), t);
+        }
+
+        public static Color32[][] Pixels(BurrowShape.Result shape, Func<System.Numerics.Vector2, bool> inWater, Textures t)
+        {
             int w = shape.Width;
             int h = shape.Height;
             float ppu = BurrowShape.k_PixelsPerUnit;
@@ -64,7 +69,7 @@ namespace ZooTycoon.World
                     }
 
                     System.Numerics.Vector2 p = new System.Numerics.Vector2((shape.OriginX + x + 0.5f) / ppu, -(shape.OriginY + y + 0.5f) / ppu);
-                    water[x, y] = !OnLand(lands, p);
+                    water[x, y] = inWater(p);
                 }
             }
 

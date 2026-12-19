@@ -70,7 +70,7 @@ namespace ZooTycoon.World
 
             PlazaView plazaView = Instantiate(m_plazaPrefab, k_PlazaOrigin, Quaternion.identity, transform);
             plazaView.GetComponent<PlazaVisitorSpawner>().Initialize(mall.Plaza, plazaView, bus, tables, Frames);
-            plazaView.Bind(mall.Plaza, bus, Frames, tables);
+            plazaView.Bind(mall.Plaza, bus, Frames, tables, mall.Missions);
             plazaView.Expanded += View_Expanded;
             m_views[mall.Bakery] = m_shopView;
             m_views[mall.Plaza] = plazaView;
@@ -187,7 +187,8 @@ namespace ZooTycoon.World
         private void FollowWombat()
         {
             IAreaView view = m_views[m_mall.Active];
-            m_camera.Follow(view.Wombat, view.Bounds);
+            Func<Vector2, Vector2> framing = view is PlazaView plaza ? plaza.FrameShore : null;
+            m_camera.Follow(view.Wombat, view.Bounds, framing);
         }
 
         // 굴을 팠다(빵집 · 농장 층): 웜뱃이 있는 곳의 카메라 경계를 다시 잰다

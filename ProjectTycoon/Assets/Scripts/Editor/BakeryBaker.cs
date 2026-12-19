@@ -173,6 +173,7 @@ namespace ZooTycoon.Editor
             Import(k_PlazaDir + "sign.png", center);
             Import(k_PlazaDir + "stairs.png", bottom);
             Import(k_PlazaDir + "statue.png", bottom);
+            ImportVillage();
 
             foreach (string path in System.IO.Directory.GetFiles(k_DecorDir, "*.png"))
             {
@@ -664,6 +665,43 @@ namespace ZooTycoon.Editor
             Save(root, view, "Bakery");
         }
 
+        static void ImportVillage()
+        {
+            Vector2 bottom = new Vector2(0.5f, 0f);
+            foreach (string name in new[]
+            {
+                "leaf_boat", "trader_boat", "mooring", "shore_home", "shore_lamp", "spring_head", "bank_bloom", "moss_stone",
+                "spring_fall_0", "spring_fall_1", "spring_fall_2", "spring_fall_3", "trader_stall", "stepping_stones",
+            })
+            {
+                Import(k_PlazaDir + name + ".png", bottom);
+            }
+
+            foreach (string name in new[] { "bank_reeds", "water_lily", "water_rock" })
+            {
+                Import(k_FishingDir + name + ".png", bottom);
+            }
+        }
+
+        static void SetVillageArt(PlazaView view)
+        {
+            Set(view, "m_leafBoat", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "leaf_boat.png"));
+            Set(view, "m_traderBoat", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "trader_boat.png"));
+            Set(view, "m_mooring", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "mooring.png"));
+            Set(view, "m_shoreHome", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "shore_home.png"));
+            Set(view, "m_shoreLamp", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "shore_lamp.png"));
+            Set(view, "m_springHead", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "spring_head.png"));
+            Set(view, "m_traderStall", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "trader_stall.png"));
+            Set(view, "m_steppingStones", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "stepping_stones.png"));
+            Set(view, "m_bankBloom", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "bank_bloom.png"));
+            Set(view, "m_mossStone", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "moss_stone.png"));
+            Set(view, "m_bankReeds", AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "bank_reeds.png"));
+            Set(view, "m_waterLily", AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "water_lily.png"));
+            Set(view, "m_waterRock", AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "water_rock.png"));
+            Set(view, "m_minnow", AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "fish_minnow_swim.png"));
+            SetArray(view, "m_fallFrames", Enumerable.Range(0, 4).Select(i => AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "spring_fall_" + i + ".png")).ToArray());
+        }
+
         // 설계 11: 굴 밖 광장. 굴 그림·빵집 문·계단·장식 자리는 실행 중 PlazaView가 Core 배치(PlazaLayout)대로 놓는다
         static void BakePlaza(VisitorView customer, SpriteAnimator poop, MarkerView digTag)
         {
@@ -718,6 +756,7 @@ namespace ZooTycoon.Editor
             SetArray(view, "m_waterTiles", WaterTiles.Select(tile => AssetDatabase.LoadAssetAtPath<Texture2D>(k_PlazaDir + tile + ".png")).ToArray());
             Set(view, "m_streamFace", AssetDatabase.LoadAssetAtPath<Texture2D>(k_FishingDir + "stream_face.png"));
             SetArray(view, "m_damSprites", new[] { "dam_3", "dam_2", "dam_1" }.Select(name => AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + name + ".png")).ToArray());
+            SetVillageArt(view);
             SerializedObject so = new SerializedObject(view);
             SerializedProperty doorArts = so.FindProperty("m_doors");
             doorArts.arraySize = doors.Count;

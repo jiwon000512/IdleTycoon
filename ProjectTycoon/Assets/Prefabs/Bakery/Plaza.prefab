@@ -2514,6 +2514,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ca62e01b8ee7ea44863852738647d4e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ZooTycoon.World::ZooTycoon.World.PlazaView
+  m_leafBoat: {fileID: 21300000, guid: d43772af3cd5385488b1c2f985dfb714, type: 3}
+  m_traderBoat: {fileID: 21300000, guid: 8b853d1247a9d694da4766b7f0b986d5, type: 3}
+  m_mooring: {fileID: 21300000, guid: 8df335b28a972154ea99af116ebc1be5, type: 3}
+  m_shoreHome: {fileID: 21300000, guid: 34861af68162f184ca810f7c8771a8af, type: 3}
+  m_shoreLamp: {fileID: 21300000, guid: cf98d8f1d1aee9648b84a22e00dffe63, type: 3}
+  m_springHead: {fileID: 21300000, guid: 8be4af85f0c291e4fb4366550e916783, type: 3}
+  m_bankBloom: {fileID: 21300000, guid: c7f9e874a2745c94c986a46ceeab5aaf, type: 3}
+  m_mossStone: {fileID: 21300000, guid: 605d6662e2cb11b46b51acf9bedd7818, type: 3}
+  m_bankReeds: {fileID: 21300000, guid: 9491269d0ca7b904ba36dda738e5a7f4, type: 3}
+  m_waterLily: {fileID: 21300000, guid: bbf35618d30b8cb4282975bdfe64d383, type: 3}
+  m_waterRock: {fileID: 21300000, guid: df0231f378a3d9b49b8de41999f77505, type: 3}
+  m_minnow: {fileID: 21300000, guid: b53a26b567f0bb441af2e6be39ec787a, type: 3}
+  m_traderStall: {fileID: 21300000, guid: d36814f612b8ef649b480bec90fa7a95, type: 3}
+  m_steppingStones: {fileID: 21300000, guid: 133f3662aa3c5a84599fcaca5b2f1311, type: 3}
+  m_fallFrames:
+  - {fileID: 21300000, guid: c3f89036132e40448920f039832c41c0, type: 3}
+  - {fileID: 21300000, guid: 992550d9014023448b8313bc075111c9, type: 3}
+  - {fileID: 21300000, guid: 68746fecc5d16b246983b5b0060dd948, type: 3}
+  - {fileID: 21300000, guid: a905d968fb0e30147a80f859d9ea792b, type: 3}
   m_burrow: {fileID: 2907411543045891864}
   m_floorTile: {fileID: 2800000, guid: cbe2c1fb1b307594393261131b9a1129, type: 3}
   m_wallTile: {fileID: 2800000, guid: 882915a7e11f7f64f99f73a3c756154c, type: 3}

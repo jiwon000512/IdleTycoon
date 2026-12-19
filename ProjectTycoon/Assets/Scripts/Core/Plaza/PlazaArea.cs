@@ -42,6 +42,9 @@ namespace ZooTycoon.Core
         private readonly Cell m_merchantCell;
         // 마지막으로 본 연 가게 수(바뀌면 after 주머니가 열리거나 장식 편집이 열린다). 첫 틱에도 한 번 맞춘다(저장 복원 뒤)
         private int m_openShops = -1;
+        private readonly ShoreInteractable m_home;
+        private readonly ShoreInteractable m_jetty;
+        internal bool FromJetty { get; set; }
 
         public PlazaLayout Layout { get; }
         public BurrowGrid Grid { get; }
@@ -58,6 +61,7 @@ namespace ZooTycoon.Core
         // 설계 64: 석상 · 행상 주머니를 팠나, 장식 편집이 열렸나(decorAfter 가게)
         public bool StatueOpen => Grid.Contains(m_statueCell);
         public bool MerchantOpen => Grid.Contains(m_merchantCell);
+        public bool JettyOpen => Layout.LakeOpen && Grid.Contains(Layout.DoorTo(FishingArea.k_Id).Cell);
         public override bool Editable => ShopOpen(m_config.DecorAfter);
 
         protected override BurrowNav WombatNav => Layout.WombatNav;
@@ -71,13 +75,27 @@ namespace ZooTycoon.Core
         internal override bool IsPassage(Vector2 p)
         {
             return Layout.Doors.Any(door => Vector2.DistanceSquared(p, door.Floor) < 1e-4f) || Vector2.DistanceSquared(p, Layout.StairsFloor) < 1e-4f
-                || Vector2.DistanceSquared(p, Layout.MerchantStall) < 1e-4f;
+                || Vector2.DistanceSquared(p, Layout.MerchantStall) < 1e-4f
+                || (Layout.StreamVillage && (p == Layout.BankExit(-1) || p == Layout.BankExit(1)));
         }
 
         // 설계 25 · 44: 온 곳의 문 앞에 선다
         protected override Vector2 EntranceFrom(WombatArea from)
         {
-            return from == null ? Entrance : DoorOf(from).Floor;
+            bool jetty = FromJetty && from?.Id == FishingArea.k_Id && JettyOpen;
+            FromJetty = false;
+            return jetty ? Layout.Jetty : from == null ? Entrance : DoorOf(from).Floor;
+        }
+
+        internal void SailToFishing()
+        {
+            if (!JettyOpen || !CanLeave)
+            {
+                return;
+            }
+
+            FromJetty = true;
+            Bus.Publish(new Events.Passed(this, FishingArea.k_Id));
         }
         protected override BurrowShape.Result Shape => Layout.Shape;
         // 설계 29: 석상도 길을 막고 겹침 판정에 들지만, 값이 없는 종류라 편집에서 집지 않는다(WombatArea.ThingAt). 주머니를 파기 전엔 없는 것
@@ -102,6 +120,8 @@ namespace ZooTycoon.Core
             Grid = new BurrowGrid(BurrowGrid.Columns(m_config.ShaftCols, m_config.StartRows), m_config.DigBaseCost, m_config.DigCostGrowth,
                 new CellBounds(m_config.ShaftCols + 2, m_config.Rows), bus, Allowed);
             Layout = new PlazaLayout(tables, m_config, Grid.Cells);
+            m_home = new ShoreInteractable(tables.Get<InteractableTable>(ShoreInteractable.k_Home), this);
+            m_jetty = new ShoreInteractable(tables.Get<InteractableTable>(ShoreInteractable.k_Jetty), this);
             m_digs = new DigSet(tables.Get<InteractableTable>(DigInteractable.k_Id), Grid, Layout.Cells.CellRect, this);
 
             foreach (PlazaPocketData pocket in m_config.Pockets)
@@ -247,6 +267,16 @@ namespace ZooTycoon.Core
             Placed.RemoveAll(thing => thing is DigInteractable || thing is DamInteractable);
             m_digs.Sync();
             Placed.AddRange(m_digs.Things.Where(dig => !InShaft(dig.Cell)));
+            if (Layout.LakeOpen && !Placed.Contains(m_home))
+            {
+                Placed.Add(m_home);
+            }
+
+            if (JettyOpen && !Placed.Contains(m_jetty))
+            {
+                Placed.Add(m_jetty);
+            }
+
             int row = Layout.ShaftRows;
 
             if (row >= m_config.Rows)
@@ -282,11 +312,11 @@ namespace ZooTycoon.Core
         }
 
         // 설계 65: 냇물 위에는 장식을 못 놓고 똥도 안 생긴다
-        protected override IEnumerable<NavRect> NoPlace => new[] { Layout.Stream };
+        protected override IEnumerable<NavRect> NoPlace => Layout.LakeOpen ? new[] { Layout.Stream, Layout.Shore, Layout.Lake } : new[] { Layout.Stream };
 
         protected override bool CanPoopAt(Vector2 at)
         {
-            return !Layout.Stream.Contains(at, 0f);
+            return !Layout.InWater(at) && !(Layout.LakeOpen && Layout.Shore.Contains(at, 0f));
         }
 
         // 설계 64: 칸을 팠다 — 굴 · 땅 다시, 석상 · 행상 주머니면 그 사물이 선다

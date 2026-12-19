@@ -173,6 +173,7 @@ namespace ZooTycoon.Core
                     save.Cells = CaptureCells(plaza.Grid);
                     save.MerchantUntil = plaza.Merchant.UntilNext;
                     save.DamHits = plaza.Dam?.Hits ?? 0;
+                    save.FromJetty = plaza.FromJetty;
                     break;
                 case RestaurantArea restaurant:
                     save.Open = restaurant.IsOpen;
@@ -236,6 +237,7 @@ namespace ZooTycoon.Core
                 case PlazaArea plaza:
                     DigCells(plaza.Grid, save.Cells);
                     plaza.RestoreDam(save.DamHits);
+                    plaza.FromJetty = save.FromJetty && plaza.JettyOpen;
                     plaza.Merchant.Restore(save.MerchantUntil);
                     break;
                 case RestaurantArea restaurant:

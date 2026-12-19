@@ -13,7 +13,7 @@ namespace ZooTycoon.World
 {
     // 설계 11 · 설계 18: 굴 밖 광장. 굴 그림은 빵집과 같은 BurrowPainter로 칠하고, 곳으로 가는 문(아치·간판, 빵집은 차양도, 설계 25 · 44)·지상 계단은 Core PlazaLayout이 정한 자리에 놓는다.
     // 장식은 Core PlazaArea.Decor를 객체 키로 맞춘다(놓이면 만들고 옮기면 옮기고 치우면 지운다). 웜뱃이 문 앞에 서면(대상이 문) 그 문이 한 번 튄다
-    public sealed class PlazaView : MonoBehaviour, IAreaView
+    public sealed partial class PlazaView : MonoBehaviour, IAreaView
     {
         // 문 간판 글 = 이것 + 갈 곳 id(빵집은 별 수와 함께)
         private const string k_SignPrefix = "sign_";
@@ -127,13 +127,16 @@ namespace ZooTycoon.World
             {
                 NavRect b = m_plaza.Layout.Bounds;
                 Vector3 origin = transform.position;
-                return new Rect(origin.x + b.XMin - 1f, origin.y + b.YMin - 1f, b.XMax - b.XMin + 2f, b.YMax - b.YMin + 2f);
+                float margin = m_plaza.Layout.LakeOpen ? 0.95f : 0f;
+                return new Rect(origin.x + b.XMin - 1f, origin.y + b.YMin - 1f - margin, b.XMax - b.XMin + 2f, b.YMax - b.YMin + 2f + margin);
             }
         }
 
-        public void Bind(PlazaArea plaza, EventBus bus, FrameCache frames, TableSet tables)
+        public void Bind(PlazaArea plaza, EventBus bus, FrameCache frames, TableSet tables, DailyBoard missions)
         {
             m_plaza = plaza;
+            m_missions = missions;
+            m_tables = tables;
             m_frames = frames;
             PlazaLayout layout = plaza.Layout;
             CellMetrics cells = layout.Cells;
@@ -147,13 +150,12 @@ namespace ZooTycoon.World
             m_waterMask.sprite = m_square;
             m_dam = NewRenderer("Dam", k_DamOrder);
             m_dam.spriteSortPoint = SpriteSortPoint.Pivot;
-            m_flowBottom = layout.Stream.YMin;
+            m_flowBottom = layout.WaterBottom;
             Repaint();
             ShowDam();
 
             float wallBottom = -BurrowShape.k_EntranceFloorTop / BurrowShape.k_PixelsPerUnit;
             m_stairs.localPosition = new Vector3(layout.StairsFloor.X, wallBottom, 0f);
-            m_tables = tables;
 
             // 설계 64: 문 그림은 그 주머니 뒷벽 띠 밑변에
             foreach (PlazaDoor door in layout.Doors)
@@ -182,6 +184,7 @@ namespace ZooTycoon.World
                 bus.Subscribe<Events.Dug>(Bus_Dug),
                 bus.Subscribe<Events.DamStruck>(Bus_DamStruck),
                 bus.Subscribe<Events.AreaChanged>(Bus_AreaChanged),
+                bus.Subscribe<Events.MissionsChanged>(_ => RefreshReward()),
             };
         }
 
@@ -207,25 +210,18 @@ namespace ZooTycoon.World
                 Destroy(old);
             }
 
-            // 설계 65: 냇물 = 굴 바닥 중 냇물 네모 안(나머지는 땅). 보이는 곳은 가리개(SetFlow)가 정한다
-            NavRect s = m_plaza.Layout.Stream;
-            const float far = 1000f;
-            NavRect[] lands =
-            {
-                new NavRect(-far, -far, s.XMin, far), new NavRect(s.XMax, -far, far, far),
-                new NavRect(-far, s.YMax, far, far), new NavRect(-far, -far, far, s.YMin),
-            };
-
+            // 냇물과 호수에 같은 물결을 잇고, 가리개(SetFlow)로 둑 아래가 차오르는 모습을 보인다.
             foreach (Sprite frame in m_waterFrames)
             {
                 Destroy(frame.texture);
                 Destroy(frame);
             }
 
-            m_waterFrames = Array.ConvertAll(WaterPainter.Pixels(shape, lands, new WaterPainter.Textures(m_waterTiles, m_streamFace)),
+            m_waterFrames = Array.ConvertAll(WaterPainter.Pixels(shape, m_plaza.Layout.InWater, new WaterPainter.Textures(m_waterTiles, m_streamFace)),
                 pixels => BurrowPainter.ToSprite(pixels, shape.Width, shape.Height));
             m_water.transform.localPosition = m_burrow.transform.localPosition;
             m_water.sprite = m_waterFrames[0];
+            BuildVillage();
             SetFlow(m_flowBottom);
         }
 
@@ -235,8 +231,15 @@ namespace ZooTycoon.World
             m_flowBottom = bottom;
             NavRect s = m_plaza.Layout.Stream;
             float top = s.YMax + 1f;
+            float width = s.XMax - s.XMin;
+            if (m_plaza.Layout.LakeOpen)
+            {
+                width = m_plaza.Layout.Lake.XMax * 2f;
+                bottom -= 0.12f;
+                ShowLake(bottom);
+            }
             m_waterMask.transform.localPosition = new Vector3(0f, (top + bottom) / 2f, 0f);
-            m_waterMask.transform.localScale = new Vector3(s.XMax - s.XMin + 1f, top - bottom, 1f);
+            m_waterMask.transform.localScale = new Vector3(width + 1f, top - bottom, 1f);
         }
 
         // 둑 그림: 냇물 끝에, 맞은 만큼 작은 그림. 굴길을 다 팠으면 없다
@@ -297,7 +300,7 @@ namespace ZooTycoon.World
         private IEnumerator Flow()
         {
             float from = m_flowBottom;
-            float to = m_plaza.Layout.Stream.YMin;
+            float to = m_plaza.Layout.WaterBottom;
 
             for (float t = 0f; t < k_FlowSeconds; t += Time.deltaTime)
             {
@@ -308,6 +311,12 @@ namespace ZooTycoon.World
             SetFlow(to);
             ShowDam();
 
+            if (m_plaza.Layout.LakeOpen)
+            {
+                Vector3 pool = m_fall.transform.position;
+                StartCoroutine(Fx.Ripple(transform, m_square, pool, 1.35f, k_SplashSeconds, k_SplashCount, k_Splash, k_BankOrder + 1));
+                StartCoroutine(Fx.Bounce(m_homeDoor));
+            }
             if (m_dam.enabled)
             {
                 Vector3 at = m_dam.transform.position + Vector3.up * m_dam.sprite.bounds.size.y;
@@ -326,7 +335,7 @@ namespace ZooTycoon.World
             StopCoroutine(m_strike);
             m_strike = null;
             m_dam.transform.localScale = Vector3.one;
-            SetFlow(m_plaza.Layout.Stream.YMin);
+            SetFlow(m_plaza.Layout.WaterBottom);
             Repaint();
             ShowDam();
         }
@@ -349,7 +358,7 @@ namespace ZooTycoon.World
             Repaint();
             if (shaft)
             {
-                SetFlow(m_plaza.Layout.Stream.YMin);
+                SetFlow(m_plaza.Layout.WaterBottom);
                 ShowDam();
             }
             else
@@ -456,6 +465,14 @@ namespace ZooTycoon.World
             }
 
             m_poopViews.Dispose();
+            foreach (Sprite frame in m_waterFrames)
+            {
+                Destroy(frame.texture);
+                Destroy(frame);
+            }
+            Destroy(m_burrow.sprite.texture);
+            Destroy(m_burrow.sprite);
+            Destroy(m_square);
         }
 
         // 설계 47: 닫힌 가게 문 앞 표식(빵집 별이 모자라면 「★n 필요」, 닿았으면 「열기 값」). 열리면 지우고 아치를 밝힌다
@@ -589,6 +606,15 @@ namespace ZooTycoon.World
                 tag.Bounce();
             }
 
+            if (e.Area == m_plaza && m_plaza.Target is ShoreInteractable shore)
+            {
+                Transform landmark = shore.IsHome ? m_homeDoor : m_jettyDeck;
+                if (landmark != null)
+                {
+                    StartCoroutine(Fx.Bounce(landmark));
+                }
+            }
+
             if (e.Area == m_plaza && m_plaza.Target is StatueInteractable)
             {
                 StartCoroutine(Fx.Bounce(m_statue));
@@ -622,6 +648,7 @@ namespace ZooTycoon.World
             }
 
             SyncGateTags();
+            AnimateVillage();
 
             if (m_waterFrames.Length > 0)
             {

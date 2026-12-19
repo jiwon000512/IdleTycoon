@@ -14,6 +14,7 @@ namespace ZooTycoon.Core
             Spot,
             Door,
             Stairs,
+            Bank,
             Stall,
         }
 
@@ -27,6 +28,9 @@ namespace ZooTycoon.Core
         // 점원 그림: 문으로 돌아가라 · 계단으로 나가라(톡 뛰는 중에 받으면 Next가 처리)
         private bool m_returnHome;
         private bool m_dismissed;
+        private readonly float m_landingY;
+        private readonly int m_bank;
+        private bool m_landing;
 
         public PlazaArea Plaza { get; }
         protected override WombatArea Area => Plaza;
@@ -35,6 +39,8 @@ namespace ZooTycoon.Core
         // 설계 31: 행상이 좌판 뒤 자리에 섰다
         public bool AtStall { get; private set; }
         public bool IsMerchant => m_stall != null;
+        public bool ArrivesByBoat => m_bank != 0;
+        public bool Sailing { get; private set; }
         private readonly Vector2? m_stall;
         // 들어가는 문(손님은 가는 가게의 문, 점원 그림은 그 점원이 사는 곳의 문)
         private readonly Vector2 m_doorFloor;
@@ -64,6 +70,25 @@ namespace ZooTycoon.Core
             if (stall.HasValue)
             {
                 Bubble.Show(BubbleTable.k_Note);
+            }
+
+            // 계단에서 새로 오는 손님과 행상만 탄다. 가게에서 나온 손님과 점원은 원래 문 앞에서 걷는다.
+            PlazaLayout layout = plaza.Layout;
+            if (layout.StreamVillage && inside == layout.StairsInside && layout.Stream.YMax - layout.Stream.YMin > 1f)
+            {
+                Vector2 destination = stall ?? m_doorFloor;
+                if (!stall.HasValue && !plaza.Grid.Contains(door.Cell))
+                {
+                    PlazaDoor farm = layout.DoorTo(FarmArea.k_Id);
+                    if (farm != null && plaza.Grid.Contains(farm.Cell))
+                    {
+                        destination = farm.Floor;
+                    }
+                }
+
+                m_bank = Math.Sign(destination.X);
+                m_landingY = layout.LandingY(destination);
+                floor = new Vector2(0f, layout.Stream.YMax);
             }
 
             StartHop(VisitorPhase.Entering, inside, floor);
@@ -148,7 +173,20 @@ namespace ZooTycoon.Core
                     Plaza.Rumor(this);
                 }
 
-                Next();
+                if (ArrivesByBoat)
+                {
+                    Sailing = true;
+                }
+                else
+                {
+                    Next();
+                }
+                return true;
+            }
+
+            if (Sailing || m_landing)
+            {
+                Sail(dt);
                 return true;
             }
 
@@ -183,12 +221,50 @@ namespace ZooTycoon.Core
 
         // 다음 갈 곳: 들를 곳이 남았으면 빈 들를 곳, 아니면 빵집(자리가 있을 때) 또는 계단.
         // 설계 37: 들를 곳은 똥 둘레를 피해 가고(닿을 수 없으면 건너뛴다), 문 · 계단 · 좌판은 둘레를 무시하고 지나간다(광장이 멈추지 않게)
+        // 물길에서는 보행자의 우회 경로를 타지 않는다. 열린 줄 끝을 넘지 않고 나루에서 걸음으로 이어진다.
+        private void Sail(double dt)
+        {
+            float step = (float)(WalkSpeed * dt);
+            if (Sailing)
+            {
+                float y = Math.Max(m_landingY, Position.Y - step);
+                Mover.Place(new Vector2(0f, y));
+                if (y > m_landingY)
+                {
+                    return;
+                }
+
+                Sailing = false;
+                m_landing = true;
+            }
+
+            float edge = Plaza.Layout.Stream.XMax;
+            // 기존 저장의 화분이나 새 장식이 하선 자리를 차지하면 현재 물길에서 보행 경로를 찾는다.
+            if (!Plaza.Layout.Nav.IsWalkable(new Vector2(m_bank * edge, m_landingY)))
+            {
+                Lift = 0f;
+                m_landing = false;
+                Next();
+                return;
+            }
+
+            float x = Math.Min(edge, Math.Abs(Position.X) + step);
+            Mover.Facing = m_bank < 0 ? Facing.Left : Facing.Right;
+            Mover.Place(new Vector2(m_bank * x, m_landingY));
+            Lift = 0.16f * (float)Math.Sin(Math.PI * x / edge);
+            if (x >= edge)
+            {
+                Lift = 0f;
+                m_landing = false;
+                Next();
+            }
+        }
+
         private void Next()
         {
             if (m_dismissed)
             {
-                m_heading = Goal.Stairs;
-                Mover.WalkTo(Plaza.Layout.Nav, Plaza.Layout.StairsFloor, Facing.Up, true);
+                LeaveByBank();
                 return;
             }
 
@@ -234,6 +310,27 @@ namespace ZooTycoon.Core
             }
 
             m_wantsShop = false;
+            LeaveByBank();
+        }
+
+        private void LeaveByBank()
+        {
+            PlazaLayout layout = Plaza.Layout;
+            if (layout.StreamVillage && Position.Y < layout.Stream.YMax && Position.X != 0f)
+            {
+                Vector2 bank = layout.BankExit(Math.Sign(Position.X));
+                if (layout.Nav.IsWalkable(bank) && Mover.WalkTo(layout.Nav, bank, Facing.Up))
+                {
+                    m_heading = Goal.Bank;
+                    return;
+                }
+            }
+
+            ToStairs();
+        }
+
+        private void ToStairs()
+        {
             m_heading = Goal.Stairs;
             Mover.WalkTo(Plaza.Layout.Nav, Plaza.Layout.StairsFloor, Facing.Up, true);
         }
@@ -254,6 +351,9 @@ namespace ZooTycoon.Core
                         Bubble.Show(BubbleTable.k_Heart);
                     }
 
+                    break;
+                case Goal.Bank:
+                    ToStairs();
                     break;
                 case Goal.Stall:
                     AtStall = true;

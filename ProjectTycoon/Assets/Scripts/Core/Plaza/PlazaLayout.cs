@@ -37,6 +37,44 @@ namespace ZooTycoon.Core
         // 설계 65 냇물 마을: 굴길 칸이 다 파인 줄 수(입구 줄부터 이어서) · 굴길 가운데 냇물(샘 ~ 그 줄들의 끝). 얕아서 걷는 땅 그대로다
         public int ShaftRows { get; private set; }
         public NavRect Stream { get; private set; }
+        public bool StreamVillage => m_config.StreamVillage;
+        public bool LakeOpen => StreamVillage && ShaftRows == m_config.Rows;
+        public NavRect Shore { get; private set; }
+        public NavRect Lake { get; private set; }
+        public float WaterBottom => LakeOpen ? Lake.YMin : Stream.YMin;
+        public Vector2 Home { get; private set; }
+        public Vector2 Jetty { get; private set; }
+
+        // 올라가는 손님은 배가 내려오는 샘 한가운데를 피한다.
+        internal Vector2 BankExit(int side)
+        {
+            return new Vector2(side * (Stream.XMax + 0.55f), StairsFloor.Y - 0.15f);
+        }
+
+        // 배는 물이 열린 마지막 줄까지만 내려온다.
+        public float LandingY(Vector2 destination)
+        {
+            float end = Stream.YMin + 0.75f;
+            return System.Math.Clamp(destination.Y, end, System.Math.Max(end, Stream.YMax - 0.8f));
+        }
+
+        public bool InWater(Vector2 p)
+        {
+            if (Stream.Contains(p, 0f))
+            {
+                return true;
+            }
+
+            if (!LakeOpen || !Lake.Contains(p, 0f))
+            {
+                return false;
+            }
+
+            float x = p.X / Lake.XMax;
+            float y = (2f * p.Y - Lake.YMin - Lake.YMax) / (Lake.YMax - Lake.YMin);
+            return x * x + y * y < 1f;
+        }
+
         // 굴 그림이 차지하는 네모(유닛). 카메라 범위
         public NavRect Bounds
         {
@@ -98,7 +136,6 @@ namespace ZooTycoon.Core
         // 판 칸으로 굴을 만들고, 장식 · 석상 바닥을 막고, 들를 곳은 격자에 붙이되 걷는 땅이 아니면 뺀다(장식이 벽에 붙어 있을 때)
         public void Rebuild(IReadOnlyCollection<Cell> cells, IEnumerable<IPlaced> decor)
         {
-            Shape = Cells.Build(cells);
             int first = -m_config.ShaftCols / 2;
             int rows = 0;
 
@@ -111,6 +148,20 @@ namespace ZooTycoon.Core
             float half = (float)m_config.StreamWidth / 2f;
             Stream = new NavRect(-half, -Cells.RowTop(rows), half, StairsFloor.Y - k_SpringDrop);
             List<NavRect> blocked = new List<NavRect>();
+
+            // 마지막 둑 아래는 기존 칸 수·파기 값·저장에 영향을 주지 않는 별도 마당이다.
+            if (LakeOpen)
+            {
+                float bank = Cells.CellWidth * (m_config.ShaftCols / 2);
+                float bottom = Stream.YMin - Cells.CellHeight * m_config.ShoreRows;
+                Shore = new NavRect(-bank, bottom, bank, Stream.YMin);
+                Lake = new NavRect(-bank * 0.68f, bottom + 1.95f, bank * 0.68f, Stream.YMin + 0.12f);
+                Home = new Vector2(bank * 0.43f, bottom + 1.0f);
+                Jetty = new Vector2(-bank * 0.48f, bottom + 1.98f);
+                blocked.Add(new NavRect(Home.X - 0.94f, Home.Y + 0.04f, Home.X + 0.94f, Home.Y + 0.78f));
+            }
+
+            Shape = Cells.Build(cells, LakeOpen ? Shore : (NavRect?)null);
 
             foreach (IPlaced placed in decor)
             {

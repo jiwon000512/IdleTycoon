@@ -87,6 +87,11 @@ namespace ZooTycoon.World
 
             VisitorView unit = Instantiate(m_prefab, transform);
             unit.Initialize(e.Visitor, m_frames, transform);
+            if (e.Visitor.ArrivesByBoat)
+            {
+                m_view.Board(unit, e.Visitor);
+            }
+
             m_units[e.Visitor] = unit;
         }
 

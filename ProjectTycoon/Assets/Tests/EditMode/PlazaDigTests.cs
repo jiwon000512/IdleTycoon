@@ -186,6 +186,207 @@ namespace ZooTycoon.Tests
             Assert.That(entered, Is.GreaterThan(0));
         }
 
+        private static TestGame Village(bool open = false)
+        {
+            var tables = TestTables.Load();
+            tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).StreamVillage = true;
+            return new TestGame(tables, openPlaza: open);
+        }
+
+        [Test]
+        public void LandingBlockedByDecoration_UsesWalkablePath()
+        {
+            TestGame game = Village(true);
+            // 구경 시간과 무관하게 하선한 자리부터 빵집 입장까지 확인한다.
+            Config(game).VisitsMin = 0;
+            Config(game).VisitsMax = 0;
+            Config(game).BrowseChance = 0d;
+            game.State.AddCoins(10000d);
+            PlazaArea plaza = game.Mall.Plaza;
+            Assert.That(plaza.TryBuy("plant_pot", new Vector2(-1f, -5.2f)), Is.True);
+            Vector2 landing = new Vector2(plaza.Layout.Stream.XMin, plaza.BakeryDoor.Floor.Y);
+            Assert.That(plaza.Layout.Nav.IsWalkable(landing), Is.False);
+            game.Mall.Tick(k_Dt);
+            PlazaVisitor visitor = plaza.Visitors.First();
+            bool sailed = false;
+            for (int i = 0; i < 600 && plaza.Visitors.Contains(visitor); i++)
+            {
+                game.Mall.Tick(k_Dt);
+                sailed |= visitor.Sailing;
+                if (sailed && !visitor.Sailing && !visitor.Hopping)
+                {
+                    Assert.That(Vector2.Distance(visitor.Position, landing), Is.GreaterThan(0.2f));
+                }
+            }
+
+            Assert.That(sailed, Is.True);
+            Assert.That(plaza.Visitors, Has.No.Member(visitor));
+            Assert.That(game.Bakery.Visitors.Any(customer => customer.Look == visitor.Look), Is.True);
+        }
+
+        [Test]
+        public void Visitors_SailOnlyFromTheSpring_AndKeepTheirCourseDuringADig()
+        {
+            TestGame game = Village();
+            PlazaArea plaza = game.Mall.Plaza;
+            game.Mall.StartNew();
+            game.Mall.Tick(k_Dt);
+            PlazaVisitor first = plaza.Visitors.First();
+            for (int i = 0; i < 100 && first.Hopping; i++)
+            {
+                game.Mall.Tick(k_Dt);
+            }
+
+            Assert.That(first.Sailing, Is.True);
+            float y = first.Position.Y;
+            Assert.That(y, Is.EqualTo(plaza.Layout.Stream.YMax).Within(0.01f));
+            float end = plaza.Layout.Stream.YMin;
+            DigTo(game, Pocket(game, PlazaPocketData.k_Door, BakeryArea.k_Id));
+            game.Mall.Tick(k_Dt);
+            Assert.That(first.Position.Y, Is.LessThan(y));
+            Assert.That(first.Position.X, Is.Zero);
+            Assert.That(first.Position.Y, Is.GreaterThan(y - 0.1f));
+
+            for (int i = 0; i < 100 && first.Sailing; i++)
+            {
+                game.Mall.Tick(k_Dt);
+            }
+
+            Assert.That(first.Sailing, Is.False);
+            Assert.That(first.Position.Y, Is.GreaterThan(end));
+            game.Bakery.Admit(first.Look);
+            game.Bus.Publish(new Events.BakeryVisitorLeft(game.Bakery.Visitors.Last()));
+            Assert.That(plaza.Visitors.Last().ArrivesByBoat, Is.False);
+        }
+
+        [Test]
+        public void Merchant_SailsToLastLanding_AndOpensOnlyAtStall()
+        {
+            TestGame game = Village(true);
+            PlazaArea plaza = game.Mall.Plaza;
+            RelicMerchant merchant = plaza.Merchant;
+            merchant.Summon();
+            bool sailed = false;
+            for (int i = 0; i < 1000 && !merchant.IsOpen; i++)
+            {
+                game.Mall.Tick(k_Dt);
+                if (merchant.Figure != null && merchant.Figure.Sailing)
+                {
+                    sailed = true;
+                    Assert.That(merchant.IsOpen, Is.False);
+                }
+            }
+
+            Assert.That(sailed, Is.True);
+            Assert.That(merchant.IsOpen, Is.True);
+            Assert.That(merchant.Figure.AtStall, Is.True);
+            Assert.That(merchant.Figure.Sailing, Is.False);
+            Assert.That(merchant.Figure.Position, Is.EqualTo(plaza.Layout.MerchantStall));
+            Assert.That(merchant.OpenLeft, Is.EqualTo(Config(game).MerchantStay));
+        }
+
+        [Test]
+        public void LastDam_UnlocksShoreAndHome_WithoutExtraCellsOrRewards()
+        {
+            TestGame game = Village();
+            game.State.AddCoins(10000d);
+            game.Mall.StartNew();
+            PlazaArea plaza = game.Mall.Plaza;
+            DigTo(game, Pocket(game, PlazaPocketData.k_Door, RestaurantArea.k_Id));
+            Assert.That(plaza.Layout.LakeOpen, Is.False);
+            Assert.That(plaza.Things.OfType<ShoreInteractable>(), Is.Empty);
+            int before = plaza.Grid.Cells.Count;
+            StandAtDam(game);
+            for (int i = 0; i < Config(game).DamHits; i++)
+            {
+                Assert.That(plaza.TryInteract(), Is.True);
+                Rest(game);
+            }
+
+            Assert.That(plaza.Dam, Is.Null);
+            Assert.That(plaza.Grid.Cells.Count, Is.EqualTo(before + Config(game).ShaftCols));
+            Assert.That(plaza.Layout.LakeOpen, Is.True);
+            Assert.That(plaza.Layout.InWater(new Vector2(0f, plaza.Layout.Stream.YMin - 1f)), Is.True);
+            Assert.That(plaza.Layout.InWater(plaza.Layout.Home), Is.False);
+            Vector2 lip = new Vector2(0.75f, plaza.Layout.Stream.YMin + 0.02f);
+            Assert.That(plaza.Layout.InWater(lip), Is.True);
+            Assert.That(plaza.TryDropPoop(lip), Is.False);
+            Assert.That(plaza.Layout.WombatNav.IsWalkable(plaza.Layout.Home - Vector2.UnitY * 0.45f), Is.True);
+            Assert.That(plaza.JettyOpen, Is.False);
+            Assert.That(plaza.Things.OfType<ShoreInteractable>().Single().IsHome, Is.True);
+
+            int opened = 0;
+            game.Bus.Subscribe<Events.HomeOpened>(_ => opened++);
+            game.Mall.Wombat.Mover.Place(plaza.Layout.Home - Vector2.UnitY * 0.45f);
+            game.Mall.Tick(k_Dt);
+            double coins = game.State.Coins;
+            Assert.That(opened, Is.Zero);
+            Assert.That(plaza.TargetAction.Id, Is.EqualTo(ActionTable.k_CheckMissions));
+            Assert.That(plaza.TryInteract(), Is.True);
+            Assert.That(opened, Is.EqualTo(1));
+            Assert.That(game.State.Coins, Is.EqualTo(coins));
+        }
+
+        [Test]
+        public void Jetty_RequiresFishingPocket_AndReturnsToSameLanding()
+        {
+            TestGame game = Village();
+            PlazaArea plaza = game.Mall.Plaza;
+            game.Mall.StartNew();
+            while (plaza.Dam != null)
+            {
+                Burst(plaza);
+            }
+
+            game.Mall.Wombat.Mover.Place(plaza.Layout.Jetty);
+            game.Mall.Tick(k_Dt);
+            Assert.That(plaza.JettyOpen, Is.False);
+            Assert.That(plaza.Target, Is.Not.InstanceOf<ShoreInteractable>());
+            plaza.Grid.Dig(plaza.Layout.DoorTo(FishingArea.k_Id).Cell);
+            game.Mall.Tick(k_Dt);
+            Assert.That(plaza.JettyOpen, Is.True);
+            Assert.That(game.Mall.Active, Is.SameAs(plaza));
+            Assert.That(plaza.TargetAction.Id, Is.EqualTo(ActionTable.k_VisitFishing));
+            Assert.That(plaza.TryInteract(), Is.True);
+            Assert.That(game.Mall.Active, Is.SameAs(game.Mall.Fishing));
+
+            TestGame loaded = Village();
+            string json = JsonConvert.SerializeObject(GameSave.Capture(game.State, game.Mall));
+            GameSave.Apply(JsonConvert.DeserializeObject<SaveData>(json), loaded.State, loaded.Mall, loaded.Tables);
+            Assert.That(loaded.Mall.Active, Is.SameAs(loaded.Mall.Fishing));
+            loaded.Bus.Publish(new Events.Passed(loaded.Mall.Fishing, PlazaArea.k_Id));
+            Assert.That(loaded.Mall.Wombat.Mover.Position, Is.EqualTo(plaza.Layout.Jetty));
+
+            game.Bus.Publish(new Events.Passed(game.Mall.Fishing, PlazaArea.k_Id));
+            Assert.That(game.Mall.Wombat.Mover.Position, Is.EqualTo(plaza.Layout.Jetty));
+            game.Bus.Publish(new Events.Passed(plaza, FishingArea.k_Id));
+            game.Bus.Publish(new Events.Passed(game.Mall.Fishing, PlazaArea.k_Id));
+            Assert.That(game.Mall.Wombat.Mover.Position, Is.EqualTo(plaza.Layout.DoorTo(FishingArea.k_Id).Floor));
+        }
+
+        [Test]
+        public void SameSave_SupportsPreviousPlaza_AndReopensVillage()
+        {
+            TestGame game = Village(true);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            var tables = TestTables.Load();
+            tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).StreamVillage = false;
+            TestGame previous = new TestGame(tables, openPlaza: false);
+            GameSave.Apply(save, previous.State, previous.Mall, tables);
+            PlazaArea plaza = previous.Mall.Plaza;
+            previous.Mall.Tick(k_Dt);
+            Assert.That(plaza.Layout.LakeOpen, Is.False);
+            Assert.That(plaza.Things.OfType<ShoreInteractable>(), Is.Empty);
+            Assert.That(plaza.Visitors.First().ArrivesByBoat, Is.False);
+            Assert.That(plaza.Grid.Cells, Is.EquivalentTo(game.Mall.Plaza.Grid.Cells));
+
+            TestGame loaded = Village();
+            GameSave.Apply(GameSave.Capture(previous.State, previous.Mall), loaded.State, loaded.Mall, loaded.Tables);
+            Assert.That(loaded.Mall.Plaza.Layout.LakeOpen, Is.True);
+            Assert.That(loaded.Mall.Plaza.JettyOpen, Is.True);
+            Assert.That(loaded.Mall.Plaza.Things.OfType<ShoreInteractable>().Count(), Is.EqualTo(2));
+        }
+
         // 저장은 판 칸을 지키고, 불러오면 석상 · 행상 주머니가 그대로 열려 있다
         [Test]
         public void Save_KeepsPlazaCells()

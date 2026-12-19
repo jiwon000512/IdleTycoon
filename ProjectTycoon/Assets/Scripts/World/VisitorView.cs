@@ -59,6 +59,9 @@ namespace ZooTycoon.World
         [SerializeField] private float m_fidgetFrameSeconds = 0.08f;
 
         private Visitor m_walker;
+        private PlazaVisitor m_passenger;
+        private SpriteRenderer m_boat;
+        private SpriteRenderer[] m_wake;
         private Transform m_origin;
         private Sprite[] m_frontIdle;
         private Sprite[] m_frontMove;
@@ -133,6 +136,56 @@ namespace ZooTycoon.World
         }
 
         // 설계 22: 머리 위 글자 말풍선을 seconds 동안. 이모지 말풍선은 그동안 숨긴다
+        // 배와 물거품은 한 손님당 한 번만 만들고 하선하면 숨긴다.
+        public void Board(PlazaVisitor passenger, Sprite boat, Sprite square)
+        {
+            m_passenger = passenger;
+            m_boat = new GameObject("Boat").AddComponent<SpriteRenderer>();
+            m_boat.sprite = boat;
+            m_boat.sortingOrder = -1;
+            m_boat.transform.SetParent(transform, false);
+            m_boat.transform.localPosition = Vector3.down * (passenger.IsMerchant ? 0.275f : 0.25f);
+            m_wake = new SpriteRenderer[6];
+            for (int i = 0; i < m_wake.Length; i++)
+            {
+                SpriteRenderer foam = new GameObject("Wake").AddComponent<SpriteRenderer>();
+                foam.transform.SetParent(m_boat.transform, false);
+                foam.sprite = square;
+                foam.sortingOrder = -2;
+                m_wake[i] = foam;
+            }
+
+            m_boat.gameObject.SetActive(false);
+        }
+
+        private Vector3 BoatOffset()
+        {
+            bool sailing = m_passenger.Sailing;
+            if (sailing != m_boat.gameObject.activeSelf)
+            {
+                m_boat.gameObject.SetActive(sailing);
+                m_shadowRenderer.enabled = !sailing;
+            }
+
+            if (!sailing)
+            {
+                return Vector3.zero;
+            }
+
+            float time = Time.time + m_passenger.Id;
+            for (int i = 0; i < m_wake.Length; i++)
+            {
+                float t = Mathf.Repeat(time * 2f + i / 6f, 1f);
+                float side = i % 2 == 0 ? 1f : -1f;
+                SpriteRenderer foam = m_wake[i];
+                foam.transform.localPosition = new Vector3(side * (0.38f + 0.2f * t), 0.16f + t * 0.85f, 0f);
+                foam.transform.localScale = new Vector3(t < 0.5f ? 0.1f : 0.05f, 0.025f, 1f);
+                foam.color = new Color(0.8f, 1f, 0.98f, 1f - t);
+            }
+
+            return Vector3.up * (Mathf.Round(Mathf.Sin(time * 7f) * 1.5f) * k_Cell);
+        }
+
         public void Say(string text, float seconds)
         {
             if (m_saying != null)
@@ -211,6 +264,11 @@ namespace ZooTycoon.World
                 float t = (float)m_walker.HopProgress;
                 position.y += Mathf.Sin(t * Mathf.PI) * m_hopHeight;
                 alpha = phase == VisitorPhase.Entering ? t : 1f - t;
+            }
+
+            if (m_boat != null)
+            {
+                position += BoatOffset();
             }
 
             transform.position = position;

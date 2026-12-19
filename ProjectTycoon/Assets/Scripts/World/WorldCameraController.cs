@@ -28,6 +28,7 @@ namespace ZooTycoon.World
 
         private Camera m_camera;
         private Transform m_target;
+        private Func<Vector2, Vector2> m_framing;
         private Rect m_bounds;
         private Vector2 m_velocity;
         private bool m_following = true;
@@ -57,9 +58,10 @@ namespace ZooTycoon.World
             }
         }
 
-        public void Follow(Transform target, Rect bounds)
+        public void Follow(Transform target, Rect bounds, Func<Vector2, Vector2> framing = null)
         {
             m_target = target;
+            m_framing = framing;
             m_bounds = bounds;
             m_spotLeft = 0f;
             Apply(Clamp(Frame(target.position)));
@@ -124,7 +126,8 @@ namespace ZooTycoon.World
         // 따라가는 것을 버튼 줄이 덮지 않는 폭의 가운데에 둔다(카메라를 버튼 줄 반 폭만큼 오른쪽으로)
         private Vector2 Frame(Vector2 at)
         {
-            return at + new Vector2(m_camera.orthographicSize * m_camera.aspect * m_rightInset, 0f);
+            Vector2 frame = at + new Vector2(m_camera.orthographicSize * m_camera.aspect * m_rightInset, 0f);
+            return m_framing != null && m_spotLeft <= 0f ? m_framing(frame) : frame;
         }
 
         private Vector2 Clamp(Vector2 focus)

@@ -23,6 +23,7 @@ namespace ZooTycoon.UI
         private readonly DailyBoard m_board;
         private readonly TableSet m_tables;
         private readonly IDisposable m_changed;
+        private readonly IDisposable m_home;
         private IReadOnlyList<MissionChestTable> m_chests = new List<MissionChestTable>();
 
         public MissionPresenter(MissionView view, DailyBoard board, EventBus bus, TableSet tables)
@@ -32,6 +33,7 @@ namespace ZooTycoon.UI
             m_tables = tables;
             m_view.SetTitle(tables.Text(k_Title), tables.Text(k_Empty), () => tables.Format(k_Reset, BigNumberFormatter.Clock(board.SecondsLeft)));
             m_changed = bus.Subscribe<Events.MissionsChanged>(_ => Refresh());
+            m_home = bus.Subscribe<Events.HomeOpened>(_ => View_OpenClicked());
             m_view.OpenClicked += View_OpenClicked;
             m_view.CloseRequested += m_view.Close;
             m_view.ClaimClicked += View_ClaimClicked;
@@ -42,6 +44,7 @@ namespace ZooTycoon.UI
         public void Dispose()
         {
             m_changed.Dispose();
+            m_home.Dispose();
             m_view.OpenClicked -= View_OpenClicked;
             m_view.CloseRequested -= m_view.Close;
             m_view.ClaimClicked -= View_ClaimClicked;
