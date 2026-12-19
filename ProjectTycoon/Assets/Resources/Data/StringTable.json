@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 73,
+  "version": 74,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -76,7 +76,8 @@
     "version 70 (2026-12-19): 설계 68 온천섬·등불섬의 수면 표식, 황금 비단잉어와 명물 회, 유물 조각, 낚시 알바",
     "version 71 (2026-12-19): 설계 69 빵집 매니저 승진과 동료 복귀",
     "version 72 (2026-12-19): 설계 70 가방의 낚시 도감과 개인 기록",
-    "version 73 (2026-12-19): 설계 71~74 손낚시 강화, 도마 점원과 횟집 평가, 배치 점수와 설정"
+    "version 73 (2026-12-19): 설계 71~74 손낚시 강화, 도마 점원과 횟집 평가, 배치 점수와 설정",
+    "version 74 (2026-12-19): 설계 77 여섯 이웃의 집 앞 소원과 도감 진행 표시"
   ],
   "rows": [
     {
@@ -1824,6 +1825,28 @@
     {"id":"neighbor_mist","ko":"안개"},
     {"id":"loc_village","ko":"냇물 마을"},
     {"id":"loc_hill","ko":"솔바람 산"},
+    {"id":"v_wishes","ko":"이룬 소원  {0}/{1}"},
+    {"id":"v_give","ko":"선물하기"},
+    {"id":"v_given","ko":"소원 달성"},
+    {"id":"v_wait_gift","ko":"소원 있음"},
+    {"id":"neighbor_cloud_gift","ko":"빵 입간판"},
+    {"id":"neighbor_cloud_wish","ko":"오늘 구운 빵을 적을래."},
+    {"id":"neighbor_cloud_thanks","ko":"오늘은 따끈한 밀빵이야!"},
+    {"id":"neighbor_moss_gift","ko":"꽃 화분"},
+    {"id":"neighbor_moss_wish","ko":"꽃에 물을 주고 싶어."},
+    {"id":"neighbor_moss_thanks","ko":"새잎이 벌써 두 장이야!"},
+    {"id":"neighbor_pebble_gift","ko":"통나무 벤치"},
+    {"id":"neighbor_pebble_wish","ko":"앉아서 노을 보고 싶어."},
+    {"id":"neighbor_pebble_thanks","ko":"오늘은 같이 앉을래?"},
+    {"id":"neighbor_dew_gift","ko":"철제 벤치"},
+    {"id":"neighbor_dew_wish","ko":"친구랑 나란히 앉을래."},
+    {"id":"neighbor_dew_thanks","ko":"친구가 자주 놀러 와!"},
+    {"id":"neighbor_acorn_gift","ko":"곡식 자루"},
+    {"id":"neighbor_acorn_wish","ko":"참새 줄 곡식이 필요해."},
+    {"id":"neighbor_acorn_thanks","ko":"참새가 한 마리 더 왔어!"},
+    {"id":"neighbor_mist_gift","ko":"낚시 양동이"},
+    {"id":"neighbor_mist_wish","ko":"낚시 양동이가 필요해."},
+    {"id":"neighbor_mist_thanks","ko":"내일 같이 낚시 가자!"},
     {"id":"v_book","ko":"주민 도감  {0}/{1}"},
     {"id":"v_book_page","ko":"{0} / 2"},
     {"id":"v_next","ko":"다음 쪽"},

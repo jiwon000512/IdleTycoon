@@ -102,6 +102,14 @@ namespace ZooTycoon.Data
                     errors.Add("VillageTable neighbors 주민 수와 이름·외형·메뉴·특기·일머리를 확인하세요.");
                 }
 
+                HashSet<string> gifts = new HashSet<string>();
+                if (row.Neighbors != null && row.Neighbors.Any(n => n == null || string.IsNullOrWhiteSpace(n.WishSprite)
+                    || !gifts.Add(n.WishSprite) || !double.IsFinite(n.WishCost)
+                    || n.WishCost <= 0d || !labels.Contains(n.Id + "_gift") || !labels.Contains(n.Id + "_wish") || !labels.Contains(n.Id + "_thanks")))
+                {
+                    errors.Add("VillageTable wish 주민마다 서로 다른 소품 그림, 유한한 양수 비용, 선물 이름과 소원·감사 문구가 필요합니다.");
+                }
+
                 if (row.Lots?.Count != capacity || row.Lots.Any(l => l == null || l.Cost < 0 || l.Stars < 0
                     || !tables.GetAll<StarMilestoneTable>().Any(s => s.Shop == BakeryArea.k_Id && s.Star == l.Stars))
                     || row.Lots[0].Cost != 0d || row.Lots[0].Stars != 0 || row.Lots[0].Restaurant
@@ -245,9 +253,11 @@ namespace ZooTycoon.Data
 
                 if (config.RequestAfterPaydays < 1 || config.RequestSeconds <= 0d || config.RequestSkill < 0 || config.RequestSulk < 1d
                     || config.OfflineIdleChanceMax <= 0d || config.OfflineIdleChanceMax > 1d
-                    || config.OfflineIdleGraceSeconds < 0d || config.OfflineIdleRampSeconds <= 0d)
+                    || config.OfflineIdleGraceSeconds < 0d || config.OfflineIdleRampSeconds <= 0d
+                    || !double.IsFinite(config.OfflineCareSeconds) || config.OfflineCareSeconds <= 0d
+                    || !(config.OfflineCounterGraceSeconds >= 0d && config.OfflineCounterGraceSeconds <= config.OfflineIdleGraceSeconds))
                 {
-                    errors.Add($"ClerkConfigTable '{config.Id}': requestAfterPaydays ≥ 1, requestSeconds > 0, requestSkill ≥ 0, requestSulk ≥ 1, 0 < offlineIdleChanceMax ≤ 1, offlineIdleGraceSeconds ≥ 0, offlineIdleRampSeconds > 0이어야 한다.");
+                    errors.Add($"ClerkConfigTable '{config.Id}': requestAfterPaydays ≥ 1, requestSeconds > 0, requestSkill ≥ 0, requestSulk ≥ 1, 0 < offlineIdleChanceMax ≤ 1, offlineIdleGraceSeconds ≥ 0, offlineIdleRampSeconds > 0, offlineCareSeconds > 0, 0 ≤ offlineCounterGraceSeconds ≤ offlineIdleGraceSeconds이어야 한다.");
                 }
 
                 if (config.StrollRadius <= 0d || config.StrollChance < 0d || config.OutingChance < 0d || config.ChatChance < 0d
@@ -634,7 +644,7 @@ namespace ZooTycoon.Data
             {
                 "bag_settings", "music_volume", "effects_volume", "phone_vibration", "vibration_on", "vibration_off",
                 "clerk_tab_restaurant", "eval_restaurant", "eval_max", "news_restaurant", "judge_fresh", "offline_dishes",
-                "rod_level", "rod_reel", "rod_wait", "rod_cost", "rod_need", "rod_max", "rod_locked", "rod_busy", "rod_coin",
+                "rod_level", "rod_reel", "rod_wait", "rod_cost", "rod_need", "rod_max", "rod_locked", "rod_busy", "v_give", "v_given", "v_wait_gift", "v_wishes", "rod_coin",
                 "layout_total", "layout_decor", "layout_route", "layout_tip", "layout_locked",
                 "quest_wait_queue", "quest_wait_plots", "quest_wait_ovens",
             }, errors);

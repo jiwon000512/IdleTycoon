@@ -56,6 +56,10 @@ namespace ZooTycoon.Core
                 int placed = shelf.Put(bread, worker.Hands.Count);
                 worker.Hands.Remove(placed, shelf);
                 shelf.Area.Bus.Publish(new Events.Stocked(shelf, bread, placed));
+                if (worker == shelf.Area.Wombat.Worker)
+                {
+                    shelf.Area.Bus.Publish(new Events.OwnerWorked());
+                }
             }
         }
 
@@ -80,6 +84,7 @@ namespace ZooTycoon.Core
             public override void Do(Worker worker, Interactable target)
             {
                 ((CounterInteractable)target).Serve();
+                target.Area.Bus.Publish(new Events.OwnerWorked());
             }
         }
 
@@ -134,7 +139,7 @@ namespace ZooTycoon.Core
 
                     if (oven.IsEmpty)
                     {
-                        oven.TryStart(next);
+                        Start(next);
                     }
 
                     return true;
@@ -144,11 +149,22 @@ namespace ZooTycoon.Core
                 {
                     if (bread.Id == option)
                     {
-                        return oven.TryStart(bread);
+                        return Start(bread);
                     }
                 }
 
                 return false;
+
+                bool Start(BreadTable bread)
+                {
+                    bool started = oven.TryStart(bread);
+                    if (started && worker == oven.Area.Wombat.Worker)
+                    {
+                        oven.Area.Bus.Publish(new Events.OwnerWorked());
+                    }
+
+                    return started;
+                }
             }
         }
     }

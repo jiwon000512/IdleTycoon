@@ -38,6 +38,8 @@ namespace ZooTycoon.Core
         public string Trait { get; set; }
         public int Skill { get; set; }
         public string Favorite { get; set; }
+        public string WishSprite { get; set; }
+        public double WishCost { get; set; }
     }
 
     public sealed class LotData

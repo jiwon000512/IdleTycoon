@@ -690,6 +690,15 @@ namespace ZooTycoon.Editor
             Set(view, "m_mooring", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "mooring.png"));
             Set(view, "m_shoreHome", AssetDatabase.LoadAssetAtPath<Sprite>(k_PlazaDir + "shore_home.png"));
             Set(view, "m_homeBoard", AssetDatabase.LoadAssetAtPath<Sprite>(k_SpriteDir + "shelf_sign.png"));
+            SetArray(view, "m_gifts", new[]
+            {
+                AssetDatabase.LoadAssetAtPath<Sprite>(k_SpriteDir + "bakery_prop_chalkboard.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>(k_DecorDir + "plant_pot.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>(k_DecorDir + "bench_log.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>(k_DecorDir + "bench_iron.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>(k_FarmDir + "farm_prop_sack.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>(k_FishingDir + "bank_bucket.png"),
+            });
             Set(view, "m_homePaper", AssetDatabase.LoadAssetAtPath<Sprite>(k_SpriteDir + "judge_mark.png"));
             Set(view, "m_homeStair", AssetDatabase.LoadAssetAtPath<Sprite>(k_FarmDir + "stairs_down.png"));
             Set(view, "m_homeShadow", AssetDatabase.LoadAssetAtPath<Sprite>(k_ShadowPath));

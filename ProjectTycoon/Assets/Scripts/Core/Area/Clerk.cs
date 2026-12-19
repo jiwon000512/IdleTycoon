@@ -100,6 +100,7 @@ namespace ZooTycoon.Core
         public string Product { get; private set; }
         // 다음 한 마리까지 완료한 비율. 접속과 복귀 정산이 같은 값을 이어 쓴다.
         internal double AnglerProgress { get; set; }
+        internal double OfflineWait { get; set; }
         public bool Leaving { get; private set; }
         // 딴짓 중이고 아직 돌아오는 길이 아니다(2026-09-26 버그: 광장에서 깨운 점원이 돌아가는 동안 「?」·「♪」와 깨우기 버튼이 다시 떴다)
         public bool Idling => m_idling && !m_returning;

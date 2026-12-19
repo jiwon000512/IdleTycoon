@@ -1,6 +1,6 @@
 {
   "table": "ClerkConfigTable",
-  "version": 10,
+  "version": 11,
   "notes": [
     "설계 21 점원(2026-09-26): 월급·후보·일머리·협상 숫자 한 행(id main). 전부 시작값.",
     "wagePeriodSeconds: 월급 주기(초). 주기마다 점원마다 지갑에서 빼고, 모자라면 그 점원만 해고. 고용 즉시 첫 월급.",
@@ -16,7 +16,8 @@
     "version 7 (2026-10-12): 설계 59 ⓑ 손이 모자랄 때 + 특기",
     "version 8 (2026-10-12): 설계 59 ⓒ 점원의 부탁: requestAfterPaydays(이 번째 월급부터 1단계 사물에 붙은 점원이 편지로 부탁) · requestSeconds(들어줄 시간) · requestSkill(들어주면 일머리 +) · requestSulk(넘기면 딴짓 확률 ×, 기분에 누적). 값은 임시(밸런스방)",
     "version 9 (2026-12-19): 설계 69 빵집 매니저 승진과 동료 복귀",
-    "version 10 (2026-12-19): 설계 75 복귀 정산 중 부탁을 들어주지 못했을 때 오르는 딴짓 확률의 상한(offlineIdleChanceMax). 유예 시간(offlineIdleGraceSeconds) 이후 완화 시간(offlineIdleRampSeconds)에 걸쳐 적용한다. 기존 확률이 더 높으면 유지한다."
+    "version 10 (2026-12-19): 설계 75 복귀 정산 중 부탁을 들어주지 못했을 때 오르는 딴짓 확률의 상한(offlineIdleChanceMax). 유예 시간(offlineIdleGraceSeconds) 이후 완화 시간(offlineIdleRampSeconds)에 걸쳐 적용한다. 기존 확률이 더 높으면 유지한다.",
+    "version 11 (2026-12-19): 설계 76 직접 돌봄 뒤 새 근무 시작 시간과 강화 계산대의 장기 근무 유예 시간"
   ],
   "rows": [
     {
@@ -26,6 +27,7 @@
       "refreshCost": 50,
       "skillSkew": 2, "traitChance": 0.4,
       "requestAfterPaydays": 3, "requestSeconds": 180, "requestSkill": 5, "requestSulk": 1.5, "offlineIdleChanceMax": 0.7, "offlineIdleGraceSeconds": 1200, "offlineIdleRampSeconds": 360,
+      "offlineCareSeconds": 90, "offlineCounterGraceSeconds": 930,
       "leadMinResidents": 2, "leadSeconds": 20,
       "wagePerSkill": 1.0,
       "idleSecondsMin": 3,

@@ -368,6 +368,7 @@ namespace ZooTycoon.Core
             bool wasWorking = ShiftLead?.Working == true;
             foreach (Clerk clerk in m_clerks)
             {
+                clerk.OfflineWait = Math.Max(0d, clerk.OfflineWait - dt);
                 clerk.Tick(dt);
             }
 

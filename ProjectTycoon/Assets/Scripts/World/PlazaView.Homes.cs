@@ -9,6 +9,7 @@ namespace ZooTycoon.World
     public sealed partial class PlazaView
     {
         [SerializeField] private Sprite m_homeBoard;
+        [SerializeField] private Sprite[] m_gifts;
         [SerializeField] private Sprite m_homePaper;
         [SerializeField] private Sprite m_homeStair;
         [SerializeField] private Sprite m_homeShadow;
@@ -253,6 +254,7 @@ namespace ZooTycoon.World
             private readonly GameObject m_house;
             private readonly MarkerView m_sign;
             private SpriteRenderer m_neighbor;
+            private SpriteRenderer m_gift;
             private Sprite[] m_idle;
             private int m_level = -1;
 
@@ -301,6 +303,14 @@ namespace ZooTycoon.World
                         m_art.Place(m_root, m_art.m_shoreLamp, -1.12f, 0.04f, 0);
                     }
                     m_level = owner.Level;
+                    m_sign.Bounce();
+                }
+
+                if (owner.WishGranted && m_gift == null)
+                {
+                    Sprite gift = System.Array.Find(m_art.m_gifts, sprite => sprite.name == owner.WishSprite);
+                    bool left = m_home.Position.X < 0;
+                    m_gift = m_art.Place(m_root, gift, left ? -1.05f : 1.05f, left ? -0.85f : -1.05f, 0);
                     m_sign.Bounce();
                 }
 

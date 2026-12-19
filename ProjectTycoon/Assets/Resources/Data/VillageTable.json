@@ -1,9 +1,10 @@
 {
   "table": "VillageTable",
-  "version": 2,
+  "version": 3,
   "notes": [
     "설계 66 (2026-12-19). 집터는 입주 순서. 후보 셋 중 고르지 않은 이웃은 다음에 다시 만난다. 입주와 집 고치기, 단골, 납품에 함께 쓴다.",
-    "version 2 (2026-12-19): 설계 73 장식 하나의 점수(decorPoints), 동선의 기준과 점수(routeThresholds · routeStep), 팁 확률이 오르는 점수 간격과 증가량(pointsPerTip · tipStep)."
+    "version 2 (2026-12-19): 설계 73 장식 하나의 점수(decorPoints), 동선의 기준과 점수(routeThresholds · routeStep), 팁 확률이 오르는 점수 간격과 증가량(pointsPerTip · tipStep).",
+    "version 3 (2026-12-19): 설계 77 여섯 이웃의 집 앞 소원과 도감 진행 표시"
   ],
   "rows": [
     {
@@ -11,6 +12,8 @@
       "neighbors": [
         {
           "id": "neighbor_cloud",
+          "wishSprite": "bakery_prop_chalkboard",
+          "wishCost": 3000,
           "look": "v05",
           "trait": "speed",
           "skill": 80,
@@ -18,6 +21,8 @@
         },
         {
           "id": "neighbor_moss",
+          "wishSprite": "plant_pot",
+          "wishCost": 6000,
           "look": "v08",
           "trait": "diligent",
           "skill": 82,
@@ -25,6 +30,8 @@
         },
         {
           "id": "neighbor_pebble",
+          "wishSprite": "bench_log",
+          "wishCost": 10000,
           "look": "v09",
           "trait": "frugal",
           "skill": 84,
@@ -32,6 +39,8 @@
         },
         {
           "id": "neighbor_dew",
+          "wishSprite": "bench_iron",
+          "wishCost": 16000,
           "look": "v10",
           "trait": "charm",
           "skill": 82,
@@ -39,6 +48,8 @@
         },
         {
           "id": "neighbor_acorn",
+          "wishSprite": "farm_prop_sack",
+          "wishCost": 25000,
           "look": "v08",
           "trait": "speed",
           "skill": 85,
@@ -46,6 +57,8 @@
         },
         {
           "id": "neighbor_mist",
+          "wishSprite": "bank_bucket",
+          "wishCost": 40000,
           "look": "v09",
           "trait": "diligent",
           "skill": 85,

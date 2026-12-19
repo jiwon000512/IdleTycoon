@@ -12,11 +12,11 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 2)]
+        [TestCase("VillageTable", 3)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 73)]
+        [TestCase("StringTable", 74)]
         [TestCase("ClerkTable", 6)]
-        [TestCase("ClerkConfigTable", 10)]
+        [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
         [TestCase("DialogueTable", 7)]
         [TestCase("BreadTable", 4)]
@@ -514,6 +514,8 @@ namespace ZooTycoon.Tests
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StarConfigTable", RestaurantArea.k_Id)), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("ClerkTable", CuttingBoardInteractable.k_Id)), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "rod_coin")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "v_give")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "neighbor_cloud_wish")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(slowRush), Is.Not.Empty);
             Assert.That(TableValidator.Validate(customerJudge), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StarMilestoneTable", "bakery_0")), Is.Not.Empty);
@@ -538,6 +540,14 @@ namespace ZooTycoon.Tests
                 t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineIdleChanceMax = 1.2d,
                 t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineIdleGraceSeconds = -1d,
                 t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineIdleRampSeconds = 0d,
+                t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineCareSeconds = 0d,
+                t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineCounterGraceSeconds = -1d,
+                t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineCounterGraceSeconds = double.PositiveInfinity,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishSprite = "",
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishCost = 0d,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishCost = double.NaN,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishCost = double.PositiveInfinity,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishSprite = t.Get<VillageTable>(VillageTable.k_Main).Neighbors[1].WishSprite,
                 t => t.Get<FarmConfigTable>(FarmConfigTable.k_Main).OfflineBonusChance = -0.1d,
             })
             {

@@ -73,6 +73,7 @@ namespace ZooTycoon.Core
                 {
                     m_pending.RemoveAt(i);
                     clerk.Grow(m_config.RequestSkill);
+                    m_mall.Shift.MarkCare();
                     clerk.Bubble.Show(BubbleTable.k_Heart);
                     continue;
                 }

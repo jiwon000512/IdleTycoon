@@ -72,6 +72,7 @@ namespace ZooTycoon.Core
     public sealed class HomeInteractable : Interactable
     {
         public const string k_Id = "homestead";
+        public const string k_Wish = "wish";
         public const int k_Book = -1;
         public const int k_Tunnel = -2;
         public int Index { get; }
@@ -122,6 +123,12 @@ namespace ZooTycoon.Core
                     bool max = level >= village.Config.Improvements.Count;
                     double price = max ? 0d : village.Config.Improvements[level];
                     options.Add(new SheetOption(null, max ? SheetOptionState.Max : SheetOption.Afford(worker, price), price, level));
+                    if (village.WishesOpen)
+                    {
+                        Resident owner = home.Owner;
+                        options.Add(new SheetOption(HomeInteractable.k_Wish, owner.WishGranted
+                            ? SheetOptionState.Max : SheetOption.Afford(worker, owner.WishCost), owner.WishCost));
+                    }
                 }
                 else if (village.Count == home.Index)
                 {
@@ -151,6 +158,11 @@ namespace ZooTycoon.Core
                 if (home.Index == HomeInteractable.k_Book)
                 {
                     return false;
+                }
+
+                if (option == HomeInteractable.k_Wish)
+                {
+                    return home.Village.TryGrantWish(home.Index);
                 }
 
                 return option == null ? home.Village.TryImprove(home.Index) : home.Village.TryMoveIn(home.Index, option);

@@ -28,6 +28,9 @@ namespace ZooTycoon.Core
                 UntilPayday = mall.Payroll.UntilPayday,
                 OfflineOrderProgress = mall.OfflineOrderProgress,
                 OfflineDishProgress = mall.OfflineDishProgress,
+                OfflineElapsed = mall.Shift.Elapsed,
+                OfflineFirstPayday = mall.Shift.FirstPayday,
+                OfflineUnpaid = mall.Shift.Unpaid,
                 HeldBread = mall.Wombat.Worker.Hands.StoredBread?.Id,
                 HeldCount = mall.Wombat.Worker.Hands.StoredCount,
                 QuestId = mall.Quests.Current?.Id,
@@ -35,7 +38,7 @@ namespace ZooTycoon.Core
                 Area = mall.Active.Id,
                 Village = new VillageSave
                 {
-                    Homes = mall.Village.Residents.Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill, Level = r.Level }).ToList(),
+                    Homes = mall.Village.Residents.Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill, Level = r.Level, WishGranted = r.WishGranted }).ToList(),
                     Enabled = mall.Village.Enabled,
                     Connected = mall.Village.Connected,
                     DeliveryElapsed = mall.Delivery.Elapsed,
@@ -87,6 +90,8 @@ namespace ZooTycoon.Core
             mall.Payroll.UntilPayday = data.UntilPayday;
             mall.OfflineOrderProgress = data.OfflineOrderProgress >= 0d && data.OfflineOrderProgress < 1d ? data.OfflineOrderProgress : 0d;
             mall.OfflineDishProgress = data.OfflineDishProgress >= 0d && data.OfflineDishProgress < 1d ? data.OfflineDishProgress : 0d;
+            mall.Shift.Begin(data.OfflineElapsed, tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value,
+                data.OfflineFirstPayday, data.OfflineUnpaid);
             mall.Village.Restore(data.Village);
             mall.Delivery.Elapsed = Math.Clamp(data.Village?.DeliveryElapsed ?? 0d, 0d, mall.Village.Config.DeliverySeconds);
             mall.Delivery.Shipped = Math.Max(0, data.Village?.Shipped ?? 0);
@@ -173,6 +178,7 @@ namespace ZooTycoon.Core
                     CarriedBread = clerk.Worker.Hands.Bread?.Id,
                     CarriedCount = clerk.Worker.Hands.Count,
                     AnglerProgress = clerk.AnglerProgress,
+                    OfflineWait = clerk.OfflineWait,
                     Trait = clerk.Trait?.Id,
                     Mood = clerk.Mood,
                 });
@@ -339,6 +345,11 @@ namespace ZooTycoon.Core
                     {
                         area.RestoreClerk(new Candidate(c.Name, c.Skill, look, Find<TraitTable>(tables, c.Trait), resident?.Id),
                             thing, c.Wage, c.Product, c.Mood, Find<BreadTable>(tables, c.CarriedBread), c.CarriedCount, c.AnglerProgress);
+                        if (thing is OvenInteractable && c.OfflineWait > 0d && area.ClerkOf(thing) is Clerk clerk)
+                        {
+                            double trip = tables.Get<ConfigTable>(ConfigTable.k_OfflineTripSeconds).Value;
+                            clerk.OfflineWait = Math.Min(c.OfflineWait, trip + area.ClerkConfig.IdleSecondsMax);
+                        }
                     }
                 }
             }

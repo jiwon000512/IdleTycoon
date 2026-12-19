@@ -10,6 +10,26 @@ namespace ZooTycoon.Tests
     // 실패하면 문구에 새 글자가 생긴 것: 메뉴 ZooTycoon/Bake/Fonts로 다시 굽는다
     public sealed class FontAssetTests
     {
+        [Test]
+        public void PlazaPrefab_HasEveryResidentGift()
+        {
+            GameObject plaza = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Bakery/Plaza.prefab");
+            using SerializedObject view = new SerializedObject(plaza.GetComponent("PlazaView"));
+            SerializedProperty gifts = view.FindProperty("m_gifts");
+            var names = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < gifts.arraySize; i++)
+            {
+                Sprite gift = (Sprite)gifts.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(gift, Is.Not.Null);
+                names.Add(gift.name);
+            }
+
+            foreach (NeighborData neighbor in TestTables.Load().Get<VillageTable>(VillageTable.k_Main).Neighbors)
+            {
+                Assert.That(names, Does.Contain(neighbor.WishSprite), neighbor.Id);
+            }
+        }
+
         [TestCase("Galmuri9")]
         [TestCase("Galmuri11-Bold")]
         public void Galmuri_IsStatic_AndHasEveryScreenCharacter(string name)

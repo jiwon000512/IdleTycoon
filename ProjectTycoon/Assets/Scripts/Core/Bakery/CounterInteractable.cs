@@ -98,6 +98,10 @@ namespace ZooTycoon.Core
             if (m_remaining <= 0d)
             {
                 Serve();
+                if (!byClerk)
+                {
+                    Bakery.Bus.Publish(new Events.OwnerWorked(automatic: true));
+                }
             }
         }
 

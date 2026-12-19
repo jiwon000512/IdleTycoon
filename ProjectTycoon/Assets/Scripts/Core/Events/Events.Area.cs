@@ -4,6 +4,17 @@ namespace ZooTycoon.Core
     // 발행은 일이 일어난 객체가 곳의 EventBus로, 구독은 발신자의 곳으로 거른다. 곳 공통 사건
     public static partial class Events
     {
+        // 설계 76. 사장이 직접 일했다. 점원의 자동 생산과 복귀 정산은 제외한다.
+        public readonly struct OwnerWorked
+        {
+            public readonly bool Automatic;
+
+            public OwnerWorked(bool automatic)
+            {
+                Automatic = automatic;
+            }
+        }
+
         // 대상이 바뀌었거나 대상의 버튼 행동이 바뀌었다(다 구웠다·빵을 들었다 등)
         public readonly struct TargetChanged
         {

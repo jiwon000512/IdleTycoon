@@ -104,6 +104,7 @@ namespace ZooTycoon.Core
                 if (table.Serve(worker.Hands.Order))
                 {
                     worker.Hands.DropOrder(table);
+                    table.Area.Bus.Publish(new Events.OwnerWorked());
                 }
             }
         }

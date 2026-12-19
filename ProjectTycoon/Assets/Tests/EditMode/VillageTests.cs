@@ -119,6 +119,59 @@ namespace ZooTycoon.Tests
         }
 
         [Test]
+        public void Wishes_SixthHomeUnlocksGifts_AndEachOwnerKeepsOne()
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Stars[BakeryArea.k_Id] = 5;
+            save.Areas.Single(a => a.Id == RestaurantArea.k_Id).Open = true;
+            save.Village.Homes = game.Mall.Village.Roster.Reverse().Take(5)
+                .Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill }).ToList();
+            save.Coins = game.Mall.Village.Config.Lots.Last().Cost;
+            TestGame loaded = new TestGame();
+            GameSave.Apply(save, loaded.State, loaded.Mall, loaded.Tables);
+            Village village = loaded.Mall.Village;
+            HomeInteractable home = village.First.Sites[0];
+            Step(loaded.Mall, home.Position - new Vector2(0f, 0.5f));
+            bool Give() => home.Area.TryChoose(ActionTable.k_Settle, home, HomeInteractable.k_Wish);
+            bool HasWish() => home.Area.SheetActions(home).Single().Options(home.Area.Wombat.Worker, home)
+                .Any(option => option.Option == HomeInteractable.k_Wish);
+            loaded.State.AddCoins(home.Owner.WishCost);
+            Assert.That(village.WishesOpen, Is.False);
+            Assert.That(HasWish(), Is.False);
+            Assert.That(village.TryGrantWish(0), Is.False);
+            Assert.That(Give(), Is.False);
+            Assert.That(loaded.State.TrySpendCoins(home.Owner.WishCost), Is.True);
+            Assert.That(village.TryMoveIn(5, village.Waiting.Single().Id), Is.True);
+            Assert.That(HasWish(), Is.True);
+            Assert.That(village.WishesOpen, Is.True);
+            Assert.That(village.GrantedCount, Is.Zero);
+            Assert.That(Give(), Is.False);
+            loaded.State.AddCoins(home.Owner.WishCost * 2d);
+            Assert.That(Give(), Is.True);
+            Assert.That(Give(), Is.False);
+            Assert.That(loaded.State.Coins, Is.EqualTo(home.Owner.WishCost));
+            Assert.That(village.TotalUpgrades, Is.Zero);
+            Assert.That(village.DecorCount, Is.Zero);
+
+            string json = JsonConvert.SerializeObject(GameSave.Capture(loaded.State, loaded.Mall));
+            TestGame restored = new TestGame();
+            GameSave.Apply(JsonConvert.DeserializeObject<SaveData>(json), restored.State, restored.Mall, restored.Tables);
+            Village both = restored.Mall.Village;
+            Assert.That(both.Find(home.Owner.Id).WishGranted, Is.True);
+            Assert.That(both.TryGrantWish(0), Is.False);
+            Assert.That(both.GrantedCount, Is.EqualTo(1));
+            restored.State.AddCoins(both.Residents.Sum(r => r.WishCost));
+            for (int i = 1; i < both.Count; i++)
+            {
+                Assert.That(both.TryGrantWish(i), Is.True);
+            }
+
+            Assert.That(both.GrantedCount, Is.EqualTo(both.Count));
+            Assert.That(both.TryImprove(0), Is.True);
+        }
+
+        [Test]
         public void Tunnel_RequiresThreeHomes_ChargesOnce_AndPreservesBothSettlements()
         {
             TestGame game = FirstLetter(VillageArea.k_Id);

@@ -16,6 +16,9 @@ namespace ZooTycoon.Core
         public int Skill { get; internal set; }
         public TraitTable Trait { get; }
         public string Favorite { get; }
+        public string WishSprite { get; }
+        public double WishCost { get; }
+        public bool WishGranted { get; internal set; }
         public int Level { get; internal set; }
         public int Bonus => Level * m_village.Config.SkillStep;
         public bool IsShopping { get; internal set; }
@@ -30,6 +33,8 @@ namespace ZooTycoon.Core
             Skill = row.Skill;
             Trait = tables.Get<TraitTable>(row.Trait);
             Favorite = row.Favorite;
+            WishSprite = row.WishSprite;
+            WishCost = row.WishCost;
         }
     }
 
@@ -50,6 +55,8 @@ namespace ZooTycoon.Core
         public IReadOnlyList<Resident> Residents => m_residents;
         public IReadOnlyList<Resident> Roster => m_roster;
         public int Count => m_residents.Count;
+        public bool WishesOpen => Count == Config.Lots.Count;
+        public int GrantedCount => m_residents.Count(resident => resident.WishGranted);
         public int TotalUpgrades => m_residents.Sum(r => r.Level);
         public IEnumerable<Resident> Waiting => m_roster.Where(r => !m_residents.Contains(r)).Take(VillageArea.k_Lots);
         public int Stars => m_wallet.Stars.Count(BakeryArea.k_Id);
@@ -136,6 +143,23 @@ namespace ZooTycoon.Core
             return true;
         }
 
+        public bool TryGrantWish(int index)
+        {
+            if (!WishesOpen || index < 0 || index >= Count)
+            {
+                return false;
+            }
+
+            Resident resident = Residents[index];
+            if (resident.WishGranted || !m_wallet.TrySpendCoins(resident.WishCost))
+            {
+                return false;
+            }
+
+            resident.WishGranted = true;
+            return true;
+        }
+
         public bool TryConnect()
         {
             if (Connected || Count < VillageArea.k_Lots || !m_wallet.TrySpendCoins(Config.TunnelCost))
@@ -156,6 +180,7 @@ namespace ZooTycoon.Core
             foreach (Resident resident in m_roster)
             {
                 resident.Level = 0;
+                resident.WishGranted = false;
                 resident.IsShopping = false;
             }
 
@@ -167,6 +192,7 @@ namespace ZooTycoon.Core
                     if (resident != null && !m_residents.Contains(resident))
                     {
                         resident.Level = Math.Clamp(home.Level, 0, Config.Improvements.Count);
+                        resident.WishGranted = home.WishGranted;
                         resident.Skill = Math.Clamp(home.Skill, resident.Skill, 100);
                         m_residents.Add(resident);
                     }

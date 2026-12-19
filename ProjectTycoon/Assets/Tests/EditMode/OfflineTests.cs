@@ -58,10 +58,25 @@ namespace ZooTycoon.Tests
         [Test]
         public void MissedRequests_ReliefStartsAfterGraceAndReachesCap()
         {
-            double Sales(double seconds, double grace)
+            double Sales(double seconds, double grace, bool relieve = true, double elapsed = 0d)
             {
                 TestGame game = Staffed(60);
+                if (elapsed > 0d)
+                {
+                    SaveData data = GameSave.Capture(game.State, game.Mall);
+                    data.OfflineElapsed = elapsed;
+                    data.OfflineFirstPayday = data.UntilPayday;
+                    game = new TestGame();
+                    GameSave.Apply(data, game.State, game.Mall, game.Tables);
+                }
+
                 game.Bakery.ClerkConfig.OfflineIdleGraceSeconds = grace;
+                if (!relieve)
+                {
+                    // 유예 길이는 첫 근무의 평균도 바꾸므로, 대조군은 같은 구간에서 상한만 없앤다.
+                    game.Bakery.ClerkConfig.OfflineIdleChanceMax = 1d;
+                }
+
                 return Offline.Settle(game.State, game.Mall, game.Tables, seconds).Sales;
             }
 
@@ -69,9 +84,125 @@ namespace ZooTycoon.Tests
             double start = config.OfflineIdleGraceSeconds;
             double middle = start + config.OfflineIdleRampSeconds / 2d;
             double end = start + config.OfflineIdleRampSeconds;
-            Assert.That(Sales(start, start), Is.EqualTo(Sales(start, end)));
-            Assert.That(Sales(middle, start), Is.GreaterThan(Sales(middle, end)).And.LessThan(Sales(middle, 0d)));
-            Assert.That(Sales(end, start), Is.EqualTo(Sales(end, 0d)));
+            Assert.That(Sales(start, start), Is.EqualTo(Sales(start, start, false)));
+            Assert.That(Sales(middle, start), Is.GreaterThan(Sales(middle, start, false)).And.LessThan(Sales(middle, 0d)));
+            // 이미 지급한 앞 구간의 매출은 다시 쓰지 않는다. 완화가 끝난 뒤 같은 구간의 매출을 비교한다.
+            Assert.That(Sales(start, start, elapsed: end), Is.EqualTo(Sales(start, 0d, elapsed: end)));
+            Assert.That(Sales(start, start, elapsed: end), Is.GreaterThan(Sales(start, start, false, end)));
+        }
+
+        [Test]
+        public void Return_ReloadAndPassiveVisitKeepShift_DirectWorkAfterCareTimeRestartsIt()
+        {
+            TestGame game = Staffed(60);
+            double care = game.Bakery.ClerkConfig.OfflineCareSeconds;
+            Offline.Settle(game.State, game.Mall, game.Tables, 600d);
+            FarmArea farm = game.Mall.Farm;
+            PlotInteractable plot = farm.Plots.First(p => p.IsTilled);
+            Assert.That(farm.TryChoose(ActionTable.k_Plant, plot, farm.UnlockedCrops.First().Id), Is.True);
+            game.Mall.Tick(1d);
+            SaveData data = GameSave.Capture(game.State, game.Mall);
+            Assert.That(data.OfflineElapsed, Is.EqualTo(600d));
+
+            TestGame next = new TestGame();
+            GameSave.Apply(data, next.State, next.Mall, next.Tables);
+            Offline.Settle(next.State, next.Mall, next.Tables, 300d);
+            for (int i = 0; i < care + 1d; i++)
+            {
+                next.Mall.Tick(1d);
+            }
+
+            Assert.That(GameSave.Capture(next.State, next.Mall).OfflineElapsed, Is.EqualTo(900d));
+            next.Bus.Publish(new Events.OwnerWorked(automatic: true));
+            Assert.That(GameSave.Capture(next.State, next.Mall).OfflineElapsed, Is.EqualTo(900d));
+            FarmArea field = next.Mall.Farm;
+            PlotInteractable empty = field.Plots.First(p => p.IsTilled && p.IsEmpty);
+            Assert.That(field.TryChoose(ActionTable.k_Plant, empty, field.UnlockedCrops.First().Id), Is.True);
+            Assert.That(GameSave.Capture(next.State, next.Mall).OfflineElapsed, Is.Zero);
+
+            Offline.Settle(next.State, next.Mall, next.Tables, 60d);
+            next.Bus.Publish(new Events.OwnerWorked());
+            for (int i = 0; i < care; i++)
+            {
+                next.Mall.Tick(1d);
+            }
+
+            Assert.That(GameSave.Capture(next.State, next.Mall).OfflineElapsed, Is.Zero);
+        }
+
+        [Test]
+        public void Return_UnlockAloneDoesNotStartNewShift_BakingDoes()
+        {
+            TestGame game = new TestGame();
+            game.State.AddCoins(100000d);
+            game.Hire(game.Bakery, game.Bakery.Counter, 100);
+            game.State.TrySpendItem("wheat", game.State.Count("wheat"));
+            Offline.Settle(game.State, game.Mall, game.Tables, 600d);
+            for (int i = 0; i <= game.Bakery.ClerkConfig.OfflineCareSeconds; i++)
+            {
+                game.Mall.Tick(1d);
+            }
+
+            OvenInteractable oven = game.Bakery.Ovens.First();
+            Assert.That(game.Bakery.TryChoose(ActionTable.k_Bake, oven, game.Bakery.NextBread.Id), Is.True);
+            Assert.That(oven.IsEmpty, Is.True);
+            Assert.That(GameSave.Capture(game.State, game.Mall).OfflineElapsed, Is.EqualTo(600d));
+            game.State.AddItem("wheat", 10);
+            Assert.That(game.Bakery.TryChoose(ActionTable.k_Bake, oven, "b01"), Is.True);
+            Assert.That(GameSave.Capture(game.State, game.Mall).OfflineElapsed, Is.Zero);
+        }
+
+        [Test]
+        public void Return_UnpaidWagesCarryOnlyWithinTheShift_NeverSpendWallet()
+        {
+            TestGame game = new TestGame();
+            game.Hire(game.Bakery, game.Bakery.Counter, 100);
+            double wallet = game.State.Coins;
+            double period = game.Bakery.ClerkConfig.WagePeriodSeconds;
+            Offline.Settle(game.State, game.Mall, game.Tables, period);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            Assert.That(save.OfflineUnpaid, Is.Positive);
+            Assert.That(game.State.Coins, Is.EqualTo(wallet));
+
+            TestGame next = new TestGame();
+            GameSave.Apply(save, next.State, next.Mall, next.Tables);
+            next.Bakery.Shelves[0].Put(next.Tables.Get<BreadTable>("b01"), 6);
+            OfflineReport report = Offline.Settle(next.State, next.Mall, next.Tables, period / 2d);
+            Assert.That(report.Sales, Is.Positive);
+            Assert.That(report.Wages, Is.EqualTo(Math.Min(report.Sales, save.OfflineUnpaid)));
+            Assert.That(next.State.Coins, Is.EqualTo(wallet + report.Coins));
+        }
+
+        [Test]
+        public void Return_UpgradedCounterAndSplitVisitsKeepLongShift()
+        {
+            TestGame game = Staffed(60);
+            game.State.AddItem("wheat", 100000);
+            SaveData start = GameSave.Capture(game.State, game.Mall);
+            double Sales(int level, double duration, double step)
+            {
+                start.Areas.Single(a => a.Id == BakeryArea.k_Id).Upgrades[CounterInteractable.k_Id] = level;
+                TestGame next = new TestGame();
+                GameSave.Apply(start, next.State, next.Mall, next.Tables);
+                double total = 0d;
+                for (double t = 0d; t < duration; t += step)
+                {
+                    total += Offline.Settle(next.State, next.Mall, next.Tables, Math.Min(step, duration - t)).Sales;
+                }
+
+                return total;
+            }
+
+            double grace = game.Bakery.ClerkConfig.OfflineIdleGraceSeconds;
+            double end = grace + game.Bakery.ClerkConfig.OfflineIdleRampSeconds;
+            double night = game.Tables.Get<ConfigTable>(ConfigTable.k_OfflineMaxSeconds).Value;
+            double basic = Sales(0, night, night);
+            double upgraded = Sales(1, night, night);
+            Assert.That(upgraded, Is.GreaterThan(basic).And.LessThan(basic * 2d));
+            Assert.That(Sales(0, night, grace), Is.EqualTo(basic).Within(10).Percent);
+            Assert.That(Sales(1, night, grace), Is.EqualTo(upgraded).Within(10).Percent);
+            Assert.That(Sales(0, grace, grace / 8d), Is.EqualTo(Sales(0, grace, grace)));
+            Assert.That(Sales(1, end, grace), Is.EqualTo(Sales(1, end, end)));
         }
 
         [Test]
@@ -210,16 +341,19 @@ namespace ZooTycoon.Tests
         [TestCase(60, false)]
         [TestCase(30, false)]
         [TestCase(100, true)]
-        public void Settle_MatchesSimulation(int skill, bool threeBreads)
+        [TestCase(60, false, true)]
+        public void Settle_MatchesSimulation(int skill, bool threeBreads, bool upgraded = false)
         {
             const double seconds = 1200d;
             const double dt = 0.05;
-            const int seeds = 6;
+            // 강화 계산대는 기존 여섯 판과 추가 표본을 포함한 서른 판을 모두 검사한다.
+            int seeds = upgraded ? 30 : 6;
             double sales = 0d;
+            double firstSix = 0d;
 
             for (int seed = 1; seed <= seeds; seed++)
             {
-                TestGame sim = threeBreads ? ThreeBreads(skill, seed) : Staffed(skill, seed);
+                TestGame sim = Create(seed);
                 sim.Bus.Subscribe<Events.BakeryVisitorPaid>(e => sales += e.Coins);
                 sim.Bus.Subscribe<Events.Tipped>(e => sales += e.Coins);
 
@@ -227,12 +361,37 @@ namespace ZooTycoon.Tests
                 {
                     sim.Mall.Tick(dt);
                 }
+
+                if (seed == 6)
+                {
+                    firstSix = sales / seed;
+                }
             }
 
-            TestGame model = threeBreads ? ThreeBreads(skill) : Staffed(skill);
+            TestGame Create(int seed)
+            {
+                TestGame game = threeBreads ? ThreeBreads(skill, seed) : Staffed(skill, seed);
+                if (!upgraded)
+                {
+                    return game;
+                }
+
+                SaveData data = GameSave.Capture(game.State, game.Mall);
+                data.Areas.Single(a => a.Id == BakeryArea.k_Id).Upgrades[CounterInteractable.k_Id] = 1;
+                TestGame next = new TestGame(seed: seed);
+                GameSave.Apply(data, next.State, next.Mall, next.Tables);
+                return next;
+            }
+
+            TestGame model = Create(1);
             OfflineReport report = Offline.Settle(model.State, model.Mall, model.Tables, seconds);
 
-            Assert.That(report.Sales, Is.EqualTo(sales / seeds).Within(10).Percent);
+            TestContext.WriteLine($"씨앗 {seeds}개 평균 매출 {sales / seeds:F1}, 정산 {report.Sales:F1}");
+            Assert.That(report.Sales, Is.EqualTo(firstSix).Within(10).Percent);
+            if (upgraded)
+            {
+                Assert.That(report.Sales, Is.EqualTo(sales / seeds).Within(10).Percent);
+            }
         }
     }
 }

@@ -29,6 +29,7 @@ namespace ZooTycoon.Core
         // 짧게 여러 번 접속해도 다음 주문까지 쌓인 비율을 잃지 않는다.
         internal double OfflineOrderProgress { get; set; }
         internal double OfflineDishProgress { get; set; }
+        internal OfflineShift Shift { get; }
         private readonly Regulars m_regulars;
         // 설계 54: 퀘스트 사슬 · 오늘의 일 · 「가기」 길잡이
         public QuestLog Quests { get; }
@@ -76,8 +77,11 @@ namespace ZooTycoon.Core
             plaza.ConnectVillage(Village);
             Delivery = new Delivery(this);
             m_regulars = new Regulars(this);
+            Shift = new OfflineShift(bakery.ClerkConfig);
             Payroll = new Payroll(m_areas, bakery.ClerkConfig, Wombat.Worker.Wallet, bus);
             bus.Subscribe<Events.Passed>(Bus_Passed);
+            bus.Subscribe<Events.OwnerWorked>(e => Shift.MarkCare(e.Automatic));
+            bus.Subscribe<Events.ClerkWoke>(_ => Shift.MarkCare());
             bus.Subscribe<Events.ShopOpened>(_ => SyncDigging());
             Guide = new Guide(this, bus);
             Quests = new QuestLog(this, bakery.Tables, bus, Guide);
@@ -126,6 +130,7 @@ namespace ZooTycoon.Core
         // 웜뱃이 어디 있든 곳은 다 돈다
         public void Tick(double dt)
         {
+            Shift.Tick(dt, Wombat.Input != System.Numerics.Vector2.Zero);
             Payroll.Tick(dt);
 
             foreach (WombatArea area in m_areas)

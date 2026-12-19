@@ -21,6 +21,9 @@ namespace ZooTycoon.Core
         public double UntilPayday;
         public double OfflineOrderProgress;
         public double OfflineDishProgress;
+        public double OfflineElapsed;
+        public double OfflineFirstPayday;
+        public double OfflineUnpaid;
         public string HeldBread;
         public int HeldCount;
         // 빵집 · 광장 · 농장 층마다 하나(곳 id)
@@ -54,6 +57,7 @@ namespace ZooTycoon.Core
         public string ResidentId;
         public int Skill;
         public int Level;
+        public bool WishGranted;
     }
 
     // 설계 59 ⓒ: 점원의 부탁(곳 id · 점원 차례 · 종류 · 남은 초 · 부탁 때 단계)
@@ -152,6 +156,7 @@ namespace ZooTycoon.Core
         public string CarriedBread;
         public int CarriedCount;
         public double AnglerProgress;
+        public double OfflineWait;
         // 설계 59: 특기(TraitTable id, 없으면 null)
         public string Trait;
         // 설계 59 ⓒ: 기분(옛 저장은 1)

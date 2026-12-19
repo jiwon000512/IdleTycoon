@@ -155,6 +155,10 @@ namespace ZooTycoon.Core
             {
                 plot.Plant(crop, worker.Wallet.TrySpendItem(plot.Farm.Config.ManureItem, 1));
                 plot.Area.Bus.Publish(new Events.Planted(plot, crop));
+                if (worker == plot.Area.Wombat.Worker)
+                {
+                    plot.Area.Bus.Publish(new Events.OwnerWorked());
+                }
             }
         }
 
@@ -179,6 +183,7 @@ namespace ZooTycoon.Core
             {
                 PlotInteractable plot = (PlotInteractable)target;
                 plot.Harvest(worker.Wallet, plot.Farm.Random);
+                plot.Area.Bus.Publish(new Events.OwnerWorked(automatic: true));
             }
         }
     }

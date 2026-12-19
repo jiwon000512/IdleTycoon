@@ -19,7 +19,10 @@ namespace ZooTycoon.UI
             {
                 List<Resident> page = village.Roster.Skip(m_bookPage * VillageArea.k_Lots).Take(VillageArea.k_Lots).ToList();
                 Resident selected = ShowNeighbors(village, page, chips, true);
-                m_view.SetHeader(m_tables.Format("v_book", village.Count, village.Roster.Count), Status(village, selected));
+                string bookTitle = village.WishesOpen
+                    ? m_tables.Format("v_wishes", village.GrantedCount, village.Count)
+                    : m_tables.Format("v_book", village.Count, village.Roster.Count);
+                m_view.SetHeader(bookTitle, Status(village, selected));
                 rows.Add(new SheetRow
                 {
                     Name = m_tables.Text(m_bookPage == 0 ? "v_next" : "v_prev"),
@@ -43,9 +46,16 @@ namespace ZooTycoon.UI
             {
                 Resident owner = home.Owner;
                 ShowNeighbors(village, new[] { owner }, chips, true);
-                m_view.SetHeader(m_tables.Format("v_home", owner.Name, owner.Level + 1), Status(village, owner));
+                string message = village.WishesOpen
+                    ? m_tables.Text(owner.Id + (owner.WishGranted ? "_thanks" : "_wish"))
+                    : Status(village, owner);
+                m_view.SetHeader(m_tables.Format("v_home", owner.Name, owner.Level + 1), message);
                 AddHomeRow(rows, options[0], "v_improve", options[0].State == SheetOptionState.Max
                     ? m_tables.Text("row_max") : m_tables.Format("v_bonus", village.Config.SkillStep));
+                if (village.WishesOpen)
+                {
+                    AddHomeRow(rows, options[1], owner.WishGranted ? "v_given" : "v_give", m_tables.Text(owner.Id + "_gift"));
+                }
                 return;
             }
 
@@ -79,7 +89,8 @@ namespace ZooTycoon.UI
                     Label = person.Name,
                     Highlighted = person == selected,
                     Portrait = true,
-                    Seconds = book ? m_tables.Text(known ? "v_lives" : "v_waits") : m_tables.Format("v_ability", person.Skill),
+                    Seconds = village.WishesOpen ? m_tables.Text(person.WishGranted ? "v_given" : "v_wait_gift")
+                        : book ? m_tables.Text(known ? "v_lives" : "v_waits") : m_tables.Format("v_ability", person.Skill),
                 };
                 chip.Ingredients.Add(new ChipIngredient { IconPath = bread?.Sprite ?? dish.Sprite, Count = bread?.Name ?? dish.Name });
                 chips.Add(chip);
