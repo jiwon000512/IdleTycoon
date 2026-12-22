@@ -119,6 +119,11 @@ namespace ZooTycoon.Tests
                 t += k_Dt;
             }
 
+            if (m_fishing.Phase == FishingPhase.Idle)
+            {
+                Assert.That(m_mall.Wombat.Holding, Is.False, "낚시가 끝나면 누름도 풀린다");
+            }
+
             m_mall.Wombat.SetHolding(false);
             return t;
         }
@@ -140,6 +145,57 @@ namespace ZooTycoon.Tests
             Assert.That(hooked.Kind.Id, Is.EqualTo("crucian"), "구간 0 물고기 비중에서");
             Assert.That(hooked.Weight, Is.EqualTo(k_Weight).Within(1e-9), "크기 표 범위 안 무게");
             Assert.That(m_fishing.TargetAction?.Id, Is.EqualTo(ActionTable.k_Reel), "줄다리기 동안 버튼은 감기");
+        }
+
+        [Test]
+        public void PressLine_AtEndOfBite_StartsReelingWithoutReleasing()
+        {
+            Create();
+            int before = m_state.Count(k_Item);
+            Cast();
+            Run(BiteWait + Config.BiteWindow - k_Dt);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Bite));
+            Assert.That(m_fishing.TryPressLine(), Is.True);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Tug));
+            Run(k_Dt * 3);
+            Assert.That(m_fishing.Distance, Is.LessThan(m_fishing.DistanceStart));
+
+            m_mall.Wombat.SetHolding(false);
+            double distance = m_fishing.Distance;
+            Run(k_Dt);
+            Assert.That(m_fishing.Distance, Is.EqualTo(distance));
+            Assert.That(m_fishing.TryPressLine(), Is.True);
+            Run(k_Dt);
+            Assert.That(m_fishing.Distance, Is.LessThan(distance));
+            Tug(false);
+            Assert.That(m_state.Count(k_Item), Is.EqualTo(before + 1));
+            Assert.That(m_mall.Wombat.Holding, Is.False);
+        }
+
+        [Test]
+        public void PressLine_EmptyOrEarly_DoesNotHookOrCast()
+        {
+            Create();
+            AtWater();
+            Assert.That(m_fishing.TryPressLine(), Is.False);
+            Press(ActionTable.k_Cast);
+            Assert.That(m_fishing.TryPressLine(), Is.True);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Idle));
+            Assert.That(m_mall.Wombat.Holding, Is.False);
+            Assert.That(m_fishing.Log, Is.Empty);
+        }
+
+        [Test]
+        public void PressLine_StillHeldAfterSnap_ResetsUntilNextPress()
+        {
+            Create();
+            Cast();
+            Run(BiteWait + k_Dt);
+            Assert.That(m_fishing.TryPressLine(), Is.True);
+            Run(Config.RestSeconds + Config.RunSeconds + k_Dt);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Idle));
+            Assert.That(m_mall.Wombat.Holding, Is.False);
+            Assert.That(m_fishing.Log, Is.Empty);
         }
 
         [Test]
@@ -406,11 +462,16 @@ namespace ZooTycoon.Tests
             Run(m_mall.Wombat.DigSeconds + k_Dt);
         }
 
-        private void CastAt(Vector2 at)
+        private void AimAt(Vector2 at)
         {
             m_mall.Wombat.Mover.Place(at);
             Run(k_Dt);
             Assert.That(m_fishing.Target, Is.SameAs(m_fishing.Water), "물가가 대상");
+        }
+
+        private void CastAt(Vector2 at)
+        {
+            AimAt(at);
             Press(ActionTable.k_Cast);
         }
 
@@ -646,9 +707,12 @@ namespace ZooTycoon.Tests
             Press(ActionTable.k_PullDebris);
             Run(k_Dt);
             Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Tug));
+            Assert.That(m_fishing.TryPressLine(), Is.True);
+            Assert.That(m_mall.Wombat.Holding, Is.True);
             m_mall.Wombat.SetInput(new Vector2(-1f, 0f));
             Run(k_Dt);
             Assert.That(ended, Is.EqualTo(FishingEnd.Retrieved));
+            Assert.That(m_mall.Wombat.Holding, Is.False);
             Assert.That(m_fishing.Pulling, Is.Null);
             Assert.That(m_fishing.Crate, Is.SameAs(crate), "상자는 그대로");
             Vector2 at = m_mall.Wombat.Mover.Position;
@@ -752,7 +816,9 @@ namespace ZooTycoon.Tests
             Assert.That(m_fishing.Layout.IsWater(point), Is.True);
             Vector2 bank = Bank(island, point.X);
             Assert.That(m_fishing.Layout.Nav.IsWalkable(bank), Is.True);
-            CastAt(bank);
+            AimAt(bank);
+            Assert.That(m_fishing.CanHitSpot, Is.True);
+            Press(ActionTable.k_Cast);
             Assert.That(m_fishing.BobberPoint(), Is.EqualTo(point), "표식과 실제 찌 자리");
         }
 
@@ -866,7 +932,9 @@ namespace ZooTycoon.Tests
                     island.Spot.Reach = Vector2.Distance(bridge, point) + Config.CastReach;
                 }
 
-                CastAt(at);
+                AimAt(at);
+                Assert.That(m_fishing.CanHitSpot, Is.False);
+                Press(ActionTable.k_Cast);
                 FishingFishData[] pool = at == bridge ? island.Bridge.Fish : island.Fish;
                 Assert.That(pool.Select(fish => fish.Id), Does.Contain(m_fishing.Fish.Kind.Id));
                 Run(BiteWaitFor(k_NibbleRoll) - k_Dt);

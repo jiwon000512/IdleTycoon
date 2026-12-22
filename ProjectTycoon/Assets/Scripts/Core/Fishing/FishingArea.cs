@@ -156,6 +156,33 @@ namespace ZooTycoon.Core
             return Layout.Deep(Wombat.Mover.Position, (float)Config.BobberIn);
         }
 
+        // 설계 84. 미리 보기와 실제 던지기가 같은 섬·다리·반경 판정을 쓴다.
+        public bool CanHitSpot
+        {
+            get
+            {
+                FishingIslandTable island = Layout.IslandAt(Wombat.Mover.Position, out bool bridge);
+                return HitsSpot(island, bridge);
+            }
+        }
+
+        // 입질은 누르는 시점에 결정한다. 이 누름을 썼으면 손을 뗄 때 클릭을 또 보내지 않는다.
+        public bool TryPressLine()
+        {
+            if (Phase == FishingPhase.Idle)
+            {
+                return false;
+            }
+
+            if (Phase != FishingPhase.Tug)
+            {
+                Strike();
+            }
+
+            Wombat.SetHolding(Phase == FishingPhase.Tug);
+            return true;
+        }
+
         // ---------- 한 판 ----------
 
         // 던지기: 웜뱃이 선 섬(다리 위면 다리)의 물고기 하나를 비중으로 고르고 무게는 크기 표에서. 찌가 뜨고 물기까지 기다린다. 가짜 입질은 그 사이(30~90%)에 0~nibbleMax번.
@@ -179,7 +206,7 @@ namespace ZooTycoon.Core
                 m_phaseLeft = Config.BiteWaitMin;
                 HideShadow();
             }
-            else if (islandEvent == FishingIslandTable.k_EventLantern && HitsSpot(LanternSpot, island.Spot))
+            else if (islandEvent == FishingIslandTable.k_EventLantern && HitsSpot(island, onBridge))
             {
                 Fish = PickFish(Tables.Get<FishTable>(island.Boss));
                 m_phaseLeft = island.Spot.BiteSeconds;
@@ -190,7 +217,7 @@ namespace ZooTycoon.Core
                 IReadOnlyList<FishingFishData> pool = onBridge && island.Bridge.Fish.Length > 0 ? island.Bridge.Fish : island.Fish;
                 Fish = PickFish(Tables.Get<FishTable>(Pick(pool, fish => fish.Chance).Id));
 
-                if (islandEvent == FishingIslandTable.k_EventBubble && HitsSpot(BubbleSpot, island.Spot))
+                if (islandEvent == FishingIslandTable.k_EventBubble && HitsSpot(island, onBridge))
                 {
                     m_phaseLeft = island.Spot.BiteSeconds;
                 }
@@ -205,9 +232,16 @@ namespace ZooTycoon.Core
             Bus.Publish(new Events.CastThrown(this));
         }
 
-        private bool HitsSpot(Vector2? position, FishingSpotData spot)
+        private bool HitsSpot(FishingIslandTable island, bool onBridge)
         {
-            return position.HasValue && Vector2.Distance(BobberPoint(), position.Value) <= (float)spot.Reach;
+            if (onBridge)
+            {
+                return false;
+            }
+
+            Vector2? position = island.Event == FishingIslandTable.k_EventBubble ? BubbleSpot
+                : island.Event == FishingIslandTable.k_EventLantern ? LanternSpot : null;
+            return position.HasValue && Vector2.Distance(BobberPoint(), position.Value) <= (float)island.Spot.Reach;
         }
 
         private void PrepareNormalBite()
@@ -448,6 +482,7 @@ namespace ZooTycoon.Core
 
         private void Clear()
         {
+            Wombat.SetHolding(false);
             Phase = FishingPhase.Idle;
             Fish = null;
             Pulling = null;

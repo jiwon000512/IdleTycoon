@@ -16,7 +16,6 @@ namespace ZooTycoon.UI
         private readonly IDisposable m_area;
         private readonly IDisposable m_guide;
         private readonly IDisposable m_coins;
-        private bool m_reelPress;
 
         public event Action<Interactable> SheetRequested;
 
@@ -63,13 +62,6 @@ namespace ZooTycoon.UI
 
         private void View_InteractClicked()
         {
-            // 줄다리기 동안 쥐고 있던 손을 떼는 것은 클릭이 아니다(낚은 · 끊긴 직후 그 뗌으로 다시 던지지 않게, 사용자 2026-10-07)
-            if (m_reelPress)
-            {
-                m_reelPress = false;
-                return;
-            }
-
             WombatArea area = m_mall.Active;
 
             if (!area.TryInteract() && area.TargetAction != null)
@@ -78,11 +70,9 @@ namespace ZooTycoon.UI
             }
         }
 
-        // 설계 52: 버튼을 누르고 있는 동안이 줄다리기의 감기(Core가 매 틱 읽는다)
-        private void View_InteractPressed()
+        private bool View_InteractPressed()
         {
-            m_reelPress = m_mall.Active is FishingArea fishing && fishing.Phase == FishingPhase.Tug;
-            m_mall.Wombat.SetHolding(true);
+            return m_mall.Active is FishingArea fishing && fishing.TryPressLine();
         }
 
         private void View_InteractReleased()

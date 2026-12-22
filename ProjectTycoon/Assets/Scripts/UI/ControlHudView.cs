@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using GameKit.UI;
 using TMPro;
@@ -33,11 +35,13 @@ namespace ZooTycoon.UI
         private float m_breathTime;
         // 값 알약 글자의 원래 색(CoinPill의 금색). 모자라면 m_costPoor
         private Color m_costInk;
+        private PointerEventData m_press;
+        private int m_pointerId;
 
         public event Action<System.Numerics.Vector2> JoystickMoved;
         public event Action InteractClicked;
         // 설계 52 우물 낚시: 누르고 있는 동안(줄다리기 감기)을 위해 누름 · 뗌도 알린다
-        public event Action InteractPressed;
+        public event Func<bool> InteractPressed;
         public event Action InteractReleased;
 
         private void Awake()
@@ -46,8 +50,70 @@ namespace ZooTycoon.UI
             m_interactButton.onClick.AddListener(InteractButton_Clicked);
             m_joystick.Moved += Joystick_Moved;
             PointerRelay relay = m_interactButton.gameObject.AddComponent<PointerRelay>();
-            relay.PointerDown += _ => InteractPressed?.Invoke();
-            relay.PointerUp += _ => InteractReleased?.Invoke();
+            relay.PointerDown += InteractButton_PointerDown;
+            relay.PointerUp += InteractButton_PointerUp;
+        }
+
+        private void InteractButton_PointerDown(PointerEventData data)
+        {
+            if (data.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
+
+            ReleaseLostPointer();
+            if (m_press != null || !m_interactButton.IsInteractable())
+            {
+                data.eligibleForClick = false;
+                return;
+            }
+
+            m_press = data;
+            m_pointerId = data.pointerId;
+            if (InteractPressed?.Invoke() == true)
+            {
+                // Input System은 손을 떼는 이벤트를 보내기 전에 클릭 여부를 정한다.
+                data.eligibleForClick = false;
+            }
+        }
+
+        private void InteractButton_PointerUp(PointerEventData data)
+        {
+            if (data.pointerId == m_pointerId && data.button == PointerEventData.InputButton.Left)
+            {
+                ReleaseInteract();
+            }
+        }
+
+        // 마우스와 터치 사이를 바꾸면 Input System이 뗌을 보내지 않고 포인터를 비우거나 재사용한다.
+        private void ReleaseLostPointer()
+        {
+            if (m_press is ExtendedPointerEventData input && (input.device == null || input.pointerId != m_pointerId))
+            {
+                ReleaseInteract();
+            }
+        }
+
+        private void ReleaseInteract()
+        {
+            if (m_press != null)
+            {
+                m_press = null;
+                InteractReleased?.Invoke();
+            }
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+            {
+                ReleaseInteract();
+            }
+        }
+
+        private void OnDisable()
+        {
+            ReleaseInteract();
         }
 
         // 설계 54: 길잡이가 닿으면 행동 단추를 세 번 톡톡(메뉴 단추 가리키기와 같다). 숨쉬기 부모와 다른 Rect라 배율이 곱해질 뿐 겹치지 않는다
@@ -59,6 +125,11 @@ namespace ZooTycoon.UI
         // 설계 18 편집 모드: 조이스틱·상호작용 버튼을 숨긴다
         public void SetEditing(bool editing)
         {
+            if (editing)
+            {
+                ReleaseInteract();
+            }
+
             m_joystick.gameObject.SetActive(!editing);
             m_interactBreath.gameObject.SetActive(!editing);
         }
@@ -90,6 +161,7 @@ namespace ZooTycoon.UI
         // 2026-09-24 사용자 요청: 행동을 할 수 있을 때 버튼이 숨쉰다(1 → 1 + breathScale → 1, breathSeconds 주기). 켜질 때마다 1배부터
         private void Update()
         {
+            ReleaseLostPointer();
             if (!m_interactButton.interactable)
             {
                 m_breathTime = 0f;

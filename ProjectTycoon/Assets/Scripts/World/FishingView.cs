@@ -187,6 +187,8 @@ namespace ZooTycoon.World
         private SpriteRenderer m_shadowFish;
         private Transform m_bubbleSpot;
         private Transform m_lanternSpot;
+        private SpriteRenderer m_aim;
+        private Transform m_aimGlints;
         private RodArt m_anglerRod;
         private System.Numerics.Vector2 m_anglerCast;
         // 다시 그리기 차례(늦게 끝난 옛 계산은 버린다)
@@ -322,8 +324,9 @@ namespace ZooTycoon.World
             m_bobberArt.enabled = fishing;
             m_shadow.enabled = tug && m_fishing.Pulling == null;
             m_gauge.enabled = tug;
+            // 첫 판은 감기와 놓기를 계속 보여 주고, 다음 판부터는 입력이 어긋났을 때만 알려 준다.
             bool teach = tug && m_fishing.Pulling == null && m_fishing.Log.Count == 0;
-            if (teach)
+            if (phase == FishingPhase.Bite || teach || (tug && m_fishing.Running == m_fishing.Wombat.Holding))
             {
                 m_reelHint.transform.position = m_wombat.transform.position + Vector3.up * 2.02f;
                 m_reelHint.Show(m_fishing.Running ? m_releaseText : m_holdText, true);
@@ -389,7 +392,7 @@ namespace ZooTycoon.World
                 m_gauge.sprite = m_reelGauge[frame];
                 m_gauge.transform.position = m_wombat.transform.position + k_GaugeAt;
                 // 긴장이 높으면 게이지가 두근거린다
-                m_gauge.transform.localScale = Vector3.one * (tension >= k_GaugeAlarm || teach ? 2f : 1f);
+                m_gauge.transform.localScale = Vector3.one * (m_fishing.Running || tension >= k_GaugeAlarm || teach ? 2f : 1f);
 
                 // 달리는 물고기 뒤로 거품
                 if (m_fishing.Running)
@@ -858,6 +861,8 @@ namespace ZooTycoon.World
                 art.sortingOrder = m_fishing.Visitors.Any(visitor => visitor.Seat == seat && visitor.OnSeat) ? -1 : 0;
             }
 
+            string hint = SyncCastPreview(target is WaterInteractable && m_fishing.Phase == FishingPhase.Idle && !m_fishing.Wombat.Busy);
+
             // 놓지 않은 좌대 · 다리 자리가 대상이면 그 자리에 값 표식
             if (target is SeatInteractable aimedSeat && !aimedSeat.Placed)
             {
@@ -867,10 +872,9 @@ namespace ZooTycoon.World
             {
                 ShowTag(ToWorld(aimedBridge.Position) + Vector3.up * k_BridgeTagRise, m_tables.Format("tag_bridge", aimedBridge.Island.Bridge.Cost.ToString("0", CultureInfo.InvariantCulture)));
             }
-            else if (target is WaterInteractable && m_fishing.Phase == FishingPhase.Idle
-                && (m_fishing.BubbleSpot.HasValue || m_fishing.LanternSpot.HasValue))
+            else if (hint != null)
             {
-                ShowSpotHint();
+                ShowTag(m_wombat.transform.position + Vector3.up * k_PopupHeight, m_tables.Text(hint));
             }
             else if (m_tag != null)
             {
@@ -883,20 +887,46 @@ namespace ZooTycoon.World
             }
         }
 
-        private void ShowSpotHint()
+        // 거품·등불이 꺼진 사이에도 던질 위치는 보인다. 효과가 있을 때만 안내를 켠다.
+        private string SyncCastPreview(bool canCast)
         {
-            FishingIslandTable island = m_fishing.Layout.IslandAt(m_fishing.Wombat.Mover.Position, out bool bridge);
-            bool bubble = island.Event == FishingIslandTable.k_EventBubble && m_fishing.BubbleSpot.HasValue;
-            bool lantern = island.Event == FishingIslandTable.k_EventLantern && m_fishing.LanternSpot.HasValue;
+            string kind = null;
+            if (canCast)
+            {
+                FishingIslandTable island = m_fishing.Layout.IslandAt(m_fishing.Wombat.Mover.Position, out bool bridge);
+                kind = bridge ? null : island.Event;
+            }
 
-            if (!bridge && (bubble || lantern))
+            if (kind != FishingIslandTable.k_EventBubble && kind != FishingIslandTable.k_EventLantern)
             {
-                ShowTag(m_wombat.transform.position + Vector3.up * k_PopupHeight, m_tables.Text(bubble ? "fishing_bubble_hint" : "fishing_lantern_hint"));
+                SetShown(m_aim != null ? m_aim.transform : null, false);
+                return null;
             }
-            else if (m_tag != null)
+
+            if (m_aim == null)
             {
-                m_tag.gameObject.SetActive(false);
+                m_aim = NewRenderer(transform, "CastPreview", m_bobber[0], Color.white, k_LineOrder);
+                m_aimGlints = new GameObject("InReach").transform;
+                m_aimGlints.SetParent(m_aim.transform, false);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    SpriteRenderer glint = NewRenderer(m_aimGlints, "Glint", null, Color.white, k_LineOrder + 1);
+                    glint.transform.localPosition = new Vector3(side * 0.28f, 0.08f, 0f);
+                    glint.gameObject.AddComponent<SpriteAnimator>().Play(glint, m_sparkleFrames, 5f);
+                }
             }
+
+            bool hit = m_fishing.CanHitSpot;
+            SetShown(m_aim.transform, true);
+            m_aim.transform.position = ToWorld(m_fishing.BobberPoint());
+            m_aim.color = hit ? Color.white : new Color(1f, 1f, 1f, k_GhostAlpha);
+            SetShown(m_aimGlints, hit);
+            if (kind == FishingIslandTable.k_EventBubble)
+            {
+                return m_fishing.BubbleSpot.HasValue ? "fishing_bubble_hint" : null;
+            }
+
+            return m_fishing.LanternSpot.HasValue ? "fishing_lantern_hint" : null;
         }
 
         private void ShowTag(Vector3 at, string text)
