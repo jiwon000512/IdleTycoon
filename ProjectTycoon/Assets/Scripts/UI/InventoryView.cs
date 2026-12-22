@@ -277,10 +277,10 @@ namespace ZooTycoon.UI
                 SlotData data = slots[i];
                 bool empty = data.IconPath == null;
                 slot.interactable = !empty;
-                // 미발견 물고기는 그림만 흐리게 하고 장소는 선명하게 남긴다.
-                slot.GetComponent<CanvasGroup>().alpha = empty || data.Dim ? k_FadedAlpha : 1f;
+                // 미발견·미보유는 그림으로 구분하고 이름과 개수는 선명하게 둔다.
+                slot.GetComponent<CanvasGroup>().alpha = empty ? k_FadedAlpha : 1f;
                 Image icon = slot.transform.Find("Icon").GetComponent<Image>();
-                icon.color = new Color(1f, 1f, 1f, data.Hidden && !data.Dim ? k_FadedAlpha : 1f);
+                icon.color = new Color(1f, 1f, 1f, data.Hidden || data.Dim ? k_FadedAlpha : 1f);
                 SetIcon(icon, data.IconPath, k_SlotIconScale, m_slotIconBox, true);
                 slot.transform.Find("CountBadge").gameObject.SetActive(!empty && data.Count != null);
                 slot.transform.Find("CountBadge/Count").GetComponent<TMP_Text>().text = data.Count;

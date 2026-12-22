@@ -15,6 +15,7 @@ namespace ZooTycoon.Core
         private string m_thing;
         private string m_kind;
         private string m_param;
+        private string m_arrivalMenu;
         // 가리키는 사물을 대상으로 우선 잡게 한 곳(바뀌거나 멈추면 푼다)
         private WombatArea m_at;
 
@@ -34,12 +35,13 @@ namespace ZooTycoon.Core
         }
 
         // 가기: 곳 · 사물 종류(thing이 null이면 곳에 들어가면 끝)로 길을 잡고 가리킨다. kind · param은 그 종류 중 걸음에 맞는 것 고르기. 갈 곳이 없으면 false
-        public bool TryStart(string area, string thing, string kind, string param)
+        public bool TryStart(string area, string thing, string kind, string param, string arrivalMenu = null)
         {
             m_area = area;
             m_thing = thing;
             m_kind = kind;
             m_param = param;
+            m_arrivalMenu = arrivalMenu;
             Active = true;
 
             if (Plan())
@@ -96,6 +98,14 @@ namespace ZooTycoon.Core
 
         private void Bus_AreaChanged()
         {
+            if (Active && m_arrivalMenu != null && m_mall.Active.Id == m_area)
+            {
+                string menu = m_arrivalMenu;
+                Stop();
+                m_bus.Publish(new Events.MenuPointed(menu));
+                return;
+            }
+
             if (Active && !Plan())
             {
                 Stop();

@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
     {
         public const string k_Main = "main";
         public List<NeighborData> Neighbors { get; set; }
+        public List<FurnitureData> Furniture { get; set; }
         public List<LotData> Lots { get; set; }
         public List<double> Improvements { get; set; }
         public int SkillStep { get; set; }
@@ -31,6 +32,13 @@ namespace ZooTycoon.Core
         public int HarvestStep { get; set; }
     }
 
+    public sealed class FurnitureData
+    {
+        public string Id { get; set; }
+        public string Sprite { get; set; }
+        public double Cost { get; set; }
+    }
+
     public sealed class NeighborData
     {
         public string Id { get; set; }
@@ -38,6 +46,7 @@ namespace ZooTycoon.Core
         public string Trait { get; set; }
         public int Skill { get; set; }
         public string Favorite { get; set; }
+        public string FavoriteFurniture { get; set; }
         public string WishSprite { get; set; }
         public double WishCost { get; set; }
     }

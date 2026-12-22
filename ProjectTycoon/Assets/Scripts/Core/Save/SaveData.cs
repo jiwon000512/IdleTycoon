@@ -45,6 +45,7 @@ namespace ZooTycoon.Core
     public sealed class VillageSave
     {
         public bool Enabled;
+        public string Visiting;
         public List<HomeSave> Homes = new List<HomeSave>();
         public bool Connected;
         public double DeliveryElapsed;
@@ -58,6 +59,7 @@ namespace ZooTycoon.Core
         public int Skill;
         public int Level;
         public bool WishGranted;
+        public Dictionary<string, int> Furniture;
     }
 
     // 설계 59 ⓒ: 점원의 부탁(곳 id · 점원 차례 · 종류 · 남은 초 · 부탁 때 단계)

@@ -60,6 +60,8 @@ namespace ZooTycoon.World
             public Transform Root;
             public SpriteRenderer Body;
             public SpriteRenderer[] Extras;
+            public SpriteRenderer Mat;
+            public SpriteRenderer Light;
         }
 
         private readonly Dictionary<Interactable, ThingArt> m_things = new Dictionary<Interactable, ThingArt>();
@@ -68,7 +70,9 @@ namespace ZooTycoon.World
         private readonly Dictionary<CuttingBoardInteractable, float> m_chops = new Dictionary<CuttingBoardInteractable, float>();
         private readonly Dictionary<CuttingBoardInteractable, float> m_nextChop = new Dictionary<CuttingBoardInteractable, float>();
         private Sprite m_square;
+        private Sprite m_mat;
         private RestaurantArea m_shop;
+        private ShopInterior m_interior;
         private FrameCache m_frames;
         private TableSet m_tables;
         private readonly Dictionary<string, Sprite> m_swimmers = new Dictionary<string, Sprite>();
@@ -113,6 +117,7 @@ namespace ZooTycoon.World
         public void Bind(RestaurantArea shop, EventBus bus, FrameCache frames, TableSet tables)
         {
             m_shop = shop;
+            m_interior = new ShopInterior(transform, false);
             m_clerks = new ClerkViews(this, shop, bus, m_visitorPrefab, tables, frames, transform, null);
             m_frames = frames;
             m_tables = tables;
@@ -134,6 +139,7 @@ namespace ZooTycoon.World
             m_subscriptions = new[]
             {
                 bus.Subscribe<Events.LayoutChanged>(Bus_LayoutChanged),
+                bus.Subscribe<Events.StarsChanged>(Bus_StarsChanged),
                 bus.Subscribe<Events.Upgraded>(Bus_Upgraded),
                 bus.Subscribe<Events.Dug>(Bus_Dug),
                 bus.Subscribe<Events.TargetChanged>(Bus_TargetChanged),
@@ -212,6 +218,15 @@ namespace ZooTycoon.World
 
         private void OnDestroy()
         {
+            if (m_mat != null)
+            {
+                Destroy(m_mat.texture);
+                Destroy(m_mat);
+            }
+            if (m_square != null)
+            {
+                Destroy(m_square);
+            }
             m_clerks?.Dispose();
             if (m_subscriptions == null)
             {
@@ -250,6 +265,10 @@ namespace ZooTycoon.World
             {
                 if (!things.Contains(old))
                 {
+                    if (m_things[old].Mat != null)
+                    {
+                        Destroy(m_things[old].Mat.gameObject);
+                    }
                     Destroy(m_things[old].Root.gameObject);
                     m_things.Remove(old);
                 }
@@ -269,7 +288,33 @@ namespace ZooTycoon.World
                 }
 
                 art.Root.position = ToWorld(((IPlaced)thing).Position);
+                if (art.Mat != null)
+                {
+                    art.Mat.transform.position = art.Root.position + new Vector3(-1.09f, 0.59f, 0f);
+                }
             }
+        }
+
+        private static Sprite DiningMat()
+        {
+            const int width = 88;
+            const int height = 38;
+            Color32[] pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int dx = Mathf.Min(x, width - 1 - x);
+                    int dy = Mathf.Min(y, height - 1 - y);
+                    if (dx + dy < 4)
+                    {
+                        continue;
+                    }
+                    pixels[y * width + x] = dx < 3 || dy < 2 ? new Color32(58, 71, 133, 255)
+                        : dy == 3 || dx == 4 || y % 3 == 0 ? new Color32(223, 189, 151, 255) : new Color32(248, 230, 197, 255);
+                }
+            }
+            return BurrowPainter.ToSprite(pixels, width, height);
         }
 
         // 사물 하나 = 발끝 SortingGroup(몸 0 · 안쪽 그림 1). 도마 게이지는 말풍선 아래 층
@@ -282,6 +327,10 @@ namespace ZooTycoon.World
             switch (thing)
             {
                 case TankInteractable _:
+                    m_square = m_square != null ? m_square : Fx.NewSquare();
+                    art.Light = NewRenderer(root, "Waterline", m_square, 1);
+                    art.Light.transform.localPosition = new Vector3(m_water.center.x, m_water.yMax - 0.05f, 0f);
+                    art.Light.transform.localScale = new Vector3(m_water.width - 0.08f, 0.075f, 1f);
                     art.Extras = new SpriteRenderer[k_FishShown];
 
                     for (int i = 0; i < k_FishShown; i++)
@@ -298,6 +347,8 @@ namespace ZooTycoon.World
                     art.Extras = new[] { timer, fish };
                     break;
                 case DiningTableInteractable table:
+                    m_mat = m_mat != null ? m_mat : DiningMat();
+                    art.Mat = NewRenderer(transform, "Tatami", m_mat, -1998);
                     art.Extras = new SpriteRenderer[table.Kind.Spots.Count];
 
                     for (int i = 0; i < art.Extras.Length; i++)
@@ -316,6 +367,7 @@ namespace ZooTycoon.World
         // 담긴 물고기를 회 순서대로 넷까지, 위아래 두 줄로 물 창 안을 좌우로 헤엄친다(1px 격자)
         private void ShowFish(TankInteractable tank, ThingArt art)
         {
+            art.Light.color = new Color(0.8f, 1f, 0.96f, 0.6f + 0.16f * Mathf.Sin(Time.time * 2f));
             int shown = 0;
 
             foreach (DishTable dish in m_shop.Dishes)
@@ -551,11 +603,19 @@ namespace ZooTycoon.World
         }
 
         // 굴 모양은 Core가 계산해 둔 마스크(걷는 땅과 같은 것)를 칠한다
+        private void Bus_StarsChanged(Events.StarsChanged e)
+        {
+            if (e.Shop == m_shop.Id)
+            {
+                Repaint();
+            }
+        }
+
         private void Repaint()
         {
             BurrowShape.Result shape = m_shop.Layout.Shape;
             Sprite old = m_burrow.sprite;
-            m_burrow.sprite = BurrowPainter.Paint(shape, m_floorTile, m_wallTile, m_wallFace);
+            m_burrow.sprite = m_interior.Paint(shape, m_floorTile, m_wallTile, m_wallFace, m_shop.Wallet.Stars.Count(m_shop.Id));
             m_burrow.transform.localPosition = new Vector3(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit, 0f);
 
             if (old != null)

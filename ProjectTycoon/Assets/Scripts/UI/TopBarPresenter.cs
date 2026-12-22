@@ -37,9 +37,11 @@ namespace ZooTycoon.UI
             m_evaluation = new[]
             {
                 bus.Subscribe<Events.EvaluationStarted>(Bus_EvaluationStarted),
+                bus.Subscribe<Events.AreaChanged>(e => m_view.Quest.SetIndoors(e.Active is RoomArea)),
                 bus.Subscribe<Events.EvaluationEnded>(_ => m_view.HideEvaluation()),
             };
             RefreshCoins();
+            m_view.Quest.SetIndoors(mall.Active is RoomArea);
             ShowMerchant(merchant, false);
             m_view.HideWave();
 

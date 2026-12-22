@@ -51,6 +51,7 @@ namespace ZooTycoon.World
         private PoopViews m_poopViews;
         private CounterView m_wombatCounter;
         private BakeryArea m_shop;
+        private ShopInterior m_interior;
         private FrameCache m_frames;
         private TableSet m_tables;
         private GhostView m_ghost;
@@ -106,6 +107,7 @@ namespace ZooTycoon.World
         public void Bind(BakeryArea shop, EventBus bus, FrameCache frames, TableSet tables)
         {
             m_shop = shop;
+            m_interior = new ShopInterior(transform, true);
             m_frames = frames;
             m_tables = tables;
             m_ghost = GhostView.Create(transform);
@@ -119,6 +121,7 @@ namespace ZooTycoon.World
             m_subscriptions = new[]
             {
                 bus.Subscribe<Events.LayoutChanged>(Bus_LayoutChanged),
+                bus.Subscribe<Events.StarsChanged>(Bus_StarsChanged),
                 bus.Subscribe<Events.Upgraded>(Bus_Upgraded),
                 bus.Subscribe<Events.Dug>(Bus_Dug),
                 bus.Subscribe<Events.TargetChanged>(Bus_TargetChanged),
@@ -396,11 +399,19 @@ namespace ZooTycoon.World
         }
 
         // 굴 모양은 Core가 이미 계산해 둔 마스크(걷는 땅과 같은 것)를 칠한다
+        private void Bus_StarsChanged(Events.StarsChanged e)
+        {
+            if (e.Shop == m_shop.Id)
+            {
+                Repaint();
+            }
+        }
+
         private void Repaint()
         {
             BurrowShape.Result shape = Layout.Shape;
             Sprite old = m_burrow.sprite;
-            m_burrow.sprite = BurrowPainter.Paint(shape, m_floorTile, m_wallTile, m_wallFace);
+            m_burrow.sprite = m_interior.Paint(shape, m_floorTile, m_wallTile, m_wallFace, m_shop.Wallet.Stars.Count(m_shop.Id));
             m_burrow.transform.localPosition = new Vector3(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit, 0f);
 
             if (old != null)

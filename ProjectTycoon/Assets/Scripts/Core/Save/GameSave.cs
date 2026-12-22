@@ -38,7 +38,15 @@ namespace ZooTycoon.Core
                 Area = mall.Active.Id,
                 Village = new VillageSave
                 {
-                    Homes = mall.Village.Residents.Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill, Level = r.Level, WishGranted = r.WishGranted }).ToList(),
+                    Visiting = (mall.Active as RoomArea)?.Owner?.Id,
+                    Homes = mall.Village.Residents.Select(r => new HomeSave
+                    {
+                        ResidentId = r.Id,
+                        Skill = r.Skill,
+                        Level = r.Level,
+                        WishGranted = r.WishGranted,
+                        Furniture = new Dictionary<string, int>(r.Furniture),
+                    }).ToList(),
                     Enabled = mall.Village.Enabled,
                     Connected = mall.Village.Connected,
                     DeliveryElapsed = mall.Delivery.Elapsed,
@@ -119,6 +127,11 @@ namespace ZooTycoon.Core
             {
                 string area = data.Area ?? BakeryArea.k_Id;
                 bool locked = area == mall.Village.First.Id && !mall.Village.Open || area == mall.Village.Second.Id && !mall.Village.Connected;
+                if (area == RoomArea.k_Id)
+                {
+                    locked = !mall.Village.Room.Prepare(mall.Village.Find(data.Village?.Visiting));
+                }
+
                 mall.Start(locked ? PlazaArea.k_Id : area);
             }
 

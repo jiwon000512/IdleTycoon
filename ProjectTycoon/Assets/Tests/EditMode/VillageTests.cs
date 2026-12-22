@@ -118,6 +118,130 @@ namespace ZooTycoon.Tests
             Assert.That(game.Bakery.Candidates.Single().ResidentId, Is.EqualTo(home.Owner.Id));
         }
 
+        private static TestGame Visit(int index)
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Village.Homes = game.Mall.Village.Roster.Take(index + 1)
+                .Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill }).ToList();
+            save.Area = index < VillageArea.k_Lots ? VillageArea.k_Id : VillageArea.k_Hill;
+            TestGame loaded = new TestGame();
+            GameSave.Apply(save, loaded.State, loaded.Mall, loaded.Tables);
+            HomeInteractable door = ((VillageArea)loaded.Mall.Active).Sites[index % VillageArea.k_Lots];
+            Step(loaded.Mall, door.Position - new Vector2(0f, 0.55f));
+            Assert.That(door.Area.TryChoose(ActionTable.k_Settle, door, HomeInteractable.k_Visit), Is.True);
+            Assert.That(loaded.Mall.Active, Is.SameAs(loaded.Mall.Village.Room));
+            return loaded;
+        }
+
+        [Test]
+        public void Room_EmptyHouseIsClosed()
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            HomeInteractable door = game.Mall.Village.First.Sites[0];
+            Step(game.Mall, door.Position - new Vector2(0f, 0.55f));
+            Assert.That(door.Area.TryChoose(ActionTable.k_Settle, door, HomeInteractable.k_Visit), Is.False);
+            Assert.That(game.Mall.Active, Is.SameAs(door.Area));
+        }
+
+        [TestCase(0)]
+        [TestCase(4)]
+        public void Room_ReloadAndWalkOutToSameDoor(int index)
+        {
+            TestGame game = Visit(index);
+            game.State.AddCoins(100000d);
+            RoomArea room = game.Mall.Village.Room;
+            Assert.That(room.IsResting, Is.True);
+            for (int i = 0; i < room.Sites.Count; i++)
+            {
+                FurnitureInteractable site = room.Sites[i];
+                Step(game.Mall, site.GuidePoint(Vector2.Zero).Value);
+                Assert.That(room.Target, Is.SameAs(site));
+                Assert.That(room.TryChoose(ActionTable.k_Settle, site, room.Village.Config.Furniture[i].Id), Is.True);
+            }
+
+            string json = JsonConvert.SerializeObject(GameSave.Capture(game.State, game.Mall));
+            TestGame restored = new TestGame();
+            GameSave.Apply(JsonConvert.DeserializeObject<SaveData>(json), restored.State, restored.Mall, restored.Tables);
+            Mall mall = restored.Mall;
+            RoomArea inside = mall.Village.Room;
+            Assert.That(mall.Active, Is.SameAs(inside));
+            Assert.That(inside.Owner.Id, Is.EqualTo(room.Owner.Id));
+            Assert.That(inside.FavoritePlaced, Is.True);
+            Assert.That(inside.Sites.Select(s => s.Item.Id), Is.EqualTo(room.Sites.Select(s => s.Item.Id)));
+            Assert.That(mall.Village.Residents.Where(r => r != inside.Owner).Any(r => r.Owns(inside.Owner.FavoriteFurniture)), Is.False);
+            Step(mall, inside.Gate - new Vector2(0f, 0.35f));
+            VillageArea street = index < VillageArea.k_Lots ? mall.Village.First : mall.Village.Second;
+            Assert.That(mall.Active, Is.SameAs(street));
+            Assert.That(mall.Wombat.Mover.Position, Is.EqualTo(street.Sites[index % VillageArea.k_Lots].Position - new Vector2(0f, 0.55f)));
+            Assert.That(inside.TryChoose(ActionTable.k_Settle, inside.Sites[0], FurnitureInteractable.k_Store), Is.False);
+        }
+
+        [Test]
+        public void Room_PreviewStepsAsideWithoutChargingOrSaving()
+        {
+            TestGame game = Visit(0);
+            RoomArea room = game.Mall.Village.Room;
+            foreach (FurnitureInteractable site in room.Sites)
+            {
+                Step(game.Mall, site.GuidePoint(Vector2.Zero).Value);
+                double coins = game.State.Coins;
+                room.Preview(site, room.Owner.FavoriteFurniture);
+                Assert.That(room.Inspecting, Is.SameAs(site));
+                for (int tick = 0; tick < 25; tick++)
+                {
+                    game.Mall.Tick(0.02d);
+                }
+                Assert.That(room.Target, Is.SameAs(site));
+                Assert.That(System.Math.Abs(game.Mall.Wombat.Mover.Position.X - site.Position.X), Is.GreaterThan(0.95f));
+                Assert.That(site.Item, Is.Null);
+                Assert.That(game.State.Coins, Is.EqualTo(coins));
+                Assert.That(GameSave.Capture(game.State, game.Mall).Village.Homes[0].Furniture, Is.Empty);
+                room.Preview(null, null);
+                Assert.That(room.PreviewId, Is.Null);
+
+                Step(game.Mall, site.Position + new Vector2(0f, 0.81f));
+                room.Preview(site, room.Owner.FavoriteFurniture);
+                Assert.That(room.Inspecting, Is.SameAs(site));
+                Assert.That(game.Mall.Wombat.Guided, Is.False);
+                room.Preview(null, null);
+            }
+        }
+
+        [Test]
+        public void Room_ChargesOnlyOnceAndSwapsOrStoresWithoutLosingFurniture()
+        {
+            TestGame game = Visit(0);
+            RoomArea room = game.Mall.Village.Room;
+            FurnitureData a = room.Village.Config.Furniture[0];
+            FurnitureData b = room.Village.Config.Furniture[1];
+            bool Place(int i, string id)
+            {
+                FurnitureInteractable site = room.Sites[i];
+                Step(game.Mall, site.GuidePoint(Vector2.Zero).Value);
+                return room.TryChoose(ActionTable.k_Settle, site, id);
+            }
+
+            game.State.TrySpendCoins(game.State.Coins);
+            Assert.That(Place(0, a.Id), Is.False);
+            game.State.AddCoins(a.Cost + b.Cost);
+            Assert.That(Place(0, a.Id), Is.True);
+            Assert.That(Place(0, a.Id), Is.False);
+            Assert.That(Place(1, b.Id), Is.True);
+            Assert.That(game.State.Coins, Is.Zero);
+            Assert.That(Place(1, a.Id), Is.True);
+            Assert.That(room.Sites[0].Item, Is.SameAs(b));
+            Assert.That(Place(1, FurnitureInteractable.k_Store), Is.True);
+            Assert.That(room.Sites[1].Item, Is.Null);
+            Assert.That(room.Owner.Owns(a.Id), Is.True);
+            Assert.That(Place(0, a.Id), Is.True);
+            Assert.That(room.Owner.Displays(b.Id), Is.False);
+            Assert.That(Place(3, b.Id), Is.True);
+            Assert.That(game.State.Coins, Is.Zero);
+            Assert.That(room.Village.TotalUpgrades, Is.Zero);
+            Assert.That(room.Village.DecorCount, Is.Zero);
+        }
+
         [Test]
         public void Wishes_SixthHomeUnlocksGifts_AndEachOwnerKeepsOne()
         {

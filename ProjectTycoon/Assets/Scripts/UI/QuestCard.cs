@@ -102,6 +102,7 @@ namespace ZooTycoon.UI
         private Vector2 m_rest;
         private bool m_hidden = true;
         private bool m_blocked;
+        private bool m_indoors;
         private bool m_shown;
         private bool m_isDone;
         private bool m_tracking;
@@ -259,6 +260,12 @@ namespace ZooTycoon.UI
             Refresh();
         }
 
+        public void SetIndoors(bool indoors)
+        {
+            m_indoors = indoors;
+            Refresh();
+        }
+
         // 평가 카드가 떠 있는 동안 숨는다
         public void SetBlocked(bool blocked)
         {
@@ -285,7 +292,7 @@ namespace ZooTycoon.UI
         // 꺼지는 중(OnDisable)에 다시 부르지 않게 바뀔 때만. 켤 때는 폭을 다시 맞춘다(꺼진 동안 바뀐 걸음은 폭을 못 잰다, 2026-10-12 리뷰)
         private void Refresh()
         {
-            bool on = !m_hidden && !m_blocked;
+            bool on = !m_hidden && !m_blocked && !m_indoors;
 
             if (gameObject.activeSelf != on)
             {

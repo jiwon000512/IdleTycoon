@@ -12,9 +12,9 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 3)]
+        [TestCase("VillageTable", 4)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 74)]
+        [TestCase("StringTable", 76)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -544,6 +544,13 @@ namespace ZooTycoon.Tests
                 t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineCounterGraceSeconds = -1d,
                 t => t.Get<ClerkConfigTable>(ClerkConfigTable.k_Main).OfflineCounterGraceSeconds = double.PositiveInfinity,
                 t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishSprite = "",
+                t => t.Get<VillageTable>(VillageTable.k_Main).Furniture[0].Cost = double.NaN,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Furniture[0].Cost = 0d,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Furniture[0].Sprite = "",
+                t => t.Get<VillageTable>(VillageTable.k_Main).Furniture[0].Id = FurnitureInteractable.k_Store,
+                t => t.Get<VillageTable>(VillageTable.k_Main).Furniture.RemoveAt(0),
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].FavoriteFurniture = "bad_id",
+                t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].FavoriteFurniture = t.Get<VillageTable>(VillageTable.k_Main).Neighbors[1].FavoriteFurniture,
                 t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishCost = 0d,
                 t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishCost = double.NaN,
                 t => t.Get<VillageTable>(VillageTable.k_Main).Neighbors[0].WishCost = double.PositiveInfinity,

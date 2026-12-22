@@ -121,6 +121,12 @@ namespace ZooTycoon.Core
 
             if (step.Menu != null)
             {
+                if (step.Menu == QuestTable.k_MenuEdit && step.Kind == GoalCounter.k_Place && m_mall.Active != m_mall.Plaza
+                    && m_mall.Plaza.Tables.GetAll<DecorationTable>().Any(d => d.Id == step.Param))
+                {
+                    return m_guide.TryStart(PlazaArea.k_Id, null, step.Kind, step.Param, step.Menu);
+                }
+
                 m_bus.Publish(new Events.MenuPointed(step.Menu));
                 return true;
             }

@@ -140,7 +140,8 @@ namespace ZooTycoon.UI
                 }
 
                 // 칩 시안 A: 레시피 줄이 없는 칩(작물)은 큰 아이콘을 이름 위 빈자리 가운데로 내린다(한 칸 4px 격자에 맞춰 위로 내림)
-                float top = chip.Ingredients.Count == 0 && sprite != null ? -Mathf.Floor((k_NoRecipeIconCenter - sprite.rect.height) / 4f) * 4f : m_iconTop;
+                float half = sprite == null ? 0f : icon.rectTransform.sizeDelta.y * 0.5f;
+                float top = chip.Ingredients.Count == 0 && sprite != null ? -Mathf.Floor((k_NoRecipeIconCenter - half) / 4f) * 4f : m_iconTop;
                 icon.rectTransform.anchoredPosition = new Vector2(0f, top);
 
                 button.transform.Find("Label").GetComponent<TMP_Text>().text = chip.Label;

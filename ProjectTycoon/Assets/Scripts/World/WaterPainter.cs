@@ -51,7 +51,7 @@ namespace ZooTycoon.World
             return Pixels(shape, p => !OnLand(lands, p), t);
         }
 
-        public static Color32[][] Pixels(BurrowShape.Result shape, Func<System.Numerics.Vector2, bool> inWater, Textures t)
+        public static Color32[][] Pixels(BurrowShape.Result shape, Func<System.Numerics.Vector2, bool> inWater, Textures t, Color32[] shoreDetails = null)
         {
             int w = shape.Width;
             int h = shape.Height;
@@ -73,9 +73,17 @@ namespace ZooTycoon.World
                 }
             }
 
-            Color32[] face = t.Face;
-            int[,] up = new int[w, h];
             Color32[] pixels = new Color32[w * h];
+            if (shoreDetails != null)
+            {
+                new CreekBank(shape, water, pixels).Paint(shoreDetails);
+            }
+            else
+            {
+                PaintBank(water, shape, top, pixels);
+            }
+            Color32[] face = t.Face;
+            int[] up = new int[w];
             // 물 타일로 채우는 칸(픽셀 번호)
             System.Collections.Generic.List<int> tiled = new System.Collections.Generic.List<int>();
 
@@ -85,35 +93,39 @@ namespace ZooTycoon.World
                 {
                     if (!water[x, y])
                     {
+                        up[x] = 0;
                         continue;
                     }
 
-                    up[x, y] = y > 0 && water[x, y - 1] ? up[x, y - 1] + 1 : 1;
-                    Color32 color;
-
-                    if (up[x, y] <= k_FaceRows)
+                    int index = (h - 1 - y) * w + x;
+                    if (shoreDetails != null)
                     {
-                        color = face[(t.FaceHeight - up[x, y]) * t.FaceWidth + Mod(shape.OriginX + x, t.FaceWidth)];
+                        if (pixels[index].a < 255)
+                        {
+                            tiled.Add(index);
+                        }
+                        continue;
                     }
-                    else if (up[x, y] == k_FaceRows + 1)
+                    up[x]++;
+                    if (up[x] <= k_FaceRows)
                     {
-                        color = k_Light;
+                        pixels[index] = face[(t.FaceHeight - up[x]) * t.FaceWidth + Mod(shape.OriginX + x, t.FaceWidth)];
+                    }
+                    else if (up[x] == k_FaceRows + 1)
+                    {
+                        pixels[index] = k_Light;
                     }
                     else if (SideRun(water, x, y) <= k_SideShade)
                     {
-                        color = k_Deep;
+                        pixels[index] = k_Deep;
                     }
                     else
                     {
-                        tiled.Add((h - 1 - y) * w + x);
-                        continue;
+                        tiled.Add(index);
                     }
-
-                    pixels[(h - 1 - y) * w + x] = color;
                 }
             }
 
-            PaintBank(water, shape, top, pixels);
             Color32[][] frames = new Color32[t.Tiles.Length][];
 
             for (int i = 0; i < t.Tiles.Length; i++)
@@ -126,7 +138,18 @@ namespace ZooTycoon.World
                 {
                     int x = index % w;
                     int y = h - 1 - index / w;
-                    frame[index] = tile[(tileSize - 1 - Mod(shape.OriginY + y, tileSize)) * tileSize + Mod(shape.OriginX + x, tileSize)];
+                    Color32 wave = tile[(tileSize - 1 - Mod(shape.OriginY + y, tileSize)) * tileSize + Mod(shape.OriginX + x, tileSize)];
+                    Color32 shore = pixels[index];
+                    if (shore.a == 0)
+                    {
+                        frame[index] = wave;
+                    }
+                    else
+                    {
+                        float weight = shore.a / 255f;
+                        shore.a = 255;
+                        frame[index] = Color32.Lerp(wave, shore, weight);
+                    }
                 }
 
                 frames[i] = frame;

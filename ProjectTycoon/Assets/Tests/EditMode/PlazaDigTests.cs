@@ -193,6 +193,33 @@ namespace ZooTycoon.Tests
             return new TestGame(tables, openPlaza: open);
         }
 
+        [TestCase(FishingArea.k_Id)]
+        [TestCase(RestaurantArea.k_Id)]
+        public void Inlet_FollowsTheOpenedPocketAndLeavesBothBanksWalkable(string id)
+        {
+            TestGame game = Village();
+            PlazaArea plaza = game.Mall.Plaza;
+            PlazaLayout layout = plaza.Layout;
+            PlazaDoor door = layout.DoorTo(id);
+            DigTo(game, Pocket(game, PlazaPocketData.k_Door, BakeryArea.k_Id));
+            for (int row = layout.ShaftRows; row < Config(game).Rows; row++)
+            {
+                plaza.Grid.Dig(new Cell(-1, row));
+                plaza.Grid.Dig(new Cell(0, row));
+            }
+
+            Vector2 point = new Vector2(System.Math.Sign(door.Floor.X) * 1.6f, layout.LandingY(door.Floor));
+            Vector2 opposite = new Vector2(-point.X, point.Y);
+            Assert.That(layout.InWater(point), Is.False);
+            plaza.Grid.Dig(door.Cell);
+            Assert.That(layout.InWater(point), Is.True);
+            Assert.That(layout.InWater(opposite), Is.False);
+            Assert.That(layout.InWater(door.Floor), Is.False);
+            Assert.That(plaza.TryDropPoop(point), Is.False);
+            Assert.That(layout.WombatNav.IsWalkable(point), Is.True);
+            Assert.That(layout.Nav.IsWalkable(opposite), Is.True);
+        }
+
         [Test]
         public void LandingBlockedByDecoration_UsesWalkablePath()
         {
@@ -378,12 +405,15 @@ namespace ZooTycoon.Tests
             Assert.That(plaza.Layout.LakeOpen, Is.False);
             Assert.That(plaza.Things.OfType<ShoreInteractable>(), Is.Empty);
             Assert.That(plaza.Visitors.First().ArrivesByBoat, Is.False);
+            Vector2 inlet = new Vector2(-1.6f, plaza.Layout.DoorTo(FishingArea.k_Id).Floor.Y);
+            Assert.That(plaza.Layout.InWater(inlet), Is.False);
             Assert.That(plaza.Grid.Cells, Is.EquivalentTo(game.Mall.Plaza.Grid.Cells));
 
             TestGame loaded = Village();
             GameSave.Apply(GameSave.Capture(previous.State, previous.Mall), loaded.State, loaded.Mall, loaded.Tables);
             Assert.That(loaded.Mall.Plaza.Layout.LakeOpen, Is.True);
             Assert.That(loaded.Mall.Plaza.JettyOpen, Is.True);
+            Assert.That(loaded.Mall.Plaza.Layout.InWater(inlet), Is.True);
             Assert.That(loaded.Mall.Plaza.Things.OfType<ShoreInteractable>().Count(), Is.EqualTo(2));
         }
 
@@ -512,6 +542,17 @@ namespace ZooTycoon.Tests
             Assert.That(plaza.Grid.Contains(new Cell(0, 2)), Is.True, "터지면 남은 칸만 열린다");
             Assert.That(plaza.Dam.Row, Is.EqualTo(3));
             Assert.That(plaza.DigsTo(RestaurantArea.k_Id), Is.EqualTo(4));
+
+            PlazaDoor fishing = plaza.Layout.DoorTo(FishingArea.k_Id);
+            plaza.Grid.Dig(fishing.Cell);
+            Vector2 oldDam = new Vector2(-1.6f, plaza.Layout.LandingY(fishing.Floor));
+            Vector2 inlet = new Vector2(-1.6f, fishing.Floor.Y);
+            Assert.That(plaza.Layout.InWater(oldDam), Is.False);
+            Assert.That(plaza.Layout.InWater(inlet), Is.False);
+            Burst(plaza);
+            Burst(plaza);
+            Assert.That(plaza.Layout.InWater(inlet), Is.True);
+            Assert.That(plaza.Layout.InWater(oldDam), Is.False);
         }
 
         private static void StandAtDam(TestGame game)

@@ -17,7 +17,7 @@ namespace ZooTycoon.World
         [SerializeField] private Sprite m_cartWheel;
 
         private readonly List<Neighborhood> m_neighborhoods = new List<Neighborhood>();
-        private MarkerView m_villageSign;
+        private SpriteRenderer m_villageSign;
         private Mall m_mall;
         private int m_shipped;
         private Transform m_cart;
@@ -45,7 +45,7 @@ namespace ZooTycoon.World
         {
             m_mall = mall;
             m_shipped = mall.Delivery.Shipped;
-            m_villageSign = Sign(transform, 0f, m_plaza.Layout.StairsFloor.Y + 2.1f, m_tables.Text("v_gate"));
+            m_villageSign = Waymark(transform, "village", 0f, m_plaza.Layout.StairsFloor.Y + 1.82f);
             m_villageSign.gameObject.SetActive(mall.Village.Open);
         }
 
@@ -56,6 +56,7 @@ namespace ZooTycoon.World
                 return;
             }
 
+            UpdateRoom();
             foreach (Neighborhood neighborhood in m_neighborhoods)
             {
                 neighborhood.Refresh();
@@ -127,7 +128,7 @@ namespace ZooTycoon.World
             private readonly Sprite m_ground;
             private readonly List<Doorstep> m_homes = new List<Doorstep>();
             private Transform m_tunnel;
-            private MarkerView m_tunnelSign;
+            private SpriteRenderer m_tunnelSign;
             private bool m_connected;
 
             public Transform Wombat { get; }
@@ -156,7 +157,7 @@ namespace ZooTycoon.World
 
                 Transform stairs = Instantiate(prefab.m_stairs, m_root);
                 stairs.localPosition = new Vector3(0f, -BurrowShape.k_EntranceFloorTop / unit, 0f);
-                art.Sign(m_root, 0f, -0.12f, area.Tables.Text(hill ? "v_up" : "v_exit"));
+                art.Waymark(m_root, hill ? "village" : "plaza", 1.27f, -1.38f);
                 WombatView wombat = Instantiate(prefab.m_wombat, m_root);
                 Wombat = wombat.transform;
                 wombat.Bind(area, m_root, art.m_frames);
@@ -190,15 +191,16 @@ namespace ZooTycoon.World
                         art.Place(m_root, art.m_homeBoard, sx, sy, 0);
                         art.Place(m_root, art.m_homePaper, sx, sy + 0.23f, 1);
                         art.Place(m_root, art.m_bankBloom, sx + 0.56f, sy - 0.05f);
-                        art.Sign(m_root, sx, sy + 1.05f, area.Tables.Text("v_register"));
+                        art.Signpost(m_root, "book", sx, sy + 0.85f, 2);
                     }
                     else if (home.Index == HomeInteractable.k_Tunnel)
                     {
                         m_tunnel = art.Place(m_root, art.m_homeStair, sx, sy, -1990).transform;
-                        m_tunnelSign = art.Sign(m_root, sx, sy + 0.6f, area.Tables.Text("v_path"));
+                        m_tunnelSign = art.Signpost(m_root, "hill", sx, sy + 0.32f);
                         art.Place(m_root, art.m_shoreLamp, 1.37f, sy - 0.42f, 0);
                         art.Place(m_root, art.m_mossStone, -1.25f, sy - 0.36f);
                         m_tunnel.gameObject.SetActive(false);
+                        m_tunnelSign.color = new Color(0.72f, 0.72f, 0.72f);
                     }
                     else
                     {
@@ -229,7 +231,7 @@ namespace ZooTycoon.World
                 {
                     m_connected = true;
                     m_tunnel.gameObject.SetActive(true);
-                    m_tunnelSign.Show(m_area.Tables.Text("loc_hill"), true);
+                    m_tunnelSign.color = Color.white;
                 }
             }
 
@@ -257,6 +259,11 @@ namespace ZooTycoon.World
             private SpriteRenderer m_gift;
             private Sprite[] m_idle;
             private int m_level = -1;
+            private bool m_seen;
+            private float m_thanksUntil;
+            private string m_address;
+            private string m_thanks;
+            private Sprite[] m_side;
 
             public Doorstep(PlazaView art, Transform parent, HomeInteractable home)
             {
@@ -270,7 +277,8 @@ namespace ZooTycoon.World
                 art.Place(m_root, art.m_mossStone, 0.87f, 0.02f, -1, true);
                 m_house = art.Place(m_root, art.m_shoreHome, 0f, 0f, 0).gameObject;
                 m_house.SetActive(false);
-                m_sign = art.Sign(m_root, 0f, 1.09f, home.Area.Tables.Format("v_lot_tag", home.Index + 1));
+                art.Signpost(m_site.transform, "village", -0.22f, 0.71f, 1);
+                m_sign = art.Sign(m_root, 0.55f, 0.98f, (home.Index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
 
             public void Refresh()
@@ -289,7 +297,10 @@ namespace ZooTycoon.World
                         m_site.SetActive(false);
                         m_house.SetActive(true);
                         m_sign.transform.localPosition = new Vector3(0f, 2.22f, 0f);
-                        m_sign.Show(m_home.Area.Tables.Format("v_address", owner.Name), true);
+                        m_address = m_home.Area.Tables.Format("v_address", owner.Name);
+                        m_thanks = m_home.Area.Tables.Text(owner.Id + "_thanks");
+                        m_side = m_art.m_frames.Get(owner.Look.SideIdleSheet);
+                        m_sign.Show(m_address, true);
                         m_idle = m_art.m_frames.Get(owner.Look.IdleSheet);
                         float side = m_home.Position.X < 0 ? 1f : -1f;
                         m_neighbor = m_art.Place(m_root, m_idle[0], side * 0.78f, -0.38f, 0);
@@ -311,11 +322,25 @@ namespace ZooTycoon.World
                     Sprite gift = System.Array.Find(m_art.m_gifts, sprite => sprite.name == owner.WishSprite);
                     bool left = m_home.Position.X < 0;
                     m_gift = m_art.Place(m_root, gift, left ? -1.05f : 1.05f, left ? -0.85f : -1.05f, 0);
+                    if (m_seen && m_home.Area.WombatPresent)
+                    {
+                        m_thanksUntil = Time.time + 2.35f;
+                        m_art.StartCoroutine(Fx.Bounce(m_gift.transform));
+                    }
                     m_sign.Bounce();
                 }
 
                 m_neighbor.enabled = !owner.IsShopping && !owner.IsWorking;
-                m_neighbor.sprite = m_idle[(int)(Time.time * 4f) % m_idle.Length];
+                m_seen = true;
+                bool receipt = Time.time < m_thanksUntil;
+                bool thank = m_neighbor.enabled && receipt;
+                m_sign.Show(receipt ? m_thanks : m_address, true);
+                Sprite[] frames = thank ? m_side : m_idle;
+                m_neighbor.flipX = thank && m_home.Position.X < 0;
+                m_neighbor.sprite = frames[(int)(Time.time * 4f) % frames.Length];
+                float elapsed = 2.35f - (m_thanksUntil - Time.time);
+                float lift = thank && elapsed < 0.36f ? 0.2f * Mathf.Sin(elapsed * Mathf.PI / 0.36f) : 0f;
+                m_neighbor.transform.localPosition = new Vector3(m_home.Position.X < 0 ? 0.78f : -0.78f, -0.38f + lift, 0f);
             }
         }
     }

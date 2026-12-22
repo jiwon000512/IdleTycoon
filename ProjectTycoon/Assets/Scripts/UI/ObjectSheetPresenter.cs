@@ -42,11 +42,13 @@ namespace ZooTycoon.UI
                 bus.Subscribe<Events.TargetChanged>(Bus_TargetChanged),
                 bus.Subscribe<Events.CoinsChanged>(Bus_CoinsChanged),
                 bus.Subscribe<Events.ItemsChanged>(Bus_ItemsChanged),
+                bus.Subscribe<Events.CandidatesChanged>(Bus_CandidatesChanged),
             };
         }
 
         public void Dispose()
         {
+            ClearPreview();
             m_view.ChipClicked -= View_ChipClicked;
             m_view.RowClicked -= View_RowClicked;
             m_view.CloseRequested -= View_CloseRequested;
@@ -62,8 +64,9 @@ namespace ZooTycoon.UI
 
         public void Show(Interactable target)
         {
+            ClearPreview();
             m_target = target;
-            m_bookPage = 0;
+            m_bookPage = target is FurnitureInteractable ? -1 : 0;
             m_selected = null;
             m_remote = target.Area.Target != target;
             Refresh();
@@ -71,8 +74,17 @@ namespace ZooTycoon.UI
             Shown?.Invoke(target);
         }
 
+        private void ClearPreview()
+        {
+            if (m_target is FurnitureInteractable site)
+            {
+                site.Room.Preview(null, null);
+            }
+        }
+
         public void Hide()
         {
+            ClearPreview();
             m_view.Close();
         }
 
@@ -82,6 +94,14 @@ namespace ZooTycoon.UI
             m_rows.Clear();
             List<SheetChip> chips = new List<SheetChip>();
             List<SheetRow> rows = new List<SheetRow>();
+            if (m_target is FurnitureInteractable furniture)
+            {
+                ShowFurniture(furniture, chips, rows);
+                m_view.SetChips(chips);
+                m_view.SetRows(rows);
+                return;
+            }
+
             if (m_target is HomeInteractable home)
             {
                 ShowHome(home, chips, rows);
@@ -372,7 +392,7 @@ namespace ZooTycoon.UI
             }
 
             (string action, string option) = m_chips[index];
-            if (m_target is HomeInteractable)
+            if (m_target is HomeInteractable || m_target is FurnitureInteractable)
             {
                 m_selected = option;
                 Refresh();
@@ -381,7 +401,7 @@ namespace ZooTycoon.UI
 
             if (m_target.Area.TryChoose(action, m_target, option))
             {
-                m_view.Close();
+                Hide();
             }
         }
 
@@ -393,7 +413,8 @@ namespace ZooTycoon.UI
                 return;
             }
 
-            if (m_target is HomeInteractable book && book.Index == HomeInteractable.k_Book)
+            if (m_target is HomeInteractable book && book.Index == HomeInteractable.k_Book
+                || m_target is FurnitureInteractable && m_rows[index].option == null)
             {
                 m_bookPage = 1 - m_bookPage;
                 m_selected = null;
@@ -410,15 +431,15 @@ namespace ZooTycoon.UI
 
             m_view.FlashRow(index);
 
-            if (m_target is DigInteractable || m_target is StairInteractable || m_target is ShopGateInteractable || m_target is HomeInteractable)
+            if (m_target is DigInteractable || m_target is StairInteractable || m_target is ShopGateInteractable || m_target is HomeInteractable || m_target is FurnitureInteractable)
             {
-                m_view.Close();
+                Hide();
             }
         }
 
         private void View_CloseRequested()
         {
-            m_view.Close();
+            Hide();
         }
 
         // 열린 시트의 곳(설계 27: 굴 파기 시트는 농장에서도 열린다)
@@ -453,6 +474,14 @@ namespace ZooTycoon.UI
             RefreshIfOpen();
         }
 
+        private void Bus_CandidatesChanged(Events.CandidatesChanged e)
+        {
+            if (m_target is FurnitureInteractable || m_target is HomeInteractable)
+            {
+                RefreshIfOpen();
+            }
+        }
+
         private void Bus_ItemsChanged(Events.ItemsChanged e)
         {
             RefreshIfOpen();
@@ -463,7 +492,7 @@ namespace ZooTycoon.UI
         {
             if (e.Area == Area && m_view.IsVisible && !m_remote && Area.Target != m_target)
             {
-                m_view.Close();
+                Hide();
             }
         }
 

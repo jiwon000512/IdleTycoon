@@ -47,6 +47,15 @@ namespace ZooTycoon.Editor
                 asset.TryAddCharacters(characters, out string missing);
                 asset.atlasPopulationMode = AtlasPopulationMode.Static;
 
+                // 갈무리 비트맵의 실제 크기는 16·12다. UI 크기 44·36에서 둘 다 한 칸이 화면 3px가 되게 한다.
+                UnityEngine.TextCore.FaceInfo face = asset.faceInfo;
+                face.scale = 3f * face.pointSize / (size * 4f);
+                if (name == "Galmuri11-Bold")
+                {
+                    // 한글 윗획은 기준선 위 12칸까지다. TTF의 빈 윗줄 두 칸을 빼서 44px 이름 칸에 맞춘다.
+                    face.ascentLine = 12f;
+                }
+                asset.faceInfo = face;
                 asset.atlasTexture.filterMode = FilterMode.Point;
                 EditorUtility.SetDirty(asset);
                 EditorUtility.SetDirty(asset.atlasTexture);

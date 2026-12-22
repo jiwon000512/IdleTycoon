@@ -48,7 +48,7 @@ namespace ZooTycoon.Game
 
             Add("시간 건너뛰기", new[] { (10d, "10초"), (60d, "1분"), (300d, "5분"), (900d, "15분") }.Select(t => Opt(t.Item2, () => Skip(t.Item1, t.Item2))));
             Add("배속", new[] { 1f, 2f, 4f, 8f }.Select(x => Opt("×" + x, () => { Time.timeScale = x; return "배속 ×" + x; }, () => Mathf.Approximately(Time.timeScale, x))));
-            Add("곳 이동", game.Mall.Areas.Select(area => Opt(AreaName(area), () => Move(area), () => Mall.Active == area)));
+            Add("곳 이동", game.Mall.Areas.Where(area => !(area is RoomArea)).Select(area => Opt(AreaName(area), () => Move(area), () => Mall.Active == area)));
             Add("행상", new[] { Opt("부르기", Summon) });
             Add("똥 싸기(웜뱃 둘레)", new[] { 1, 3, 5 }.Select(n => Opt(n + "개", () => Poop(n))));
             Add("농장 층", new[] { Opt("지금 층 다 파기", DigFloor), Opt("아래층 열기(무료)", OpenLower) });

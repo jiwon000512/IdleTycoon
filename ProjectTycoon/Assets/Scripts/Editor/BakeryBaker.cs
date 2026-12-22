@@ -568,10 +568,10 @@ namespace ZooTycoon.Editor
                 Object.DestroyImmediate(old.gameObject);
             }
 
-            // 코인은 가게 그림 위에(오븐·손님 뒤로 가려지지 않게), 금액 글자는 코인 윗테 위에(코인 반높이 0.275 + 글자 반높이 약 0.14)
+            // 1080 화면에서 금액 한 칸은 4px. 코인 반높이 0.275 + 글자 반높이 0.175 위로 여백을 둔다.
             root.GetComponent<SpriteRenderer>().sortingOrder = 59;
-            TextMeshPro amount = WorldText(root.transform, "Amount", new Vector3(0f, 0.42f, 0f), 60);
-            amount.fontSize = 3.5f;
+            TextMeshPro amount = WorldText(root.transform, "Amount", new Vector3(0f, 0.475f, 0f), 60);
+            amount.fontSize = 11f / 3f;
             amount.color = new Color(1f, 0.93f, 0.55f);
             Set(root.GetComponent<CoinPopup>(), "m_amountText", amount);
             PrefabUtility.SaveAsPrefabAsset(root, k_CoinPrefabPath);
@@ -617,7 +617,6 @@ namespace ZooTycoon.Editor
             say.size = new Vector2(0.8f, 0.4f);
             SpriteRenderer sayTail = Renderer(say.transform, "Tail", Load("bubble_tail"), new Vector3(0f, 0.025f, 0f), 54);
             TextMeshPro sayText = WorldText(say.transform, "Text", new Vector3(0f, 0.2f, 0f), 55);
-            sayText.fontSize = 2.5f;
             sayText.rectTransform.sizeDelta = new Vector2(3f, 0.4f);
             Set(view, "m_bubble", bubble);
             SetArray(view, "m_bubbleFrames", frames);

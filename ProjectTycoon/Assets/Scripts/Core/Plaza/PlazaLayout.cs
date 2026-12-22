@@ -20,6 +20,7 @@ namespace ZooTycoon.Core
 
         private readonly List<PlazaSpot> m_spots = new List<PlazaSpot>();
         private readonly PlazaConfigTable m_config;
+        private readonly List<Vector2> m_inlets = new List<Vector2>();
 
         public CellMetrics Cells { get; }
         public BurrowShape.Result Shape { get; private set; }
@@ -61,6 +62,12 @@ namespace ZooTycoon.Core
         public bool InWater(Vector2 p)
         {
             if (Stream.Contains(p, 0f))
+            {
+                return true;
+            }
+
+            // 굴을 판 쪽에만 얕은 물굽이가 잔교 밑으로 들어간다. 물을 걸어 건너는 규칙은 같다.
+            if (StreamVillage && p.Y > Stream.YMin && p.Y < Stream.YMax && InShallows(p))
             {
                 return true;
             }
@@ -119,6 +126,39 @@ namespace ZooTycoon.Core
             Rebuild(cells, new List<DecorationData>());
         }
 
+        // 배가 지나는 폭은 그대로 두고 양쪽 물가의 윤곽만 굽힌다. 나루 입구에서 둑까지 완만하게 좁아진다.
+        private bool InShallows(Vector2 p)
+        {
+            float bank = System.Math.Abs(p.X) - Stream.XMax;
+            if (bank < 0.25f)
+            {
+                float t = p.Y + (p.X < 0f ? 0f : 3.5f);
+                float edge = 0.11f + 0.07f * System.MathF.Sin(3.5f * t) + 0.04f * System.MathF.Sin(8.3f * t);
+                if (bank < edge)
+                {
+                    return true;
+                }
+            }
+
+            foreach (Vector2 inlet in m_inlets)
+            {
+                if (p.X * inlet.X <= 0f)
+                {
+                    continue;
+                }
+
+                float u = bank / System.Math.Abs(inlet.X);
+                float shoulder = System.Math.Max(0f, 1f - 1.7f * u);
+                float x = System.Math.Max(0f, (u - 0.35f) / 0.65f);
+                float y = (p.Y - inlet.Y) / (0.97f + 0.55f * shoulder * shoulder * shoulder);
+                if (x * x + y * y < 1f)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // 그 곳으로 가는 문(PlazaGate). 없으면 null
         public PlazaDoor DoorTo(string areaId)
         {
@@ -147,6 +187,21 @@ namespace ZooTycoon.Core
             ShaftRows = rows;
             float half = (float)m_config.StreamWidth / 2f;
             Stream = new NavRect(-half, -Cells.RowTop(rows), half, StairsFloor.Y - k_SpringDrop);
+            m_inlets.Clear();
+            if (StreamVillage)
+            {
+                foreach (PlazaDoor door in Doors)
+                {
+                    // 옛 저장은 굴길 한쪽만 판 채로 둑 너머에 문이 열려 있을 수 있다.
+                    if (door.Floor.Y > Stream.YMin && cells.Contains(door.Cell)
+                        && (door.To == FishingArea.k_Id || door.To == RestaurantArea.k_Id))
+                    {
+                        float length = door.To == FishingArea.k_Id ? 2f : 1.63f;
+                        m_inlets.Add(new Vector2(System.Math.Sign(door.Floor.X) * length, LandingY(door.Floor)));
+                    }
+                }
+            }
+
             List<NavRect> blocked = new List<NavRect>();
 
             // 마지막 둑 아래는 기존 칸 수·파기 값·저장에 영향을 주지 않는 별도 마당이다.

@@ -59,7 +59,8 @@ namespace ZooTycoon.Core
             Nav = new BurrowNav(Ground, walls);
         }
 
-        protected override Vector2 EntranceFrom(WombatArea from) => from.Id == k_Hill ? Tunnel : Gate;
+        protected override Vector2 EntranceFrom(WombatArea from) =>
+            from is RoomArea room ? room.Outside : from.Id == k_Hill ? Tunnel : Gate;
         internal override bool IsPassage(Vector2 p) => p == Gate || p == Tunnel;
         protected override bool CanPoopAt(Vector2 at) => false;
         protected override void OnPoopsChanged() { }
@@ -73,6 +74,7 @@ namespace ZooTycoon.Core
     {
         public const string k_Id = "homestead";
         public const string k_Wish = "wish";
+        public const string k_Visit = "visit";
         public const int k_Book = -1;
         public const int k_Tunnel = -2;
         public int Index { get; }
@@ -97,10 +99,15 @@ namespace ZooTycoon.Core
         private sealed class Settle : SheetAction
         {
             public Settle(ActionTable table) : base(table) { }
-            public override bool Accepts(Interactable target) => target is HomeInteractable;
+            public override bool Accepts(Interactable target) => target is HomeInteractable || target is FurnitureInteractable;
 
             public override IReadOnlyList<SheetOption> Options(Worker worker, Interactable target)
             {
+                if (target is FurnitureInteractable spot)
+                {
+                    return spot.Options(worker);
+                }
+
                 HomeInteractable home = (HomeInteractable)target;
                 Village village = home.Village;
                 List<SheetOption> options = new List<SheetOption>();
@@ -129,6 +136,8 @@ namespace ZooTycoon.Core
                         options.Add(new SheetOption(HomeInteractable.k_Wish, owner.WishGranted
                             ? SheetOptionState.Max : SheetOption.Afford(worker, owner.WishCost), owner.WishCost));
                     }
+
+                    options.Add(new SheetOption(HomeInteractable.k_Visit, SheetOptionState.Enabled));
                 }
                 else if (village.Count == home.Index)
                 {
@@ -144,6 +153,11 @@ namespace ZooTycoon.Core
 
             public override bool TryChoose(Worker worker, Interactable target, string option)
             {
+                if (target is FurnitureInteractable spot)
+                {
+                    return spot.TryFurnish(worker, option);
+                }
+
                 if (!(target is HomeInteractable home) || !home.Available || !home.Area.WombatPresent
                     || worker != home.Area.Wombat.Worker || !home.Area.IsInRange(home))
                 {
@@ -158,6 +172,11 @@ namespace ZooTycoon.Core
                 if (home.Index == HomeInteractable.k_Book)
                 {
                     return false;
+                }
+
+                if (option == HomeInteractable.k_Visit)
+                {
+                    return home.Village.Room.TryEnter(home);
                 }
 
                 if (option == HomeInteractable.k_Wish)

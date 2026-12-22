@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 74,
+  "version": 76,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -77,7 +77,9 @@
     "version 71 (2026-12-19): 설계 69 빵집 매니저 승진과 동료 복귀",
     "version 72 (2026-12-19): 설계 70 가방의 낚시 도감과 개인 기록",
     "version 73 (2026-12-19): 설계 71~74 손낚시 강화, 도마 점원과 횟집 평가, 배치 점수와 설정",
-    "version 74 (2026-12-19): 설계 77 여섯 이웃의 집 앞 소원과 도감 진행 표시"
+    "version 74 (2026-12-19): 설계 77 여섯 이웃의 집 앞 소원과 도감 진행 표시",
+    "version 75 (2026-12-19): 설계 78 주민의 방과 가구 구매·배치·보관",
+    "version 76 (2026-12-19): 설계 79 광장 의자 안내와 첫 손낚시 조작"
   ],
   "rows": [
     {
@@ -1807,7 +1809,7 @@
     },
     {
       "id": "quest_q37",
-      "ko": "통나무 의자 놓기"
+      "ko": "광장에 의자 놓기"
     },
     {
       "id": "letter_l12_1",
@@ -1823,6 +1825,36 @@
     {"id":"neighbor_dew","ko":"이슬"},
     {"id":"neighbor_acorn","ko":"도토리"},
     {"id":"neighbor_mist","ko":"안개"},
+    {"id":"loc_room","ko":"{0}네 방"},
+    {"id":"room_visit","ko":"집 안으로"},
+    {"id":"room_likes","ko":"좋아하는 가구  {0}"},
+    {"id":"room_work","ko":"일하러 나감"},
+    {"id":"room_displayed","ko":"배치 중"},
+    {"id":"room_stored","ko":"보관 중"},
+    {"id":"room_store","ko":"보관하기"},
+    {"id":"room_favorite","ko":"취향"},
+    {"id":"room_buy","ko":"사서 놓기"},
+    {"id":"room_place","ko":"꺼내 놓기"},
+    {"id":"room_move","ko":"옮겨 놓기"},
+    {"id":"room_swap","ko":"{0}와 자리 바꾸기"},
+    {"id":"room_replace","ko":"{0} 보관"},
+    {"id":"room_spot","ko":"가구 자리"},
+    {"id":"room_exit","ko":"마을로"},
+    {"id":"reel_hold","ko":"꾹 눌러 감기"},
+    {"id":"reel_release","ko":"손 떼기"},
+    {"id":"room_rest","ko":"쉬는 중"},
+    {"id":"item_pot","ko":"잎 화분"},
+    {"id":"item_flower","ko":"꽃 상자"},
+    {"id":"item_lantern","ko":"등불"},
+    {"id":"item_globe","ko":"달 조명"},
+    {"id":"item_wood","ko":"나무 의자"},
+    {"id":"item_iron","ko":"철제 의자"},
+    {"id":"neighbor_cloud_happy","ko":"이 불빛이 참 따뜻해."},
+    {"id":"neighbor_moss_happy","ko":"새잎이 나고 있어!"},
+    {"id":"neighbor_pebble_happy","ko":"잠깐 앉았다 갈래?"},
+    {"id":"neighbor_dew_happy","ko":"우리 나란히 앉자!"},
+    {"id":"neighbor_acorn_happy","ko":"꽃향기가 가득해."},
+    {"id":"neighbor_mist_happy","ko":"달이 우리 집에 떴어."},
     {"id":"loc_village","ko":"냇물 마을"},
     {"id":"loc_hill","ko":"솔바람 산"},
     {"id":"v_wishes","ko":"이룬 소원  {0}/{1}"},

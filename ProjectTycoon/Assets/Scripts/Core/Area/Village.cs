@@ -16,6 +16,10 @@ namespace ZooTycoon.Core
         public int Skill { get; internal set; }
         public TraitTable Trait { get; }
         public string Favorite { get; }
+        public string FavoriteFurniture { get; }
+        internal Dictionary<string, int> Furniture { get; } = new Dictionary<string, int>();
+        public bool Owns(string id) => Furniture.ContainsKey(id);
+        public bool Displays(string id) => Furniture.TryGetValue(id, out int spot) && spot >= 0;
         public string WishSprite { get; }
         public double WishCost { get; }
         public bool WishGranted { get; internal set; }
@@ -33,6 +37,7 @@ namespace ZooTycoon.Core
             Skill = row.Skill;
             Trait = tables.Get<TraitTable>(row.Trait);
             Favorite = row.Favorite;
+            FavoriteFurniture = row.FavoriteFurniture;
             WishSprite = row.WishSprite;
             WishCost = row.WishCost;
         }
@@ -48,6 +53,7 @@ namespace ZooTycoon.Core
         public VillageTable Config { get; }
         public VillageArea First { get; }
         public VillageArea Second { get; }
+        public RoomArea Room { get; }
         public bool Enabled { get; internal set; }
         public bool Open => Enabled && (Count > 0 || m_mall.ClerksOpen);
         public bool Connected { get; private set; }
@@ -72,6 +78,7 @@ namespace ZooTycoon.Core
             m_roster = Config.Neighbors.Select(row => new Resident(this, tables, row)).ToList();
             First = new VillageArea(this, mall.Bakery, false);
             Second = new VillageArea(this, mall.Bakery, true);
+            Room = new RoomArea(this, mall.Bakery);
         }
 
         public Resident Find(string id)
@@ -181,6 +188,7 @@ namespace ZooTycoon.Core
             {
                 resident.Level = 0;
                 resident.WishGranted = false;
+                resident.Furniture.Clear();
                 resident.IsShopping = false;
             }
 
@@ -193,6 +201,14 @@ namespace ZooTycoon.Core
                     {
                         resident.Level = Math.Clamp(home.Level, 0, Config.Improvements.Count);
                         resident.WishGranted = home.WishGranted;
+                        foreach (FurnitureData piece in Config.Furniture)
+                        {
+                            if (home.Furniture != null && home.Furniture.TryGetValue(piece.Id, out int spot))
+                            {
+                                resident.Furniture[piece.Id] = spot >= 0 && spot < RoomArea.k_Spots && !resident.Furniture.ContainsValue(spot)
+                                    ? spot : RoomArea.k_Stored;
+                            }
+                        }
                         resident.Skill = Math.Clamp(home.Skill, resident.Skill, 100);
                         m_residents.Add(resident);
                     }

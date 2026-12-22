@@ -86,6 +86,23 @@ namespace ZooTycoon.Tests
             Assert.That(game.State.Coins, Is.EqualTo(coins + rewards[0].Coins));
         }
 
+        [Test]
+        public void Quest_PlazaSeatPointsBackToPlazaBeforeEdit()
+        {
+            TestGame game = new TestGame();
+            game.Mall.Start(BakeryArea.k_Id);
+            JumpTo(game, "q37");
+            List<string> menus = new List<string>();
+            game.Bus.Subscribe<Events.MenuPointed>(e => menus.Add(e.Menu));
+
+            Assert.That(game.Mall.Quests.Go(), Is.True);
+            Assert.That(game.Mall.Guide.Toward, Is.EqualTo(PlazaArea.k_Id));
+            Assert.That(menus, Is.Empty);
+            game.Mall.Start(PlazaArea.k_Id);
+            Assert.That(game.Mall.Guide.Active, Is.False);
+            Assert.That(menus, Is.EqualTo(new[] { QuestTable.k_MenuEdit }));
+        }
+
         // 메뉴가 대상인 걸음의 「가기」는 그 메뉴를 가리키고 웜뱃은 그대로(2026-10-08 사용자)
         [Test]
         public void Quest_Go_MenuStepPointsTheMenu()

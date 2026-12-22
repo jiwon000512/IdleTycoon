@@ -74,6 +74,7 @@ namespace ZooTycoon.Core
             bakery.Wallet.Village = Village;
             m_areas.Add(Village.First);
             m_areas.Add(Village.Second);
+            m_areas.Add(Village.Room);
             plaza.ConnectVillage(Village);
             Delivery = new Delivery(this);
             m_regulars = new Regulars(this);
@@ -116,7 +117,7 @@ namespace ZooTycoon.Core
         {
             WombatArea to = m_areas.Find(area => area.Id == areaId);
 
-            if (to == null || to == Active)
+            if (to == null || to == Active || to is RoomArea room && room.Owner == null)
             {
                 return;
             }

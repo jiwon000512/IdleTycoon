@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using GameKit.Events;
 using GameKit.Tables;
@@ -13,7 +14,7 @@ namespace ZooTycoon.World
     // 외출 중(Away)엔 광장이 그림을 세우므로 여기선 띄우지 않는다. 코루틴은 곳 화면(host) 밑에서 돈다
     public sealed class ClerkViews : IDisposable
     {
-        private const float k_HelloSeconds = 1.2f;
+        private const float k_HelloSeconds = 1.7f;
         private const string k_CoinKey = "coin_popup";
 
         private readonly MonoBehaviour m_host;
@@ -74,12 +75,10 @@ namespace ZooTycoon.World
                 return;
             }
 
-            // 굴에서 나오면서 이름을 말한다(카메라가 당겨 비추는 동안)
-            AddUnit(clerk).Say(clerk.Name, k_HelloSeconds);
-
-            if (m_bounce != null)
+            AddUnit(clerk);
+            if (m_area.WombatPresent && m_host.isActiveAndEnabled)
             {
-                m_host.StartCoroutine(BounceOnArrive(clerk));
+                m_host.StartCoroutine(Greet(clerk));
             }
         }
 
@@ -104,15 +103,31 @@ namespace ZooTycoon.World
             return unit;
         }
 
-        // 고용되어 자리로 가는 중: 처음 닿으면 사물이 튄다(그 전에 그만두면 그만)
-        private IEnumerator BounceOnArrive(Clerk clerk)
+        // 입구를 함께 쓰는 손님이 먼저 빠져나가야 새 점원의 이름을 읽을 수 있다.
+        private IEnumerator Greet(Clerk clerk)
         {
-            while (m_units.ContainsKey(clerk) && !clerk.Working)
+            yield return new WaitForSeconds(0.85f);
+            while (m_area.WombatPresent && m_units.ContainsKey(clerk) && !clerk.Away && !clerk.Leaving)
             {
+                bool overlaps = m_area is BakeryArea bakery && bakery.Visitors.Any(v => System.Numerics.Vector2.Distance(v.Position, clerk.Position) < 0.95f)
+                    || m_area is RestaurantArea shop && shop.Visitors.Any(v => System.Numerics.Vector2.Distance(v.Position, clerk.Position) < 0.95f);
+                if (!overlaps)
+                {
+                    m_units[clerk].Say(clerk.Name + "  " + clerk.Role.Name, k_HelloSeconds);
+                    break;
+                }
                 yield return null;
             }
 
-            if (m_units.ContainsKey(clerk))
+            if (m_bounce == null)
+            {
+                yield break;
+            }
+            while (m_units.ContainsKey(clerk) && !clerk.Working && !clerk.Leaving)
+            {
+                yield return null;
+            }
+            if (m_units.ContainsKey(clerk) && clerk.Working)
             {
                 m_bounce(clerk.Thing);
             }

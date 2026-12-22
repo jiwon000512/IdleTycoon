@@ -56,6 +56,8 @@ namespace ZooTycoon.UI
                 {
                     AddHomeRow(rows, options[1], owner.WishGranted ? "v_given" : "v_give", m_tables.Text(owner.Id + "_gift"));
                 }
+
+                AddHomeRow(rows, options[options.Count - 1], "room_visit", m_tables.Format("room_likes", m_tables.Text("item_" + owner.FavoriteFurniture)));
                 return;
             }
 
@@ -98,6 +100,66 @@ namespace ZooTycoon.UI
             }
 
             return selected;
+        }
+
+        private void ShowFurniture(FurnitureInteractable site, List<SheetChip> chips, List<SheetRow> rows)
+        {
+            RoomArea room = site.Room;
+            Resident owner = room.Owner;
+            FurnitureData current = site.Item;
+            List<FurnitureData> catalog = room.Village.Config.Furniture;
+            IReadOnlyList<SheetOption> options = room.SheetActions(site).Single().Options(room.Wombat.Worker, site);
+            if (m_bookPage < 0)
+            {
+                m_selected = current?.Id ?? owner.FavoriteFurniture;
+                m_bookPage = catalog.FindIndex(f => f.Id == m_selected) / VillageArea.k_Lots;
+            }
+
+            m_selected ??= catalog[m_bookPage * VillageArea.k_Lots].Id;
+            room.Preview(site, m_selected);
+            string favorite = m_tables.Text("item_" + owner.FavoriteFurniture);
+            string status = !room.IsResting ? m_tables.Text(owner.IsWorking ? "room_work" : "v_out")
+                : room.FavoritePlaced ? m_tables.Text(owner.Id + "_happy") : m_tables.Format("room_likes", favorite);
+            m_view.SetHeader(m_tables.Format("loc_room", owner.Name), status);
+            foreach (FurnitureData item in catalog.Skip(m_bookPage * VillageArea.k_Lots).Take(VillageArea.k_Lots))
+            {
+                SheetOption option = options.Single(o => o.Option == item.Id);
+                bool owned = owner.Owns(item.Id);
+                chips.Add(new SheetChip
+                {
+                    SpritePath = item.Sprite,
+                    Label = m_tables.Text("item_" + item.Id),
+                    Highlighted = m_selected == item.Id,
+                    Portrait = true,
+                    Count = item.Id == owner.FavoriteFurniture ? m_tables.Text("room_favorite") : null,
+                    Seconds = owned ? m_tables.Text(owner.Displays(item.Id) ? "room_displayed" : "room_stored") : null,
+                    Cost = owned ? null : BigNumberFormatter.Format(option.Cost),
+                    CostPoor = option.State != SheetOptionState.Enabled,
+                });
+                m_chips.Add((ActionTable.k_Settle, item.Id));
+            }
+
+            SheetOption choice = options.Single(o => o.Option == m_selected);
+            if (current?.Id != m_selected)
+            {
+                string label = choice.Cost > 0 ? "room_buy" : owner.Displays(m_selected) ? "room_move" : "room_place";
+                string effect = current == null ? m_tables.Text("item_" + m_selected)
+                    : m_tables.Format(owner.Displays(m_selected) ? "room_swap" : "room_replace", m_tables.Text("item_" + current.Id));
+                AddHomeRow(rows, choice, label, effect);
+            }
+
+            if (current != null)
+            {
+                AddHomeRow(rows, options[options.Count - 1], "room_store", m_tables.Text("item_" + current.Id));
+            }
+
+            rows.Add(new SheetRow
+            {
+                Name = m_tables.Text(m_bookPage == 0 ? "v_next" : "v_prev"),
+                Effect = m_tables.Format("v_book_page", m_bookPage + 1),
+                State = SheetRowState.Enabled,
+            });
+            m_rows.Add((ActionTable.k_Settle, null));
         }
 
         private string Status(Village village, Resident person)

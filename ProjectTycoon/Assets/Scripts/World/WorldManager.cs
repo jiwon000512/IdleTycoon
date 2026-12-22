@@ -76,6 +76,7 @@ namespace ZooTycoon.World
             m_views[mall.Plaza] = plazaView;
             m_views[mall.Village.First] = plazaView.CreateNeighborhood(mall.Village.First, m_plazaPrefab, new Vector3(-60f, 60f, 0f));
             m_views[mall.Village.Second] = plazaView.CreateNeighborhood(mall.Village.Second, m_plazaPrefab, new Vector3(-120f, 60f, 0f));
+            m_views[mall.Village.Room] = plazaView.CreateRoom(mall.Village.Room, m_plazaPrefab, new Vector3(-180f, 60f, 0f));
             plazaView.BindDeliveries(mall);
 
             for (int i = 0; i < mall.Farms.Count; i++)
@@ -191,7 +192,7 @@ namespace ZooTycoon.World
         {
             IAreaView view = m_views[m_mall.Active];
             Func<Vector2, Vector2> framing = view is PlazaView plaza ? plaza.FrameShore : null;
-            if (m_mall.Active is VillageArea)
+            if (m_mall.Active is VillageArea || m_mall.Active is RoomArea)
             {
                 framing = at => new Vector2(view.Origin.x, at.y);
             }
@@ -212,15 +213,28 @@ namespace ZooTycoon.World
         // 웜뱃이 그 점원의 곳(빵집 · 농장)에 있을 때만. 조이스틱을 움직이면 바로 웜뱃에게 돌아온다(조작을 빼앗지 않는다)
         private void Bus_ClerkHired(Events.ClerkHired e)
         {
-            if (m_mall.Active != e.Clerk.Home)
+            Clerk clerk = e.Clerk;
+            // 첫 점원은 일할 자리까지 함께 비춘다. 추가 고용 시에는 결제와 현재 조작을 계속 보여 준다.
+            if (m_mall.Active == clerk.Home && clerk.Home.Clerks.Count == 1)
             {
-                return;
+                StartCoroutine(Introduce(clerk));
+            }
+        }
+
+        private IEnumerator Introduce(Clerk clerk)
+        {
+            yield return new WaitForSeconds(0.8f);
+            bool Cancel() => m_mall.Active != clerk.Home || clerk.Away || clerk.Leaving
+                || m_mall.Wombat.Input != System.Numerics.Vector2.Zero;
+            if (Cancel())
+            {
+                yield break;
             }
 
-            Clerk clerk = e.Clerk;
             Vector3 origin = m_views[clerk.Home].Origin;
-            m_camera.Spot(() => (Vector2)origin + new Vector2(clerk.Position.X, clerk.Position.Y) + Vector2.up * k_BodyCenter, k_HireSpotSeconds,
-                () => m_mall.Wombat.Input != System.Numerics.Vector2.Zero);
+            Vector2 station = new Vector2(clerk.WorkerSpot.X, clerk.WorkerSpot.Y);
+            m_camera.Spot(() => (Vector2)origin + Vector2.Lerp(new Vector2(clerk.Position.X, clerk.Position.Y), station, 0.38f)
+                + Vector2.up * k_BodyCenter, k_HireSpotSeconds, Cancel, 1.22f);
         }
 
         // 설계 61: 다리를 놓아 섬에 닿으면 그 섬을 잠깐 비춘다(배율 그대로, 조이스틱을 움직이면 바로 돌아온다)

@@ -15,7 +15,7 @@ namespace ZooTycoon.World
     // 장식은 Core PlazaArea.Decor를 객체 키로 맞춘다(놓이면 만들고 옮기면 옮기고 치우면 지운다). 웜뱃이 문 앞에 서면(대상이 문) 그 문이 한 번 튄다
     public sealed partial class PlazaView : MonoBehaviour, IAreaView
     {
-        // 문 간판 글 = 이것 + 갈 곳 id(빵집은 별 수와 함께)
+        // 이전 광장 A의 글자 간판
         private const string k_SignPrefix = "sign_";
         // 설계 29 · 30: 석상에 빌 때 반짝 알갱이(거두기 덤과 같은 두 빛깔). 축복이 걸린 동안은 k_GlowSeconds마다 금빛 알갱이 몇 개
         private static readonly Color k_SparkLight = new Color32(0xFB, 0xF4, 0xE6, 255);
@@ -95,6 +95,7 @@ namespace ZooTycoon.World
         private readonly Dictionary<DecorationData, GameObject> m_decor = new Dictionary<DecorationData, GameObject>();
         private readonly Dictionary<ShopGateInteractable, MarkerView> m_gateTags = new Dictionary<ShopGateInteractable, MarkerView>();
         private PlazaArea m_plaza;
+        private Color32[] m_shoreDetails;
         private TableSet m_tables;
         private FrameCache m_frames;
         private GhostView m_ghost;
@@ -135,6 +136,10 @@ namespace ZooTycoon.World
         public void Bind(PlazaArea plaza, EventBus bus, FrameCache frames, TableSet tables, DailyBoard missions)
         {
             m_plaza = plaza;
+            if (plaza.Layout.StreamVillage)
+            {
+                m_shoreDetails = Resources.Load<Texture2D>("Sprites/Riverside/shore_details").GetPixels32();
+            }
             m_missions = missions;
             m_tables = tables;
             m_frames = frames;
@@ -162,7 +167,19 @@ namespace ZooTycoon.World
             {
                 DoorArt art = Art(door.To);
                 art.Root.localPosition = new Vector3(door.Floor.X, door.WallBottom, 0f);
-                art.Sign.text = tables.Text(k_SignPrefix + door.To);
+                if (!layout.StreamVillage)
+                {
+                    art.Sign.text = tables.Text(k_SignPrefix + door.To);
+                    continue;
+                }
+
+                Vector3 center = art.Sign.transform.localPosition;
+                art.Sign.gameObject.SetActive(false);
+                if (door.To == BakeryArea.k_Id || door.To == FarmArea.k_Id)
+                {
+                    art.Root.Find("Sign").gameObject.SetActive(false);
+                }
+                Waymark(art.Root, door.To, center.x, center.y - 0.26f, art.Sign.sortingOrder);
             }
 
             ShowDoors();
@@ -217,7 +234,7 @@ namespace ZooTycoon.World
                 Destroy(frame);
             }
 
-            m_waterFrames = Array.ConvertAll(WaterPainter.Pixels(shape, m_plaza.Layout.InWater, new WaterPainter.Textures(m_waterTiles, m_streamFace)),
+            m_waterFrames = Array.ConvertAll(WaterPainter.Pixels(shape, m_plaza.Layout.InWater, new WaterPainter.Textures(m_waterTiles, m_streamFace), m_shoreDetails),
                 pixels => BurrowPainter.ToSprite(pixels, shape.Width, shape.Height));
             m_water.transform.localPosition = m_burrow.transform.localPosition;
             m_water.sprite = m_waterFrames[0];
@@ -231,12 +248,16 @@ namespace ZooTycoon.World
             m_flowBottom = bottom;
             NavRect s = m_plaza.Layout.Stream;
             float top = s.YMax + 1f;
-            float width = s.XMax - s.XMin;
+            float width = m_plaza.Layout.StreamVillage ? m_plaza.Layout.Cells.CellWidth * 2f : s.XMax - s.XMin;
             if (m_plaza.Layout.LakeOpen)
             {
-                width = m_plaza.Layout.Lake.XMax * 2f;
                 bottom -= 0.12f;
                 ShowLake(bottom);
+                // 남쪽 물가의 모래와 돌이 물결 가리개에 잘리지 않게 마지막에만 여백을 둔다.
+                if (m_flowBottom <= m_plaza.Layout.WaterBottom)
+                {
+                    bottom -= 0.5f;
+                }
             }
             m_waterMask.transform.localPosition = new Vector3(0f, (top + bottom) / 2f, 0f);
             m_waterMask.transform.localScale = new Vector3(width + 1f, top - bottom, 1f);
@@ -380,7 +401,6 @@ namespace ZooTycoon.World
             }
         }
 
-        // 설계 40: 빵집 간판에 별 수(「빵집 ★7」, 0이면 이름만). 별 색 단계 그림은 아트방
         private DoorArt Art(string to)
         {
             return m_doors.First(door => door.To == to);
@@ -388,8 +408,23 @@ namespace ZooTycoon.World
 
         private void SetSign(int stars)
         {
+            DoorArt bakery = Art(BakeryArea.k_Id);
+            if (m_plaza.Layout.StreamVillage)
+            {
+                // 빵 그림 바로 위의 작은 판에 별점만 붙인다.
+                Transform plate = bakery.Root.Find("Sign");
+                Vector3 at = plate.localPosition;
+                at.y = 1.05f;
+                plate.localPosition = at;
+                bakery.Sign.transform.localPosition = at;
+                plate.gameObject.SetActive(stars > 0);
+                bakery.Sign.gameObject.SetActive(stars > 0);
+                bakery.Sign.text = m_tables.Format("sign_stars", string.Empty, stars).Trim();
+                return;
+            }
+
             string name = m_tables.Text(k_SignPrefix + BakeryArea.k_Id);
-            Art(BakeryArea.k_Id).Sign.text = stars > 0 ? m_tables.Format("sign_stars", name, stars) : name;
+            bakery.Sign.text = stars > 0 ? m_tables.Format("sign_stars", name, stars) : name;
         }
 
         private void Bus_StarsChanged(Events.StarsChanged e)
@@ -415,6 +450,7 @@ namespace ZooTycoon.World
         public void SetEditing(bool editing)
         {
             m_editing = editing;
+            RefreshBanks();
             RefreshOutlines();
             m_dig.Refresh(editing);
 
@@ -535,7 +571,8 @@ namespace ZooTycoon.World
 
         private static void Tint(Transform root, Color color)
         {
-            foreach (SpriteRenderer renderer in root.GetComponentsInChildren<SpriteRenderer>())
+            // 첫 삽을 뜨기 전에 닫힌 문과 그 간판에도 잠금 색을 입힌다.
+            foreach (SpriteRenderer renderer in root.GetComponentsInChildren<SpriteRenderer>(true))
             {
                 renderer.color = color;
             }
@@ -594,6 +631,7 @@ namespace ZooTycoon.World
             if (e.Area == m_plaza)
             {
                 Build();
+                RefreshBanks();
                 RefreshOutlines();
                 m_dig.Refresh(m_editing);
             }

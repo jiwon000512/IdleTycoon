@@ -102,6 +102,16 @@ namespace ZooTycoon.Data
                     errors.Add("VillageTable neighbors 주민 수와 이름·외형·메뉴·특기·일머리를 확인하세요.");
                 }
 
+                HashSet<string> furniture = new HashSet<string>();
+                if (row.Furniture?.Count != RoomArea.k_Spots || row.Furniture.Any(f => f == null || string.IsNullOrWhiteSpace(f.Id)
+                    || f.Id == FurnitureInteractable.k_Store || !furniture.Add(f.Id) || !labels.Contains("item_" + f.Id)
+                    || string.IsNullOrWhiteSpace(f.Sprite) || !double.IsFinite(f.Cost) || f.Cost <= 0d)
+                    || row.Neighbors == null || row.Neighbors.Any(n => n == null || !furniture.Contains(n.FavoriteFurniture) || !labels.Contains(n.Id + "_happy"))
+                    || row.Neighbors.Select(n => n.FavoriteFurniture).Distinct().Count() != capacity)
+                {
+                    errors.Add("VillageTable furniture 가구 이름·그림·비용과 주민별 선호 가구·대사를 확인하세요.");
+                }
+
                 HashSet<string> gifts = new HashSet<string>();
                 if (row.Neighbors != null && row.Neighbors.Any(n => n == null || string.IsNullOrWhiteSpace(n.WishSprite)
                     || !gifts.Add(n.WishSprite) || !double.IsFinite(n.WishCost)
@@ -645,6 +655,8 @@ namespace ZooTycoon.Data
                 "bag_settings", "music_volume", "effects_volume", "phone_vibration", "vibration_on", "vibration_off",
                 "clerk_tab_restaurant", "eval_restaurant", "eval_max", "news_restaurant", "judge_fresh", "offline_dishes",
                 "rod_level", "rod_reel", "rod_wait", "rod_cost", "rod_need", "rod_max", "rod_locked", "rod_busy", "v_give", "v_given", "v_wait_gift", "v_wishes", "rod_coin",
+                "loc_room", "room_visit", "room_likes", "room_work", "room_displayed", "room_stored", "room_store", "room_favorite",
+                "room_buy", "room_place", "room_move", "room_swap", "room_replace", "room_spot", "room_exit", "room_rest",
                 "layout_total", "layout_decor", "layout_route", "layout_tip", "layout_locked",
                 "quest_wait_queue", "quest_wait_plots", "quest_wait_ovens",
             }, errors);

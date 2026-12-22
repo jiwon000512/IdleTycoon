@@ -194,6 +194,9 @@ namespace ZooTycoon.World
         private float m_shadowRippleIn;
         private float m_shadowLastX;
         private MarkerView m_tag;
+        private MarkerView m_reelHint;
+        private string m_holdText;
+        private string m_releaseText;
 
         private sealed class CustomerArt
         {
@@ -236,6 +239,10 @@ namespace ZooTycoon.World
             m_shadow = NewRenderer(transform, "Shadow", m_fishSwim[0], Color.white, k_FishOrder);
             m_line = NewRenderer(transform, "Line", m_square, k_Line, k_LineOrder);
             m_bobberArt = NewRenderer(transform, "Bobber", m_bobber[0], Color.white, k_LineOrder + 1);
+            m_reelHint = NewTag(Vector3.zero);
+            m_reelHint.gameObject.SetActive(false);
+            m_holdText = m_tables.Text("reel_hold");
+            m_releaseText = m_tables.Text("reel_release");
             m_gauge = NewRenderer(transform, "Gauge", m_reelGauge[0], Color.white, k_TopOrder);
             m_rods.ToList().ForEach(sprite => m_rodSprites[sprite.name] = sprite);
             m_wombat.Bind(fishing, transform, frames);
@@ -315,6 +322,16 @@ namespace ZooTycoon.World
             m_bobberArt.enabled = fishing;
             m_shadow.enabled = tug && m_fishing.Pulling == null;
             m_gauge.enabled = tug;
+            bool teach = tug && m_fishing.Pulling == null && m_fishing.Log.Count == 0;
+            if (teach)
+            {
+                m_reelHint.transform.position = m_wombat.transform.position + Vector3.up * 2.02f;
+                m_reelHint.Show(m_fishing.Running ? m_releaseText : m_holdText, true);
+            }
+            else if (m_reelHint.gameObject.activeSelf)
+            {
+                m_reelHint.gameObject.SetActive(false);
+            }
 
             if (!fishing)
             {
@@ -372,7 +389,7 @@ namespace ZooTycoon.World
                 m_gauge.sprite = m_reelGauge[frame];
                 m_gauge.transform.position = m_wombat.transform.position + k_GaugeAt;
                 // 긴장이 높으면 게이지가 두근거린다
-                m_gauge.transform.localScale = Vector3.one * (tension >= k_GaugeAlarm ? 1f + 0.15f * Mathf.Abs(Mathf.Sin(Time.time * 20f)) : 1f);
+                m_gauge.transform.localScale = Vector3.one * (tension >= k_GaugeAlarm || teach ? 2f : 1f);
 
                 // 달리는 물고기 뒤로 거품
                 if (m_fishing.Running)
