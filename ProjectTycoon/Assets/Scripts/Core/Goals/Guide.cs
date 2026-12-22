@@ -20,8 +20,34 @@ namespace ZooTycoon.Core
         private WombatArea m_at;
 
         public bool Active { get; private set; }
-        // 마지막 사물 곁에 닿았다(그 사물이 대상): 눌러야 할 행동 단추를 가리킨다(2026-10-12 사용자). 멀어지면 풀린다
+        // 마지막 사물 곁에 닿았다(그 사물이 대상). 멀어지면 풀린다.
         public bool Arrived { get; private set; }
+        // 자동으로 꺼내기·채우기·계산을 기다리는 동안에는 사물 메뉴를 누르라고 하지 않는다.
+        public bool PointButton
+        {
+            get
+            {
+                string action = Arrived ? m_mall.Active.TargetAction?.Id : null;
+                if (action == null)
+                {
+                    return false;
+                }
+
+                if (m_kind == GoalCounter.k_Sell)
+                {
+                    return action == ActionTable.k_Serve;
+                }
+
+                if (m_kind == GoalCounter.k_Stock)
+                {
+                    return Pointed is OvenInteractable oven
+                        ? oven.IsEmpty && action == ActionTable.k_Open
+                        : action == ActionTable.k_Fill;
+                }
+
+                return true;
+            }
+        }
         // 지금 곳에서 가리키는 것: 다른 곳으로 가는 다음 통로 또는 마지막 사물(곳에 들어가기만 하면 되는 걸음은 null)
         public Interactable Pointed { get; private set; }
         // 다음 통로 너머 마지막 곳 id(화면 끝 이름표). 지금 곳이 마지막 곳이면 null
@@ -77,7 +103,7 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            if (Pointed != null && (!Pointed.Area.Things.Contains(Pointed) || FarmTargetChanged()))
+            if (Pointed != null && (!Pointed.Area.Things.Contains(Pointed) || WorkTargetChanged()))
             {
                 if (!Plan())
                 {
@@ -96,16 +122,21 @@ namespace ZooTycoon.Core
             }
         }
 
-        // 밭 갈기 안내는 한 번 켜면 흙 파기와 새 밭 갈기를 번갈아 가리킨다.
-        private bool FarmTargetChanged()
+        // 진열은 오븐과 진열대, 밭 갈기는 흙과 새 밭을 오간다.
+        private bool WorkTargetChanged()
         {
-            if (m_kind != GoalCounter.k_Till || Toward != null)
+            if (Toward != null)
             {
                 return false;
             }
 
-            return Pointed is PlotInteractable plot && plot.IsTilled
-                || Pointed is DigInteractable && Pointed.Area is FarmArea farm && farm.Plots.Any(p => !p.IsTilled);
+            if (m_kind == GoalCounter.k_Stock && Pointed.Area is BakeryArea shop)
+            {
+                return StockTarget(shop) != Pointed;
+            }
+
+            return m_kind == GoalCounter.k_Till && (Pointed is PlotInteractable plot && plot.IsTilled
+                || Pointed is DigInteractable && Pointed.Area is FarmArea farm && farm.Plots.Any(p => !p.IsTilled));
         }
 
         private void Bus_AreaChanged()
@@ -176,6 +207,11 @@ namespace ZooTycoon.Core
         // 그 곳의 그 종류 중 걸음에 알맞은 것(빈 밭 등), 점원 없는 것 먼저(웜뱃이 일할 수 있게, 2026-10-12 사용자), 웜뱃에서 가까운 것
         private Interactable Pick(WombatArea area)
         {
+            if (m_kind == GoalCounter.k_Stock && area is BakeryArea shop)
+            {
+                return StockTarget(shop);
+            }
+
             Interactable target = area.Things.Where(thing => (thing.Table.Id == m_thing || m_thing == DigInteractable.k_Id && thing is DamInteractable) && GoalCounter.Suits(m_kind, m_param, thing))
                 .OrderBy(thing => area.ClerkOf(thing) != null)
                 .ThenBy(thing => thing.DistanceTo(m_mall.Wombat.Mover.Position)).FirstOrDefault();
@@ -186,6 +222,58 @@ namespace ZooTycoon.Core
             }
 
             return target;
+        }
+
+        // 진열은 빵을 든 뒤에만 가능하다. 줄을 모을 때는 진열된 빵이 남아도 그쪽에서 기다린다.
+        private Interactable StockTarget(BakeryArea shop)
+        {
+            BreadTable held = shop.Wombat.Worker.Hands.Bread;
+            Interactable best = null;
+            int priority = -1;
+            float distance = float.MaxValue;
+
+            void Consider(Interactable target, int rank)
+            {
+                float next = target.DistanceTo(shop.Wombat.Mover.Position);
+                if (rank > priority || rank == priority && next < distance)
+                {
+                    best = target;
+                    priority = rank;
+                    distance = next;
+                }
+            }
+
+            for (int i = 0; i < shop.Shelves.Count; i++)
+            {
+                ShelfInteractable shelf = shop.Shelves[i];
+                if (held != null)
+                {
+                    // 채우기 규칙과 같은 순서. 놓을 곳이 없으면 가까운 진열대에서 자리가 나길 기다린다.
+                    Consider(shelf, shelf.HasRoomFor(held) ? 2 : shelf.Bread == null ? 1 : 0);
+                }
+                else if (m_param == null && shelf.Stock > 0)
+                {
+                    Consider(shelf, 0);
+                }
+            }
+
+            if (held != null || best != null)
+            {
+                return best;
+            }
+
+            for (int i = 0; i < shop.Ovens.Count; i++)
+            {
+                OvenInteractable next = shop.Ovens[i];
+                if (shop.ClerkOf(next) != null || !next.IsEmpty && m_param != null && next.Bread.Id != m_param)
+                {
+                    continue;
+                }
+
+                Consider(next, next.Ready > 0 ? 2 : next.IsEmpty ? 0 : 1);
+            }
+
+            return best;
         }
 
         // 지금 곳에서 to까지 지나갈 통로들(같은 곳이면 빈 목록). 열린 문으로 못 가면 닫힌 문까지 넣어 찾고, 못 가면 null

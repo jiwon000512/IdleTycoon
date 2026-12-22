@@ -37,6 +37,7 @@ namespace ZooTycoon.UI
         private Mode m_mode;
         // 지금 탭의 곳
         private WombatArea m_area;
+        private QuestTable m_guidedHire;
         private Interactable m_slot;
         private IReadOnlyList<Candidate> m_candidates;
         private Candidate m_candidate;
@@ -90,6 +91,8 @@ namespace ZooTycoon.UI
                 bus.Subscribe<Events.LayoutChanged>(_ => RefreshIfOpen()),
                 bus.Subscribe<Events.ThingChanged>(_ => RefreshIfOpen()),
                 bus.Subscribe<Events.FloorOpened>(Bus_FloorOpened),
+                bus.Subscribe<Events.MenuPointed>(e => m_guidedHire = e.Menu == QuestTable.k_MenuClerk ? m_mall.Quests.Current : null),
+                bus.Subscribe<Events.AreaChanged>(_ => m_guidedHire = null),
             };
         }
 
@@ -423,12 +426,32 @@ namespace ZooTycoon.UI
             return m_area.ClerkSlots.Contains(slot);
         }
 
-        // 웜뱃이 있는 곳이 가게면 그 탭으로 연다(아니면 지난 탭)
+        // 할 일에서 가리킨 직후 한 번만 그 일의 빈자리로 연다.
+        private Interactable GuidedSlot()
+        {
+            QuestTable step = m_guidedHire;
+            m_guidedHire = null;
+            QuestLog tasks = m_mall.Quests;
+            if (step?.Kind != GoalCounter.k_Hire || step != tasks.Current || tasks.Hidden || tasks.IsDone || tasks.NeedsHome)
+            {
+                return null;
+            }
+
+            return m_shops.SelectMany(shop => shop.ClerkSlots)
+                .FirstOrDefault(slot => slot.Table.Id == step.Param && slot.Area.ClerkOf(slot) == null);
+        }
+
+        // 직접 열면 웜뱃이 있는 가게 탭으로 연다(가게 밖이면 지난 탭).
         private void View_OpenClicked()
         {
             // 열어 둔 섬에 따라 낚시 알바 탭이 생긴다.
             RefreshShops();
-            if (m_shops.Contains(m_mall.Active))
+            Interactable guided = GuidedSlot();
+            if (guided != null)
+            {
+                m_area = guided.Area;
+            }
+            else if (m_shops.Contains(m_mall.Active))
             {
                 m_area = m_mall.Active;
             }
@@ -436,6 +459,10 @@ namespace ZooTycoon.UI
             m_view.Open();
             ShowSlots();
             m_view.PlayRows();
+            if (guided != null)
+            {
+                m_view.PointSlot(m_slots.IndexOf(guided));
+            }
         }
 
         private void View_CloseClicked()

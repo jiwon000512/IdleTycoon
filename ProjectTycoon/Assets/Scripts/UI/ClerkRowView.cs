@@ -66,6 +66,12 @@ namespace ZooTycoon.UI
         private void OnDisable()
         {
             m_leaving = false;
+            m_button.transform.localScale = Vector3.one;
+        }
+
+        public void PointButton()
+        {
+            StartCoroutine(UiFx.Point((RectTransform)m_button.transform));
         }
 
         // 옅어지는 동안 온 내용은 다 옅어진 뒤에 그린다
@@ -124,6 +130,7 @@ namespace ZooTycoon.UI
         public void Appear(float delay)
         {
             StopAllCoroutines();
+            m_button.transform.localScale = Vector3.one;
 
             if (m_leaving)
             {

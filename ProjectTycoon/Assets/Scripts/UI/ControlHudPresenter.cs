@@ -91,7 +91,7 @@ namespace ZooTycoon.UI
         // 설계 54: 길잡이가 사물 곁에 닿으면 눌러야 할 행동 단추를 톡톡 가리킨다(2026-10-12 사용자). 할 수 있는 행동이 없으면(점원이 하는 중) 가리키지 않는다
         private void Bus_GuideChanged(Events.GuideChanged e)
         {
-            if (e.Guide.Arrived && m_mall.Active.TargetAction != null)
+            if (e.Guide.PointButton)
             {
                 m_view.PointInteract();
             }

@@ -218,6 +218,12 @@ namespace ZooTycoon.UI
             StartCoroutine(UiFx.Point((RectTransform)m_openButton.transform));
         }
 
+        public void PointSlot(int index)
+        {
+            m_rows.anchoredPosition = Vector2.up * (Mathf.Max(0, index + 1 - k_VisibleRows) * (m_rowHeight + m_rowGap));
+            m_rowViews[index].PointButton();
+        }
+
         public void SetButtonVisible(bool visible)
         {
             m_openButton.gameObject.SetActive(visible);

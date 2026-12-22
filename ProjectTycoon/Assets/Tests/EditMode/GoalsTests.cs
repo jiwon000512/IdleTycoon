@@ -104,6 +104,123 @@ namespace ZooTycoon.Tests
         }
 
         [Test]
+        public void Guide_Stock_WaitsForBreadThenSwitchesToShelf()
+        {
+            TestGame game = new TestGame();
+            Mall mall = game.Mall;
+            BakeryArea shop = game.Bakery;
+            JumpTo(game, "q01");
+            OvenInteractable oven = shop.Ovens[0];
+            Assert.That(oven.TryStart(shop.UnlockedBreads[0]), Is.True);
+            Assert.That(mall.Quests.TryClaim(), Is.True);
+            Assert.That(mall.Quests.Go(), Is.True);
+            Assert.That(mall.Guide.Pointed, Is.SameAs(oven), "굽는 중에는 빵을 찾을 오븐");
+            mall.Wombat.Mover.Place(Placement.SpotOf(oven, SpotRole.Worker));
+            mall.Tick(k_Dt);
+            Assert.That(shop.Target, Is.SameAs(oven), "주변 흙 칸이 가로채지 않는다");
+            Assert.That(mall.Guide.Arrived, Is.True);
+            Assert.That(mall.Guide.PointButton, Is.False, "굽는 중에는 강화 창으로 안내하지 않는다");
+            for (int i = 0; i < 300 && mall.Wombat.Worker.Hands.Empty; i++)
+            {
+                mall.Tick(k_Dt);
+            }
+
+            Assert.That(mall.Wombat.Worker.Hands.Count, Is.GreaterThan(0));
+            Assert.That(mall.Guide.Pointed, Is.SameAs(shop.Shelves[0]));
+            Assert.That(mall.Guide.Arrived, Is.False);
+            mall.Wombat.Mover.Place(shop.Shelves[0].Position - Vector2.UnitY * 0.7f);
+            mall.Tick(k_Dt);
+            Assert.That(mall.Quests.IsDone, Is.True);
+            Assert.That(mall.Guide.Active, Is.False);
+            Assert.That(shop.Preferred, Is.Null);
+        }
+
+        [Test]
+        public void Guide_Stock_PrefersMatchingShelfUntilItFills()
+        {
+            TestGame game = new TestGame();
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.QuestId = "q02";
+            save.Coins = 100000d;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            BakeryArea shop = game.Bakery;
+            Assert.That(shop.TryFindSpot(ShelfInteractable.k_Id, new Vector2(0f, -3f), out Vector2 spot), Is.True);
+            Assert.That(shop.TryBuy(ShelfInteractable.k_Id, spot), Is.True);
+            BreadTable bread = shop.UnlockedBreads[0];
+            ShelfInteractable matching = shop.Shelves.Last();
+            matching.Put(bread, 1);
+            shop.Wombat.Worker.Hands.Add(bread, 1, shop.Ovens[0]);
+            Assert.That(game.Mall.Quests.Go(), Is.True);
+            Assert.That(game.Mall.Guide.Pointed, Is.SameAs(matching));
+            matching.Put(bread, matching.Capacity);
+            game.Mall.Guide.Tick();
+            Assert.That(game.Mall.Guide.Pointed, Is.SameAs(shop.Shelves[0]));
+        }
+
+        [Test]
+        public void Guide_Queue_WhenLastBreadIsSold_PointsBackToOven()
+        {
+            TestGame game = new TestGame();
+            JumpTo(game, "q31");
+            Mall mall = game.Mall;
+            BakeryArea shop = game.Bakery;
+            ShelfInteractable shelf = shop.Shelves[0];
+            shelf.Put(shop.UnlockedBreads[0], 1);
+            Assert.That(mall.Quests.GuidePrerequisite(), Is.True);
+            Assert.That(mall.Guide.Pointed, Is.SameAs(shelf));
+            Assert.That(shelf.TryPick(), Is.True);
+            mall.Tick(k_Dt);
+            Assert.That(mall.Guide.Pointed, Is.SameAs(shop.Ovens[0]));
+            Assert.That(mall.Wombat.Guided, Is.False);
+            Assert.That(mall.Quests.Hidden, Is.True);
+            mall.Wombat.Mover.Place(Placement.SpotOf(shop.Ovens[0], SpotRole.Worker));
+            mall.Tick(k_Dt);
+            Assert.That(mall.Guide.PointButton, Is.True, "빈 오븐에서는 굽기 창을 연다");
+            shelf.Put(shop.UnlockedBreads[0], 1);
+            mall.Tick(k_Dt);
+            Assert.That(mall.Guide.Pointed, Is.SameAs(shelf));
+        }
+
+        [Test]
+        public void Guide_Queue_WaitsForRoomWithDifferentBreadInHands()
+        {
+            TestGame game = new TestGame();
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.QuestId = "q31";
+            save.Areas.Single(area => area.Id == BakeryArea.k_Id).Unlocked.Add("b02");
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            BakeryArea shop = game.Bakery;
+            ShelfInteractable shelf = shop.Shelves[0];
+            shelf.Put(shop.UnlockedBreads[0], 1);
+            Assert.That(game.Mall.Quests.GuidePrerequisite(), Is.True);
+            shop.Wombat.Worker.Hands.Add(shop.UnlockedBreads[1], 1, shop.Ovens[0]);
+            game.Mall.Guide.Tick();
+            Assert.That(game.Mall.Guide.Pointed, Is.SameAs(shelf));
+            Assert.That(shelf.TryPick(), Is.True);
+            shop.Wombat.Mover.Place(shelf.Position - Vector2.UnitY * 0.7f);
+            game.Mall.Tick(k_Dt);
+            Assert.That(shelf.Bread, Is.SameAs(shop.UnlockedBreads[1]));
+            Assert.That(game.Mall.Guide.Pointed, Is.SameAs(shelf));
+            Assert.That(shelf.TryPick(), Is.True);
+            game.Mall.Guide.Tick();
+            Assert.That(game.Mall.Guide.Pointed, Is.SameAs(shop.Ovens[0]));
+        }
+
+        [Test]
+        public void Guide_Checkout_DoesNotPointToUpgradeButton()
+        {
+            TestGame game = new TestGame();
+            JumpTo(game, "q03");
+            Mall mall = game.Mall;
+            Assert.That(mall.Quests.Go(), Is.True);
+            mall.Wombat.Mover.Place(game.Bakery.Counter.WorkerSpot);
+            mall.Tick(k_Dt);
+            Assert.That(mall.Guide.Arrived, Is.True);
+            Assert.That(game.Bakery.TargetAction.Id, Is.EqualTo(ActionTable.k_Open));
+            Assert.That(mall.Guide.PointButton, Is.False);
+        }
+
+        [Test]
         public void Quest_CounterPreparationTracksLongestQueueAndDropsAfterPayment()
         {
             TableSet tables = TestTables.Load();
