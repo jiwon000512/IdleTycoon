@@ -651,7 +651,7 @@ namespace ZooTycoon.World
 
             if (e.Area == m_plaza && m_plaza.Target is ShoreInteractable shore)
             {
-                Transform landmark = shore.IsHome ? m_homeDoor : m_jettyDeck;
+                Transform landmark = shore.IsHome ? m_homeDoor : m_jettySign;
                 if (landmark != null)
                 {
                     StartCoroutine(Fx.Bounce(landmark));

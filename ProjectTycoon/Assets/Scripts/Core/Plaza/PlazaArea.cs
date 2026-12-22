@@ -492,7 +492,7 @@ namespace ZooTycoon.Core
 
                     if (!figure.Moving || figure.Held)
                     {
-                        figure.Mover.Facing = Mover.FacingOf(Wombat.Mover.Position - figure.Position);
+                        figure.Mover.Face(Wombat.Mover.Position);
                     }
                 }
                 else

@@ -5,6 +5,8 @@ namespace ZooTycoon.Core
     {
         public FishTable Kind { get; }
         public double Weight { get; }
+        // 명물은 크기가 한 단계뿐이라 항상 큰 입질이다.
+        public bool IsLarge => Weight >= Kind.Sizes[Kind.Sizes.Length - 1].Min;
 
         public Fish(FishTable kind, double weight)
         {

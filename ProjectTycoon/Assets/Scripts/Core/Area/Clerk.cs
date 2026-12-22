@@ -804,8 +804,8 @@ namespace ZooTycoon.Core
             {
                 System.Collections.Generic.List<string> ids = m_config.ChatDialogues;
                 string id = ids[Math.Min(ids.Count - 1, (int)(Home.Random.NextDouble() * ids.Count))];
-                Mover.Facing = Mover.FacingOf(m_partner.Position - Position);
-                m_partner.Mover.Facing = Mover.FacingOf(Position - m_partner.Position);
+                Mover.Face(m_partner.Position);
+                m_partner.Mover.Face(Position);
                 m_chat = Home.StartDialogue(id, this, m_partner);
                 return BtStatus.Running;
             }
@@ -939,7 +939,7 @@ namespace ZooTycoon.Core
 
                 if (!Moving || Held)
                 {
-                    Mover.Facing = Mover.FacingOf(wombat - Position);
+                    Mover.Face(wombat);
                 }
             }
             // 수다는 이모지 없이 대사 말풍선만(말하지 않는 동안 비워 둔다)

@@ -155,6 +155,15 @@ namespace ZooTycoon.Core
             }
         }
 
+        // 상대와 겹치면 방향이 없으므로 바라보던 쪽을 유지한다.
+        internal void Face(Vector2 at)
+        {
+            if (at != Position)
+            {
+                Facing = FacingOf(at - Position);
+            }
+        }
+
         public static Facing FacingOf(Vector2 delta)
         {
             if (Math.Abs(delta.X) >= Math.Abs(delta.Y))

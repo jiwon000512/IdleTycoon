@@ -144,6 +144,9 @@ namespace ZooTycoon.Tests
             Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Tug));
             Assert.That(hooked.Kind.Id, Is.EqualTo("crucian"), "구간 0 물고기 비중에서");
             Assert.That(hooked.Weight, Is.EqualTo(k_Weight).Within(1e-9), "크기 표 범위 안 무게");
+            Assert.That(hooked.IsLarge, Is.False);
+            Assert.That(m_mall.Wombat.Bubble.Id, Is.Not.EqualTo(BubbleTable.k_Alert));
+            Assert.That(new Fish(hooked.Kind, hooked.Kind.Sizes.Last().Min).IsLarge, Is.True);
             Assert.That(m_fishing.TargetAction?.Id, Is.EqualTo(ActionTable.k_Reel), "줄다리기 동안 버튼은 감기");
         }
 
@@ -352,11 +355,13 @@ namespace ZooTycoon.Tests
             Cast();
             Run(BiteWait + k_Dt);
             Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Bite));
+            Assert.That(m_mall.Wombat.Bubble.Id, Is.EqualTo(BubbleTable.k_Alert));
             m_mall.Wombat.SetInput(new Vector2(0f, 1f));
             Run(k_Dt);
             m_mall.Wombat.SetInput(Vector2.Zero);
             Assert.That(ended, Is.EqualTo(FishingEnd.Retrieved));
             Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Idle));
+            Assert.That(m_mall.Wombat.Bubble.Id, Is.Not.EqualTo(BubbleTable.k_Alert));
         }
 
         // 저장은 어종 기록만: 낚은 뒤 저장 · 새 게임에 불러오면 기록이 남고 던진 줄은 없다
@@ -444,6 +449,45 @@ namespace ZooTycoon.Tests
         private static Vector2 Center(NavRect rect)
         {
             return new Vector2((rect.XMin + rect.XMax) / 2f, (rect.YMin + rect.YMax) / 2f);
+        }
+
+        [Test]
+        public void Decor_WaterPropsStayInWaterAndBridgeEntrancesStayClear()
+        {
+            Create();
+            FishingLayout layout = m_fishing.Layout;
+            int[] islands = layout.Islands.Select(island => island.Index).ToArray();
+            layout.Rebuild(islands, islands);
+            foreach (FishingIslandTable island in layout.Islands)
+            {
+                foreach (FishingDecorData decor in island.Decor)
+                {
+                    var at = new Vector2((float)decor.X, (float)decor.Y);
+                    string label = $"{island.Id} {decor.Sprite} {at}";
+                    Assert.That(layout.Bridges.Any(bridge => FishingLayout.Inside(bridge, at)), Is.False, label);
+                    if (decor.Sprite.StartsWith("water_", StringComparison.Ordinal))
+                    {
+                        Assert.That(layout.IsWater(at), Is.True, label);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Bobber_DriftingNearBridge_StaysOnWaterInBothDirections()
+        {
+            Create();
+            PlaceBridge(1);
+            FishingLayout layout = m_fishing.Layout;
+            NavRect bridge = layout.BridgeOf(1);
+            Vector2 shore = new Vector2(bridge.XMin - 0.05f, layout.LandOf(0).YMin + 0.45f);
+            Vector2 from = layout.Deep(shore, 0.6f);
+            Vector2 sway = new Vector2(0.15f, 0f);
+            Assert.That(layout.IsWater(from + sway), Is.False);
+            Vector2 near = layout.Drift(from, sway);
+            Assert.That(layout.IsWater(near), Is.True);
+            Assert.That(near.X, Is.GreaterThan(from.X).And.LessThan(bridge.XMin));
+            Assert.That(layout.Drift(from, -sway), Is.EqualTo(from - sway));
         }
 
         // 앞 섬 뭍에서 다리 자리 곁에 서서 다리 시트의 놓기 줄을 고른다
@@ -688,6 +732,28 @@ namespace ZooTycoon.Tests
             Assert.That(m_state.Count(k_Item), Is.EqualTo(TestTables.k_PlentyItems), "상자는 재료가 아니다");
         }
 
+        [Test]
+        public void Crate_AtCorner_CancellingKeepsFacingTheCrateUntilWalking()
+        {
+            Create();
+            PlaceBridge(1);
+            PlaceBridge(2);
+            Assert.That(m_fishing.SpawnCrateNow(), Is.True);
+            NavRect land = m_fishing.Layout.LandOf(2);
+            Wombat wombat = m_mall.Wombat;
+            wombat.Mover.Place(new Vector2(land.XMax - 0.25f, land.YMin + 0.4f));
+            Run(2 * k_Dt);
+            Press(ActionTable.k_PullDebris);
+            Run(k_Dt);
+            Assert.That(wombat.Mover.Facing, Is.EqualTo(Facing.Down));
+            wombat.SetInput(-Vector2.UnitX);
+            Run(k_Dt);
+            Assert.That(m_fishing.Phase, Is.EqualTo(FishingPhase.Idle));
+            Assert.That(wombat.Mover.Facing, Is.EqualTo(Facing.Down), "줄을 놓는 한 프레임에 옆 물가로 돌지 않는다");
+            Run(k_Dt);
+            Assert.That(wombat.Mover.Facing, Is.EqualTo(Facing.Left));
+        }
+
         // 상자에 줄을 건 채 조이스틱을 움직이면 줄을 놓고 바로 걷는다(상자는 그대로)
         [Test]
         public void Joystick_WhilePullingCrate_LetsGo()
@@ -870,6 +936,7 @@ namespace ZooTycoon.Tests
                 Assert.That(Math.Sign(point.X - center), Is.EqualTo(side));
                 CastAtSpot(island, point);
                 Assert.That(m_fishing.Fish.Kind.Id, Is.EqualTo(island.Boss));
+                Assert.That(m_fishing.Fish.IsLarge, Is.True);
                 Press(ActionTable.k_Strike);
                 Assert.That(m_fishing.LanternSpot, Is.EqualTo(point), "낚기 전에 거두면 다시 던질 수 있다");
                 Run(spot.MoveSeconds - 3 * k_Dt);

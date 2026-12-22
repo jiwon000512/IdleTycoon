@@ -114,7 +114,7 @@ namespace ZooTycoon.Core
         {
             if (!Moving)
             {
-                Mover.Facing = Mover.FacingOf(at - Position);
+                Mover.Face(at);
             }
         }
 

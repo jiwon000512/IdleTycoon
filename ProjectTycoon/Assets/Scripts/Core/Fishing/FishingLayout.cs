@@ -225,6 +225,32 @@ namespace ZooTycoon.Core
             return shore + inward * (Depth(shore, inward) * k);
         }
 
+        // 찌와 그림자가 짧게 흔들릴 때 다리나 뭍에 닿으면 물 쪽 한 칸 안에서 멈춘다.
+        public Vector2 Drift(Vector2 water, Vector2 offset)
+        {
+            Vector2 end = water + offset;
+            if (offset == Vector2.Zero || IsWater(end))
+            {
+                return end;
+            }
+
+            const float cell = 1f / BurrowShape.k_PixelsPerUnit;
+            while (Vector2.DistanceSquared(water, end) > cell * cell)
+            {
+                Vector2 middle = (water + end) * 0.5f;
+                if (IsWater(middle))
+                {
+                    water = middle;
+                }
+                else
+                {
+                    end = middle;
+                }
+            }
+
+            return water;
+        }
+
         public static bool Inside(NavRect rect, Vector2 p)
         {
             return p.X >= rect.XMin && p.X <= rect.XMax && p.Y >= rect.YMin && p.Y <= rect.YMax;

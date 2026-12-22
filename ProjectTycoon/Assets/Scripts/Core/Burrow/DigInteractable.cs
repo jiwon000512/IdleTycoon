@@ -30,7 +30,26 @@ namespace ZooTycoon.Core
             return ClosestPoint(from);
         }
 
-        // 칸 네모에서 p에 가장 가까운 점(웜뱃이 파는 쪽을 본다)
+        // 안내가 칸 경계까지 데려오면 발밑이 곧 최근점이다. 그때는 맞닿은 변 안쪽을 본다.
+        public Vector2 DigPoint(Vector2 from)
+        {
+            Vector2 point = ClosestPoint(from);
+            if (point != from)
+            {
+                return point;
+            }
+
+            NavRect r = m_rect(Cell);
+            float y = (r.YMin + r.YMax) * 0.5f;
+            if (from.Y == r.YMax || from.Y == r.YMin)
+            {
+                return new Vector2(from.X, y);
+            }
+
+            float x = (r.XMin + r.XMax) * 0.5f;
+            return new Vector2(x, from.X == r.XMin || from.X == r.XMax ? from.Y : y);
+        }
+
         public Vector2 ClosestPoint(Vector2 p)
         {
             NavRect r = m_rect(Cell);

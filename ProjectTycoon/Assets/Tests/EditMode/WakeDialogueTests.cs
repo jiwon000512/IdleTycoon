@@ -130,6 +130,13 @@ namespace ZooTycoon.Tests
             Assert.That(shop.TargetAction.Id, Is.EqualTo(ActionTable.k_Wake));
             Assert.That(clerk.Bubble.Id, Is.EqualTo(BubbleTable.k_Question), "웜뱃이 가까우면 ?");
             Assert.That(clerk.Facing, Is.EqualTo(Facing.Right), "웜뱃 쪽을 본다");
+
+            shop.Wombat.Mover.Place(clerk.Position + new Vector2(-0.5f, 0f));
+            shop.Tick(k_Dt);
+            Assert.That(clerk.Facing, Is.EqualTo(Facing.Left));
+            shop.Wombat.Mover.Place(clerk.Position);
+            shop.Tick(k_Dt);
+            Assert.That(clerk.Facing, Is.EqualTo(Facing.Left), "점원과 겹치면 마지막으로 보던 쪽을 유지한다");
         }
 
         // 검증 2: 깨우면 딴짓이 끝나고 자리로, 다음 바퀴는 판정 없이 일하고 그 다음 바퀴는 다시 딴짓

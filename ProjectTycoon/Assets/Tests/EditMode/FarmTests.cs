@@ -380,6 +380,26 @@ namespace ZooTycoon.Tests
 
         // 파기: 붙은 흙 칸의 시트 행동으로 코인을 치르면 굴이 넓어지고 그 칸에 흙 밭 사물이 생긴다(파기 대상에서는 빠진다).
         // 갈기: 흙 칸에 서면 버튼 = 갈기, 누르면 코인을 치르고 밭이 되어 버튼 = 심기. 코인이 모자라면 버튼이 없다
+        [TestCase(0, 1, Facing.Down)]
+        [TestCase(1, 1, Facing.Down)]
+        [TestCase(0, -1, Facing.Up)]
+        [TestCase(1, 0, Facing.Left)]
+        [TestCase(-1, 0, Facing.Right)]
+        public void Dig_OnBoundary_FacesIntoTheCell(int x, int y, Facing expected)
+        {
+            Create();
+            GoToFarm();
+            Cell cell = new Cell(-1, Floor.StartRows);
+            NavRect rect = m_farm.Layout.Cells.CellRect(cell);
+            Vector2 at = new Vector2(x < 0 ? rect.XMin : x > 0 ? rect.XMax : CenterOf(cell).X,
+                y < 0 ? rect.YMin : y > 0 ? rect.YMax : CenterOf(cell).Y);
+            m_farm.Wombat.Mover.Place(at);
+            DigInteractable dig = DigAt(cell);
+            Assert.That(dig.GuidePoint(at), Is.EqualTo(at));
+            Assert.That(m_farm.TryChoose(ActionTable.k_Dig, dig, null), Is.True);
+            Assert.That(m_farm.Wombat.Mover.Facing, Is.EqualTo(expected));
+        }
+
         [Test]
         public void Dig_ThenTill_MakesField()
         {

@@ -24,9 +24,9 @@
       "decor": [
         { "sprite": "bank_reeds", "x": -2.7, "y": -5.35 },
         { "sprite": "bank_pebbles", "x": 0.9, "y": -5.35 },
-        { "sprite": "bank_bucket", "x": 2.4, "y": -5.35 },
+        { "sprite": "bank_bucket", "x": 1.45, "y": -4.65 },
         { "sprite": "water_lily", "x": -4.6, "y": -7.4 },
-        { "sprite": "water_rock", "x": 5.4, "y": -8.2 }
+        { "sprite": "water_rock", "x": 5.4, "y": -6.85 }
       ]
     },
     {

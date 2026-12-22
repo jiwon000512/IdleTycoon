@@ -372,6 +372,11 @@ namespace ZooTycoon.Tests
             Assert.That(said.Count, Is.EqualTo(1));
             Assert.That(m_tables.Get<DialogueTable>(DialogueTable.k_MerchantHello).Lines[0].Texts, Does.Contain(said[0]));
             Assert.That(m_plaza.Merchant.Figure.Facing, Is.EqualTo(Facing.Down));
+            m_wombat.Mover.Place(m_plaza.Merchant.Figure.Position);
+            m_mall.Tick(k_Dt);
+            Assert.That(m_plaza.TryInteract(), Is.True);
+            Assert.That(m_plaza.Merchant.Figure.Facing, Is.EqualTo(Facing.Down), "행상과 겹친 채 말을 걸어도 방향을 유지한다");
+            m_wombat.Mover.Place(stall + new Vector2(0f, -0.7f));
             Assert.That(merchant.TryDraw(), Is.True);
 
             Assert.That(RunUntil(() => m_plaza.Merchant.Phase == MerchantPhase.Away, 40d), Is.True);

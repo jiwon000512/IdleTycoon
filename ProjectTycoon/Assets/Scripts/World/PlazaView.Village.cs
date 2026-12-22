@@ -30,7 +30,7 @@ namespace ZooTycoon.World
         private readonly List<SpriteRenderer> m_ripples = new List<SpriteRenderer>();
         private Transform m_lakeside;
         private Transform m_homeDoor;
-        private Transform m_jettyDeck;
+        private Transform m_jettySign;
         private SpriteRenderer m_fall;
         private SpriteRenderer[] m_smoke;
         private Transform m_tiedBoat;
@@ -231,8 +231,6 @@ namespace ZooTycoon.World
                 return;
             }
 
-            float x = side * (layout.Stream.XMax + 0.34f);
-            Place(m_village, m_mooring, x, y - 0.29f, k_BankOrder, side < 0);
             Place(m_village, m_shoreLamp, side * 1.58f, y - 0.05f, k_BankOrder + 1);
             Place(m_village, m_bankBloom, side * 1.91f, y - 0.16f, k_BankOrder + 2, side < 0);
             Signpost(m_village, area, side * 2.4f, y + 0.36f);
@@ -349,10 +347,9 @@ namespace ZooTycoon.World
             Place(m_lakeside, m_bankReeds, jetty.X - 0.81f, jetty.Y + 0.06f);
             if (m_plaza.JettyOpen)
             {
-                m_jettyDeck = Place(m_lakeside, m_mooring, jetty.X, jetty.Y - 0.28f, k_BankOrder, true).transform;
                 m_tiedBoat = Place(m_lakeside, m_leafBoat, jetty.X + 0.33f, jetty.Y + 0.37f).transform;
                 Place(m_lakeside, m_shoreLamp, jetty.X - 0.6f, jetty.Y - 0.27f, 0);
-                Signpost(m_lakeside, FishingArea.k_Id, jetty.X - 0.24f, jetty.Y + 0.88f);
+                m_jettySign = Signpost(m_lakeside, FishingArea.k_Id, jetty.X - 0.24f, jetty.Y + 0.88f).transform;
             }
             else
             {

@@ -44,6 +44,8 @@ namespace ZooTycoon.World
         private const float k_RunWobble = 0.15f;
         private const float k_RunWobbleSpeed = 12f;
         private const float k_NibbleSeconds = 0.18f;
+        private const float k_StrikeSeconds = 0.42f;
+        private const float k_HookSeconds = 0.16f;
         // 던지기: 찌가 대 끝에서 물 자리까지 포물선으로 나는 초 · 높이(유닛) · 대를 뒤로 당겼다(도) 앞으로 휘두르는(도) 각
         private const float k_CastSeconds = 0.35f;
         private const float k_CastArc = 0.6f;
@@ -168,6 +170,9 @@ namespace ZooTycoon.World
         private SpriteRenderer m_gauge;
         private Rect m_bounds;
         private float m_nibbleLeft;
+        private float m_strikeLeft;
+        private float m_hookLeft;
+        private Vector3 m_strikeFrom;
         private float m_castLeft;
         private float m_recoilLeft;
         private float m_cheerLeft;
@@ -187,8 +192,7 @@ namespace ZooTycoon.World
         private SpriteRenderer m_shadowFish;
         private Transform m_bubbleSpot;
         private Transform m_lanternSpot;
-        private SpriteRenderer m_aim;
-        private Transform m_aimGlints;
+        private bool m_inReach;
         private RodArt m_anglerRod;
         private System.Numerics.Vector2 m_anglerCast;
         // 다시 그리기 차례(늦게 끝난 옛 계산은 버린다)
@@ -306,12 +310,18 @@ namespace ZooTycoon.World
             FishingPhase phase = m_fishing.Phase;
             bool fishing = phase != FishingPhase.Idle;
             bool tug = phase == FishingPhase.Tug;
+            bool largeBite = phase == FishingPhase.Bite && m_fishing.Fish.IsLarge;
+            m_hookLeft = tug ? Mathf.Max(0f, m_hookLeft - dt) : 0f;
+            m_strikeLeft = largeBite || tug ? Mathf.Max(0f, m_strikeLeft - dt) : 0f;
+            float strike = m_strikeLeft / k_StrikeSeconds;
+            float dip = Mathf.Sin(strike * Mathf.PI);
             // 던진 직후 찌가 나는 동안(flying): 대는 뒤로 당겼다 앞으로 휘두른다. 달릴 때 떨리고, 끊기면 뒤로 튕겼다 돌아온다
             bool flying = fishing && m_castLeft > 0f;
             m_castLeft = flying ? Mathf.Max(0f, m_castLeft - dt) : 0f;
             float k = flying ? 1f - m_castLeft / k_CastSeconds : 1f;
             float angle = flying ? Swing(k) : tug && m_fishing.Running ? Mathf.Sin(Time.time * k_ShakeHz * Mathf.PI * 2f) * k_ShakeDegrees : 0f;
             angle += k_RecoilDegrees * (m_recoilLeft / k_RecoilSeconds);
+            angle += k_SwingForward * dip;
             // 대는 물가(설계 61 상자 포함)가 대상일 때부터 손에 보이고, 낚아 만세하는 동안만 내려놓는다(놓침 · 끊김의 잠깐 서기에는 들고 튕긴다)
             m_cheerLeft = Mathf.Max(0f, m_cheerLeft - dt);
             SyncRod(fishing || ((m_fishing.Target == m_fishing.Water || m_fishing.Target is CrateInteractable) && m_cheerLeft <= 0f), angle);
@@ -322,11 +332,13 @@ namespace ZooTycoon.World
             SyncAngler();
             m_line.enabled = fishing;
             m_bobberArt.enabled = fishing;
-            m_shadow.enabled = tug && m_fishing.Pulling == null;
-            m_gauge.enabled = tug;
+            m_shadow.enabled = largeBite || (tug && m_fishing.Pulling == null);
+            // 상자는 던지는 순간부터 줄다리기 상태지만 찌가 닿은 뒤부터 감기를 보여 준다.
+            bool reeling = tug && m_castLeft <= 0f;
+            m_gauge.enabled = reeling;
             // 첫 판은 감기와 놓기를 계속 보여 주고, 다음 판부터는 입력이 어긋났을 때만 알려 준다.
-            bool teach = tug && m_fishing.Pulling == null && m_fishing.Log.Count == 0;
-            if (phase == FishingPhase.Bite || teach || (tug && m_fishing.Running == m_fishing.Wombat.Holding))
+            bool teach = reeling && m_fishing.Pulling == null && m_fishing.Log.Count == 0;
+            if (phase == FishingPhase.Bite || teach || (reeling && m_fishing.Running == m_fishing.Wombat.Holding))
             {
                 m_reelHint.transform.position = m_wombat.transform.position + Vector3.up * 2.02f;
                 m_reelHint.Show(m_fishing.Running ? m_releaseText : m_holdText, true);
@@ -361,11 +373,11 @@ namespace ZooTycoon.World
             }
 
             // 떠 있는 찌는 살랑이고 가끔 작은 물결 고리를 낸다
-            Vector3 shown = m_bobberAt;
+            float bob = -0.24f * dip;
 
             if (!flying && !tug)
             {
-                shown += Vector3.up * (Mathf.Sin(Time.time * k_BobSpeed) * k_BobAmount);
+                bob += Mathf.Sin(Time.time * k_BobSpeed) * k_BobAmount;
                 m_rippleIn -= dt;
 
                 if (m_rippleIn <= 0f)
@@ -375,6 +387,7 @@ namespace ZooTycoon.World
                 }
             }
 
+            Vector3 shown = bob == 0f ? m_bobberAt : FloatOnWater(DriftY(m_bobberAt, bob));
             m_bobberArt.transform.position = shown;
             m_bobberArt.sprite = m_bobber[phase != FishingPhase.Waiting || m_nibbleLeft > 0f ? 1 : 0];
             Vector3 d = shown - tip;
@@ -384,10 +397,16 @@ namespace ZooTycoon.World
             float tension = tug ? (float)(m_fishing.Tension / m_fishing.Config.Rod.Line) : 0f;
             m_line.color = Color.Lerp(k_Line, k_LineTense, tension);
 
-            if (tug)
+            if (m_shadow.enabled)
             {
-                m_shadow.transform.position = m_bobberAt + Vector3.down * k_ShadowDrop;
-                m_shadow.flipX = Mathf.Sin(Time.time * k_RunWobbleSpeed) < 0f;
+                // 큰 물고기가 수면으로 치고 올라온 뒤 찌 밑으로 파고든다.
+                m_shadow.transform.position = Vector3.Lerp(DriftY(shown, -k_ShadowDrop), m_strikeFrom, strike * strike);
+                m_shadow.transform.localScale = Vector3.one * (1f + 0.75f * dip);
+                m_shadow.flipX = tug && strike <= 0f && Mathf.Sin(Time.time * k_RunWobbleSpeed) < 0f;
+            }
+
+            if (reeling)
+            {
                 int frame = Mathf.Clamp(Mathf.RoundToInt(tension * (m_reelGauge.Length - 1)), 0, m_reelGauge.Length - 1);
                 m_gauge.sprite = m_reelGauge[frame];
                 m_gauge.transform.position = m_wombat.transform.position + k_GaugeAt;
@@ -442,16 +461,54 @@ namespace ZooTycoon.World
 
             if (phase != FishingPhase.Tug)
             {
-                return ToWorld(m_fishing.BobberPoint());
+                return FloatOnWater(ToWorld(m_fishing.BobberPoint()));
             }
 
             System.Numerics.Vector2 wombat = m_fishing.Wombat.Mover.Position;
             float ratio = m_fishing.DistanceStart > 0d ? (float)(m_fishing.Distance / m_fishing.DistanceStart) : 0f;
             float k = Mathf.Lerp(k_TugNear, k_TugFar, ratio);
+            // 낚아챈 순간에는 입질 자리에서 줄다리기 깊이까지 이어 움직인다.
+            k = Mathf.Lerp(k, (float)m_fishing.Config.BobberIn, m_hookLeft / k_HookSeconds);
             float wobble = m_fishing.Running ? Mathf.Sin(Time.time * k_RunWobbleSpeed) * k_RunWobble : 0f;
             System.Numerics.Vector2 deep = m_fishing.Layout.Deep(wombat, k, out System.Numerics.Vector2 inward);
             System.Numerics.Vector2 side = new System.Numerics.Vector2(-inward.Y, inward.X) * wobble;
-            return ToWorld(deep + side);
+            return FloatOnWater(ToWorld(m_fishing.Layout.Drift(deep, side)));
+        }
+
+        private Vector3 DriftY(Vector3 at, float dy)
+        {
+            if (dy == 0f)
+            {
+                return at;
+            }
+
+            Vector3 local = at - Origin;
+            return ToWorld(m_fishing.Layout.Drift(new System.Numerics.Vector2(local.x, local.y), System.Numerics.Vector2.UnitY * dy));
+        }
+
+        // 찌의 피벗은 윗부분이다. 몸통까지 물에 남도록 뭍과 다리에서 가장 가까운 변으로 한 칸 비킨다.
+        private Vector3 FloatOnWater(Vector3 at)
+        {
+            FishingLayout layout = m_fishing.Layout;
+            Vector3 p = at - Origin;
+            Bounds art = m_bobber[0].bounds;
+            art.Expand(2f * Fx.k_Cell);
+            int lands = layout.Lands.Count;
+            for (int i = 0; i < lands + layout.Bridges.Count; i++)
+            {
+                NavRect bank = i < lands ? layout.Lands[i] : layout.Bridges[i - lands];
+                var box = new NavRect(p.x + art.min.x, p.y + art.min.y, p.x + art.max.x, p.y + art.max.y);
+                if (!bank.Intersects(box))
+                {
+                    continue;
+                }
+
+                float dx = Mathf.Abs(bank.XMin - box.XMax) < Mathf.Abs(bank.XMax - box.XMin) ? bank.XMin - box.XMax : bank.XMax - box.XMin;
+                float dy = Mathf.Abs(bank.YMin - box.YMax) < Mathf.Abs(bank.YMax - box.YMin) ? bank.YMin - box.YMax : bank.YMax - box.YMin;
+                p += Mathf.Abs(dx) < Mathf.Abs(dy) ? Vector3.right * dx : Vector3.up * dy;
+            }
+
+            return Origin + p;
         }
 
         // 손에 든 대(자리는 WombatView.Hand가 맞춘다): 달릴 때 휘고(rod_bent), 감을 때 당김 판. 왼쪽을 보면 뒤집고(각도도) 뒷모습이면 몸 뒤(든 빵과 같은 규칙)
@@ -467,7 +524,8 @@ namespace ZooTycoon.World
             Facing facing = m_fishing.Wombat.Mover.Facing;
             bool tug = m_fishing.Phase == FishingPhase.Tug;
             bool flip = facing == Facing.Left;
-            string name = tug && m_fishing.Running ? "rod_bent" : tug && m_fishing.Wombat.Holding ? "rod_bamboo_1_pull" : "rod_bamboo_1";
+            bool bent = m_strikeLeft > 0f || (tug && m_fishing.Running);
+            string name = bent ? "rod_bent" : tug && m_fishing.Wombat.Holding ? "rod_bamboo_1_pull" : "rod_bamboo_1";
             m_rod.sprite = m_rodSprites[name];
             m_rod.flipX = flip;
             m_rod.transform.localPosition = new Vector3(flip || facing == Facing.Right ? 0f : k_RodGrip.x, k_RodGrip.y, 0f) / m_handScale;
@@ -518,6 +576,10 @@ namespace ZooTycoon.World
         {
             if (e.Fishing == m_fishing)
             {
+                // 던진 프레임에 카메라가 이전 찌나 월드 원점을 따라가지 않게 한다.
+                m_bobberAt = m_wombat.transform.position;
+                m_nibbleLeft = 0f;
+                m_rippleIn = k_RippleEvery;
                 m_castLeft = k_CastSeconds;
             }
         }
@@ -533,11 +595,26 @@ namespace ZooTycoon.World
 
         private void Bus_Bitten(Events.Bitten e)
         {
-            if (e.Fishing == m_fishing)
+            if (e.Fishing != m_fishing)
             {
-                Splash(m_bobberAt, 1);
-                Ripple(m_bobberAt, k_RippleBite);
+                return;
             }
+
+            // 온천섬의 빠른 입질은 찌가 착수하는 프레임과 겹칠 수 있다.
+            Vector3 at = FloatOnWater(ToWorld(m_fishing.BobberPoint()));
+            m_castLeft = 0f;
+            m_bobberAt = at;
+            bool large = m_fishing.Fish.IsLarge;
+            if (large)
+            {
+                m_strikeLeft = k_StrikeSeconds;
+                m_strikeFrom = ToWorld(m_fishing.Layout.Deep(m_fishing.Wombat.Mover.Position, 0.8f));
+                m_shadow.sprite = SwimSprite(m_fishing.Fish.Kind.Id);
+                StartCoroutine(Fx.Ripple(transform, m_square, at, 1.35f, 0.72f, 20, k_WaterLight, k_FishOrder + 1));
+            }
+
+            Splash(at, large ? 3 : 1);
+            Ripple(at, k_RippleBite);
         }
 
         private void Bus_Hooked(Events.Hooked e)
@@ -545,6 +622,7 @@ namespace ZooTycoon.World
             // 상자(Fish null)는 던지는 순간 걸려 찌가 아직 날지 않았다(물보라는 떨어질 때)
             if (e.Fishing == m_fishing && e.Fish != null)
             {
+                m_hookLeft = k_HookSeconds;
                 Splash(m_bobberAt, 2);
                 Ripple(m_bobberAt, k_RippleBite);
                 m_shadow.sprite = SwimSprite(e.Fish.Kind.Id);
@@ -771,7 +849,9 @@ namespace ZooTycoon.World
             bool sideways = rect.XMax - rect.XMin > rect.YMax - rect.YMin;
             bool rotate = sideways && m_bridgeSide == null;
             Sprite sprite = sideways && m_bridgeSide != null ? m_bridgeSide : m_bridge != null ? m_bridge : m_bank;
-            SpriteRenderer art = NewRenderer(transform, "Bridge", sprite, new Color(1f, 1f, 1f, alpha), k_WaterOrder + 2);
+            // 놓은 다리는 물속 그림자와 물결을 덮는다. 놓기 전 미리보기는 물 위에만 옅게 남긴다.
+            int order = alpha == 1f ? k_FishOrder + 2 : k_WaterOrder + 2;
+            SpriteRenderer art = NewRenderer(transform, "Bridge", sprite, new Color(1f, 1f, 1f, alpha), order);
 
             if (sprite != null)
             {
@@ -861,7 +941,7 @@ namespace ZooTycoon.World
                 art.sortingOrder = m_fishing.Visitors.Any(visitor => visitor.Seat == seat && visitor.OnSeat) ? -1 : 0;
             }
 
-            string hint = SyncCastPreview(target is WaterInteractable && m_fishing.Phase == FishingPhase.Idle && !m_fishing.Wombat.Busy);
+            string hint = SyncCastHint(target is WaterInteractable && m_fishing.Phase == FishingPhase.Idle && !m_fishing.Wombat.Busy);
 
             // 놓지 않은 좌대 · 다리 자리가 대상이면 그 자리에 값 표식
             if (target is SeatInteractable aimedSeat && !aimedSeat.Placed)
@@ -887,46 +967,29 @@ namespace ZooTycoon.World
             }
         }
 
-        // 거품·등불이 꺼진 사이에도 던질 위치는 보인다. 효과가 있을 때만 안내를 켠다.
-        private string SyncCastPreview(bool canCast)
+        // 던지기 전에는 찌 대신 거품이나 등불의 물결로만 알려 준다.
+        private string SyncCastHint(bool canCast)
         {
-            string kind = null;
-            if (canCast)
+            bool hit = canCast && m_fishing.CanHitSpot;
+            if (hit && !m_inReach)
             {
-                FishingIslandTable island = m_fishing.Layout.IslandAt(m_fishing.Wombat.Mover.Position, out bool bridge);
-                kind = bridge ? null : island.Event;
+                Ripple(ToWorld(m_fishing.BobberPoint()), k_RippleLand);
             }
 
-            if (kind != FishingIslandTable.k_EventBubble && kind != FishingIslandTable.k_EventLantern)
+            m_inReach = hit;
+            if (!canCast)
             {
-                SetShown(m_aim != null ? m_aim.transform : null, false);
                 return null;
             }
 
-            if (m_aim == null)
+            FishingIslandTable island = m_fishing.Layout.IslandAt(m_fishing.Wombat.Mover.Position, out bool bridge);
+            if (!bridge && island.Event == FishingIslandTable.k_EventBubble && m_fishing.BubbleSpot.HasValue)
             {
-                m_aim = NewRenderer(transform, "CastPreview", m_bobber[0], Color.white, k_LineOrder);
-                m_aimGlints = new GameObject("InReach").transform;
-                m_aimGlints.SetParent(m_aim.transform, false);
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    SpriteRenderer glint = NewRenderer(m_aimGlints, "Glint", null, Color.white, k_LineOrder + 1);
-                    glint.transform.localPosition = new Vector3(side * 0.28f, 0.08f, 0f);
-                    glint.gameObject.AddComponent<SpriteAnimator>().Play(glint, m_sparkleFrames, 5f);
-                }
+                return "fishing_bubble_hint";
             }
 
-            bool hit = m_fishing.CanHitSpot;
-            SetShown(m_aim.transform, true);
-            m_aim.transform.position = ToWorld(m_fishing.BobberPoint());
-            m_aim.color = hit ? Color.white : new Color(1f, 1f, 1f, k_GhostAlpha);
-            SetShown(m_aimGlints, hit);
-            if (kind == FishingIslandTable.k_EventBubble)
-            {
-                return m_fishing.BubbleSpot.HasValue ? "fishing_bubble_hint" : null;
-            }
-
-            return m_fishing.LanternSpot.HasValue ? "fishing_lantern_hint" : null;
+            return !bridge && island.Event == FishingIslandTable.k_EventLantern && m_fishing.LanternSpot.HasValue
+                ? "fishing_lantern_hint" : null;
         }
 
         private void ShowTag(Vector3 at, string text)

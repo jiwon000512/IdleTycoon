@@ -127,7 +127,7 @@ namespace ZooTycoon.Core
         internal void Hold(Vector2 at, double seconds)
         {
             Stop();
-            Mover.Facing = Mover.FacingOf(at - Mover.Position);
+            Mover.Face(at);
             m_busyLeft = seconds;
         }
 

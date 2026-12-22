@@ -263,6 +263,7 @@ namespace ZooTycoon.Core
         {
             if (Phase == FishingPhase.Bite)
             {
+                ClearBiteAlert();
                 Phase = FishingPhase.Tug;
                 DistanceStart = Distance = Fish.Weight * Config.DistancePerKg;
                 Tension = 0d;
@@ -468,9 +469,11 @@ namespace ZooTycoon.Core
                 m_lantern.Catch = null;
             }
 
+            // 상자를 놓을 때 가까운 다른 물가로 고개가 튀지 않게 줄이 걸린 방향을 기억한다.
+            Vector2 at = Facing();
             Clear();
             // 거둔 즉시 걸을 수 있게(직전 틱의 Hold를 푼다). 놓침 · 끊김은 잠깐 서서 「!!」
-            Wombat.Hold(Facing(), reason == FishingEnd.Retrieved ? 0d : k_EndHoldSeconds);
+            Wombat.Hold(at, reason == FishingEnd.Retrieved ? 0d : k_EndHoldSeconds);
 
             if (reason != FishingEnd.Retrieved)
             {
@@ -480,8 +483,17 @@ namespace ZooTycoon.Core
             Bus.Publish(new Events.FishingEnded(this, reason));
         }
 
+        private void ClearBiteAlert()
+        {
+            if (Phase == FishingPhase.Bite && Wombat.Bubble.Id == BubbleTable.k_Alert)
+            {
+                Wombat.Bubble.Clear();
+            }
+        }
+
         private void Clear()
         {
+            ClearBiteAlert();
             Wombat.SetHolding(false);
             Phase = FishingPhase.Idle;
             Fish = null;
