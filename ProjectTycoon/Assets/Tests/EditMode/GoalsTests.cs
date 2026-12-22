@@ -103,6 +103,72 @@ namespace ZooTycoon.Tests
             Assert.That(menus, Is.EqualTo(new[] { QuestTable.k_MenuEdit }));
         }
 
+        [Test]
+        public void Quest_CounterPreparationTracksLongestQueueAndDropsAfterPayment()
+        {
+            TableSet tables = TestTables.Load();
+            TestTables.LiftStarCaps(tables);
+            TestGame game = new TestGame(tables);
+            JumpTo(game, "q31");
+            BakeryArea shop = game.Bakery;
+            QuestLog quests = game.Mall.Quests;
+            game.State.AddCoins(100000d);
+            Assert.That(shop.TryBuy(CounterInteractable.k_Id, new Vector2(2.3f, -5.6f)), Is.True);
+            shop.Wombat.Mover.Place(shop.Layout.HoleFloor);
+            shop.Shelves[0].Put(shop.UnlockedBreads[0], shop.Shelves[0].Capacity);
+            VisitorTable look = tables.GetAll<VisitorTable>().First(v => v.Role == VisitorRole.Customer);
+            for (int i = 0; i < 3; i++)
+            {
+                shop.Admit(look);
+            }
+
+            for (int i = 0; i < 600 && shop.Counters.Sum(c => c.Queue.Count) < 3; i++)
+            {
+                shop.Tick(k_Dt);
+            }
+
+            quests.Tick();
+            Assert.That(shop.Counters.Select(c => c.Queue.Count), Is.EquivalentTo(new[] { 2, 1 }));
+            Assert.That(quests.Hidden, Is.True);
+            Assert.That(quests.Prepared, Is.EqualTo(2));
+            shop.Wombat.Mover.Place(shop.Counters.Single(c => c.Queue.Count == 2).WorkerSpot);
+            for (int i = 0; i < 600 && quests.Prepared == 2; i++)
+            {
+                shop.Tick(k_Dt);
+                quests.Tick();
+            }
+
+            Assert.That(quests.Prepared, Is.EqualTo(1));
+            Assert.That(quests.TryClaim(), Is.False);
+        }
+
+        [TestCase("q09")]
+        [TestCase("q10")]
+        public void Quest_OvenEditWaitsForBakeryAcrossPlaza(string step)
+        {
+            TestGame game = new TestGame();
+            Mall mall = game.Mall;
+            mall.Start(FarmArea.k_Id);
+            JumpTo(game, step);
+            List<string> menus = new List<string>();
+            game.Bus.Subscribe<Events.MenuPointed>(e => menus.Add(e.Menu));
+
+            Assert.That(mall.Quests.Hidden ? mall.Quests.GuidePrerequisite() : mall.Quests.Go(), Is.True);
+            Assert.That(mall.Guide.Toward, Is.EqualTo(BakeryArea.k_Id));
+            Assert.That(((PassageInteractable)mall.Guide.Pointed).To, Is.EqualTo(PlazaArea.k_Id));
+            Assert.That(mall.Wombat.Guided, Is.False);
+            Assert.That(menus, Is.Empty);
+            game.Bus.Publish(new Events.Passed(mall.Active, PlazaArea.k_Id));
+            Assert.That(mall.Guide.Toward, Is.EqualTo(BakeryArea.k_Id));
+            Assert.That(((PassageInteractable)mall.Guide.Pointed).To, Is.EqualTo(BakeryArea.k_Id));
+            Assert.That(menus, Is.Empty);
+
+            game.Bus.Publish(new Events.Passed(mall.Active, BakeryArea.k_Id));
+            Assert.That(mall.Active, Is.SameAs(game.Bakery));
+            Assert.That(mall.Guide.Active, Is.False);
+            Assert.That(menus, Is.EqualTo(new[] { QuestTable.k_MenuEdit }));
+        }
+
         // 메뉴가 대상인 걸음의 「가기」는 그 메뉴를 가리키고 웜뱃은 그대로(2026-10-08 사용자)
         [Test]
         public void Quest_Go_MenuStepPointsTheMenu()

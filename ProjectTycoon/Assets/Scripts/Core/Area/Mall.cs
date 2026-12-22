@@ -142,9 +142,10 @@ namespace ZooTycoon.Core
             m_regulars.Tick(dt);
             Delivery.Tick(dt);
             Wombat.Worker.Wallet.Blessing.Tick(dt);
-            Guide.Tick();
             Requests.Tick(dt);
             Quests.Tick();
+            // 마지막 밭을 갈았으면 길잡이가 다음 흙을 찾기 전에 안내를 끝낸다.
+            Guide.Tick();
             Missions.Tick();
         }
 

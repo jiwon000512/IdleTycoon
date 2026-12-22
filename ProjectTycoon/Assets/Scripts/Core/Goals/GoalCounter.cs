@@ -114,33 +114,44 @@ namespace ZooTycoon.Core
         }
 
         // 설계 59: 숨는 걸음의 조건 "종류:수" — queue 빵집 계산대 줄 · ovens 빵집 오븐 수 · plots 농장 간 밭 수. 모르는 종류는 바로 보인다
-        public static bool Met(string after, Mall mall)
+        public static (string Kind, int Need) ParseAfter(string after)
         {
             string[] parts = (after ?? "").Split(':');
 
-            if (parts.Length != 2 || !int.TryParse(parts[1], out int need))
+            if (parts.Length != 2 || !int.TryParse(parts[1], out int need) || need < 1)
             {
-                return true;
+                return default;
             }
 
-            switch (parts[0])
+            return parts[0] == "queue" || parts[0] == "ovens" || parts[0] == "plots" ? (parts[0], need) : default;
+        }
+
+        public static int Prepared(string kind, Mall mall)
+        {
+            switch (kind)
             {
                 case "queue":
-                    return mall.Bakery.Counters.Any(counter => counter.Queue.Count >= need);
+                    // 계산대 한 줄이 기준이다. 서로 다른 줄의 손님은 더하지 않는다.
+                    int longest = 0;
+                    foreach (CounterInteractable counter in mall.Bakery.Counters)
+                    {
+                        longest = Math.Max(longest, counter.Queue.Count);
+                    }
+
+                    return longest;
                 case "ovens":
-                    return mall.Bakery.Ovens.Count >= need;
+                    return mall.Bakery.Ovens.Count;
                 case "plots":
                     // 닫힌 아래층의 시작 밭은 안 센다(2026-10-28 플레이: 1층 밭 셋에 「농장 점원」이 보였다)
-                    return mall.Farms.Where(farm => farm.IsOpen).Sum(farm => farm.Plots.Count(plot => plot.IsTilled)) >= need;
+                    return mall.Farms.Where(farm => farm.IsOpen).Sum(farm => farm.Plots.Count(plot => plot.IsTilled));
                 default:
-                    return true;
+                    return 0;
             }
         }
 
         public static bool IsAfterKnown(string after)
         {
-            string[] parts = (after ?? "").Split(':');
-            return parts.Length == 2 && (parts[0] == "queue" || parts[0] == "ovens" || parts[0] == "plots") && int.TryParse(parts[1], out int n) && n >= 1;
+            return ParseAfter(after).Need > 0;
         }
 
         // 웜뱃이 그 곳에 들어갈 수 있나(농장 아래층 · 횟집 · 낚시터는 열어야)

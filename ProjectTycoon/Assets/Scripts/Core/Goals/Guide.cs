@@ -77,7 +77,7 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            if (Pointed != null && !Pointed.Area.Things.Contains(Pointed))
+            if (Pointed != null && (!Pointed.Area.Things.Contains(Pointed) || FarmTargetChanged()))
             {
                 if (!Plan())
                 {
@@ -94,6 +94,18 @@ namespace ZooTycoon.Core
                 Arrived = arrived;
                 m_bus.Publish(new Events.GuideChanged(this));
             }
+        }
+
+        // 밭 갈기 안내는 한 번 켜면 흙 파기와 새 밭 갈기를 번갈아 가리킨다.
+        private bool FarmTargetChanged()
+        {
+            if (m_kind != GoalCounter.k_Till || Toward != null)
+            {
+                return false;
+            }
+
+            return Pointed is PlotInteractable plot && plot.IsTilled
+                || Pointed is DigInteractable && Pointed.Area is FarmArea farm && farm.Plots.Any(p => !p.IsTilled);
         }
 
         private void Bus_AreaChanged()
@@ -164,9 +176,16 @@ namespace ZooTycoon.Core
         // 그 곳의 그 종류 중 걸음에 알맞은 것(빈 밭 등), 점원 없는 것 먼저(웜뱃이 일할 수 있게, 2026-10-12 사용자), 웜뱃에서 가까운 것
         private Interactable Pick(WombatArea area)
         {
-            return area.Things.Where(thing => (thing.Table.Id == m_thing || m_thing == DigInteractable.k_Id && thing is DamInteractable) && GoalCounter.Suits(m_kind, m_param, thing))
+            Interactable target = area.Things.Where(thing => (thing.Table.Id == m_thing || m_thing == DigInteractable.k_Id && thing is DamInteractable) && GoalCounter.Suits(m_kind, m_param, thing))
                 .OrderBy(thing => area.ClerkOf(thing) != null)
                 .ThenBy(thing => thing.DistanceTo(m_mall.Wombat.Mover.Position)).FirstOrDefault();
+
+            if (target == null && m_kind == GoalCounter.k_Till && area is FarmArea)
+            {
+                return area.Things.OfType<DigInteractable>().OrderBy(dig => dig.DistanceTo(m_mall.Wombat.Mover.Position)).FirstOrDefault();
+            }
+
+            return target;
         }
 
         // 지금 곳에서 to까지 지나갈 통로들(같은 곳이면 빈 목록). 열린 문으로 못 가면 닫힌 문까지 넣어 찾고, 못 가면 null

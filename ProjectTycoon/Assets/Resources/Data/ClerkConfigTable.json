@@ -27,7 +27,7 @@
       "refreshCost": 50,
       "skillSkew": 2, "traitChance": 0.4,
       "requestAfterPaydays": 3, "requestSeconds": 180, "requestSkill": 5, "requestSulk": 1.5, "offlineIdleChanceMax": 0.7, "offlineIdleGraceSeconds": 1200, "offlineIdleRampSeconds": 360,
-      "offlineCareSeconds": 90, "offlineCounterGraceSeconds": 930,
+      "offlineCareSeconds": 90, "offlineCounterGraceSeconds": 840,
       "leadMinResidents": 2, "leadSeconds": 20,
       "wagePerSkill": 1.0,
       "idleSecondsMin": 3,

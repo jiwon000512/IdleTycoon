@@ -19,6 +19,7 @@ namespace ZooTycoon.Core
         private bool m_shownHidden;
         // 설계 59: 숨는 걸음(after)의 조건이 됐나(걸음이 바뀌면 다시)
         private bool m_revealed;
+        private (string Kind, int Need) m_after;
 
         public int Index { get; private set; }
         // 사건 종류의 진행(이 걸음이 시작된 뒤 센 수)
@@ -28,8 +29,9 @@ namespace ZooTycoon.Core
         // 고용 조건 전에는 준비할 일만 보이고 고용 횟수와 보상은 잠긴다.
         public bool Hidden => Current != null && Current.After != null && !m_revealed;
         public bool Revealed => m_revealed;
-        public string Prerequisite => Hidden ? Current.After.Split(':')[0] : null;
-        public string PrerequisiteCount => Hidden ? Current.After.Split(':')[1] : null;
+        public string Prerequisite => Hidden ? m_after.Kind : null;
+        public int PrerequisiteCount => Hidden ? m_after.Need : 0;
+        public int Prepared { get; private set; }
 
         public bool GuidePrerequisite()
         {
@@ -39,21 +41,27 @@ namespace ZooTycoon.Core
                     return m_guide.TryStart(BakeryArea.k_Id, ShelfInteractable.k_Id, GoalCounter.k_Stock, null);
                 case "plots":
                     FarmArea farm = m_mall.Farms.FirstOrDefault(f => f.IsOpen && f.Plots.Any(plot => !plot.IsTilled));
-                    return farm != null
-                        ? m_guide.TryStart(farm.Id, PlotInteractable.k_Id, GoalCounter.k_Till, null)
-                        : m_guide.TryStart(FarmArea.k_Id, DigInteractable.k_Id, GoalCounter.k_Dig, null);
+                    farm ??= m_mall.Farms.FirstOrDefault(f => f.IsOpen && f.Things.Any(t => t is DigInteractable));
+                    return farm != null && m_guide.TryStart(farm.Id, PlotInteractable.k_Id, GoalCounter.k_Till, null);
                 case "ovens":
-                    if (m_mall.Active != m_mall.Bakery)
-                    {
-                        return m_guide.TryStart(BakeryArea.k_Id, OvenInteractable.k_Id, GoalCounter.k_Place, OvenInteractable.k_Id);
-                    }
-
-                    m_bus.Publish(new Events.MenuPointed(QuestTable.k_MenuEdit));
-                    return true;
+                    return GuideEdit(BakeryArea.k_Id);
                 default:
                     return false;
             }
         }
+
+        // 다른 곳의 편집 버튼을 누르지 않도록 목적지에 도착한 뒤 버튼을 가리킨다.
+        private bool GuideEdit(string area)
+        {
+            if (m_mall.Active.Id != area)
+            {
+                return m_guide.TryStart(area, null, GoalCounter.k_Place, null, QuestTable.k_MenuEdit);
+            }
+
+            m_bus.Publish(new Events.MenuPointed(QuestTable.k_MenuEdit));
+            return true;
+        }
+
         public int Count => Current == null || Hidden ? 0 : !GoalCounter.IsPossible(Current.Kind, m_mall, Current.Area) ? Current.Count
             : Math.Min(Current.Count, GoalCounter.IsState(Current.Kind, Current.Param) ? GoalCounter.Current(Current.Kind, Current.Param, m_mall, Current.Count) : Progress);
         public bool IsDone => Current != null && !Hidden && Count >= Current.Count;
@@ -75,9 +83,10 @@ namespace ZooTycoon.Core
         // 매 프레임: 상태 종류는 사건 없이도 바뀌니 다시 본다(바뀌었을 때만 알린다)
         public void Tick()
         {
-            if (Hidden && GoalCounter.Met(Current.After, m_mall))
+            if (Hidden)
             {
-                m_revealed = true;
+                Prepared = GoalCounter.Prepared(m_after.Kind, m_mall);
+                m_revealed = Prepared >= m_after.Need;
             }
 
             Refresh();
@@ -121,10 +130,17 @@ namespace ZooTycoon.Core
 
             if (step.Menu != null)
             {
-                if (step.Menu == QuestTable.k_MenuEdit && step.Kind == GoalCounter.k_Place && m_mall.Active != m_mall.Plaza
-                    && m_mall.Plaza.Tables.GetAll<DecorationTable>().Any(d => d.Id == step.Param))
+                if (step.Menu == QuestTable.k_MenuEdit && step.Kind == GoalCounter.k_Place)
                 {
-                    return m_guide.TryStart(PlazaArea.k_Id, null, step.Kind, step.Param, step.Menu);
+                    if (step.Param == OvenInteractable.k_Id)
+                    {
+                        return GuideEdit(BakeryArea.k_Id);
+                    }
+
+                    if (m_mall.Plaza.Tables.GetAll<DecorationTable>().Any(d => d.Id == step.Param))
+                    {
+                        return GuideEdit(PlazaArea.k_Id);
+                    }
                 }
 
                 m_bus.Publish(new Events.MenuPointed(step.Menu));
@@ -211,7 +227,18 @@ namespace ZooTycoon.Core
         // 걸음이 다 되거나 바뀌면 길잡이(화살표)를 끈다. 진행이 바뀌었을 때만 알린다
         private void Refresh()
         {
-            int count = Count;
+            if (Index != m_shownIndex && Hidden)
+            {
+                m_after = GoalCounter.ParseAfter(Current.After);
+                Prepared = GoalCounter.Prepared(m_after.Kind, m_mall);
+            }
+            else if (!Hidden)
+            {
+                Prepared = 0;
+            }
+
+            // 준비 중에는 고용 횟수 대신 줄·밭·오븐이 바뀔 때만 카드를 갱신한다.
+            int count = Hidden ? Prepared : Count;
 
             if (IsDone || Index != m_shownIndex || Hidden != m_shownHidden)
             {

@@ -55,7 +55,9 @@ namespace ZooTycoon.UI
                 {
                     Icon = Resources.Load<Sprite>(step.Icon),
                     Text = m_tables.Format("quest_wait_" + m_quests.Prerequisite, m_quests.PrerequisiteCount),
-                    Count = 1,
+                    Have = m_quests.Prepared,
+                    Count = m_quests.PrerequisiteCount,
+                    Progress = m_tables.Format(k_Count, m_quests.Prepared, m_quests.PrerequisiteCount),
                 });
                 return;
             }

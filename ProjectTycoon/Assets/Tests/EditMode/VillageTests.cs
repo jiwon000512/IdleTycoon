@@ -71,6 +71,16 @@ namespace ZooTycoon.Tests
             GameSave.Apply(save, game.State, mall, game.Tables);
             Assert.That(mall.Village.Open, Is.False);
             Assert.That(mall.Mailbox.Letters.Any(l => l.Id == "l09"), Is.False);
+            Assert.That(mall.Quests.PrerequisiteCount, Is.EqualTo(3));
+            Assert.That(mall.Quests.Prepared, Is.Zero);
+            int longest = 0;
+            game.Bus.Subscribe<Events.QuestChanged>(e =>
+            {
+                if (mall.Quests.Hidden)
+                {
+                    longest = System.Math.Max(longest, mall.Quests.Prepared);
+                }
+            });
             VisitorTable look = game.Tables.GetAll<VisitorTable>().First(v => v.Role == VisitorRole.Customer);
             ShelfInteractable shelf = game.Bakery.Shelves[0];
             shelf.Put(game.Bakery.UnlockedBreads[0], shelf.Capacity);
@@ -85,6 +95,8 @@ namespace ZooTycoon.Tests
             }
 
             Assert.That(game.Bakery.Counter.Queue.Count, Is.GreaterThanOrEqualTo(3));
+            Assert.That(longest, Is.InRange(1, 2), "줄이 차는 중간 단계도 표시한다");
+            Assert.That(mall.Quests.Count, Is.Zero, "줄이 차도 아직 고용한 것은 아니다");
             Assert.That(mall.Mailbox.Letters.Count(l => l.Id == "l09"), Is.EqualTo(1));
             Assert.That(mall.Quests.NeedsHome, Is.True);
             Assert.That(mall.Quests.Go(), Is.True);
