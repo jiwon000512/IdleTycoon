@@ -16,6 +16,7 @@ namespace ZooTycoon.Editor
         const string k_WorldShop = "Assets/Sprites/World/Shop/";
         // 설계 09 v0.4: 행동 아이콘(ActionTable icon 경로). UI와 같은 PPU, 9-slice 없음
         const string k_ActionDir = "Assets/Resources/Sprites/Actions";
+        const string k_ControlDir = "Assets/Resources/Sprites/Controls";
         // 설계 30: 석상 축복 아이콘(BlessingTable icon 경로). 행동 아이콘과 같게
         const string k_BlessingDir = "Assets/Resources/Sprites/Blessings";
         // 설계 31 · 33: 유물 아이콘(RelicTable icon 경로). 가게에도 걸리므로 월드 한 칸 크기(PPU 40, 한 칸 1px), 피벗 아래 가운데. UI는 비율 유지라 상관없다
@@ -44,14 +45,18 @@ namespace ZooTycoon.Editor
                 Import(k_Dir + pair.Key + ".png", pair.Value.border, pair.Value.ppu > 0f ? pair.Value.ppu : k_UiPpu);
             }
 
-            foreach (string path in Directory.GetFiles(k_ActionDir, "*.png").Concat(Directory.GetFiles(k_BlessingDir, "*.png")))
+            foreach (string path in Directory.GetFiles(k_ActionDir, "*.png")
+                .Concat(Directory.GetFiles(k_ControlDir, "*.png"))
+                .Concat(Directory.GetFiles(k_BlessingDir, "*.png")))
             {
                 Import(path.Replace(Path.DirectorySeparatorChar, '/'), null, k_UiPpu);
             }
 
             foreach (string path in Directory.GetFiles(k_RelicDir, "*.png"))
             {
-                Import(path.Replace(Path.DirectorySeparatorChar, '/'), null, k_WorldPpu, SpriteAlignment.BottomCenter);
+                // 축복 문양은 석상 본체와 같은 크기로 겹쳐야 한다.
+                float ppu = Path.GetFileName(path) == "statue_rune.png" ? 80f : k_WorldPpu;
+                Import(path.Replace(Path.DirectorySeparatorChar, '/'), null, ppu, SpriteAlignment.BottomCenter);
             }
 
             foreach (string path in Directory.GetFiles(k_QuestDir, "*.png"))

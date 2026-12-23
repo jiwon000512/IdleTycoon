@@ -20,7 +20,7 @@ namespace ZooTycoon.UI
             public string Badge;
         }
 
-        // 못 모은 유물 · 빈 별 · 카드 뒷면은 외곽선 색 그림자
+        // 못 모은 유물과 카드 뒷면은 외곽선 색 그림자
         public static readonly Color k_Shadow = new Color32(0x34, 0x20, 0x20, 90);
 
         public RectTransform Root;
@@ -32,6 +32,19 @@ namespace ZooTycoon.UI
         public TextMeshProUGUI Effect;
         public GameObject Badge;
         public TextMeshProUGUI BadgeText;
+
+        private Sprite m_emptyStar;
+
+        public void SetStar(Image star, bool filled)
+        {
+            if (!filled && m_emptyStar == null)
+            {
+                m_emptyStar = Resources.Load<Sprite>("Sprites/Controls/star_empty");
+            }
+
+            // 채울 때는 프리팹에 지정한 금색 별로 돌아간다.
+            star.overrideSprite = filled ? null : m_emptyStar;
+        }
 
         // data가 null이면 빈 칸(아이콘 · 별 · 글을 숨김)
         public void Set(Data data, Sprite chip, Sprite chipSelected)
@@ -49,7 +62,8 @@ namespace ZooTycoon.UI
             for (int i = 0; i < Stars.Length; i++)
             {
                 Stars[i].enabled = has;
-                Stars[i].color = has && i < data.Stars ? Color.white : k_Shadow;
+                Stars[i].color = Color.white;
+                SetStar(Stars[i], has && i < data.Stars);
             }
 
             if (Name != null)

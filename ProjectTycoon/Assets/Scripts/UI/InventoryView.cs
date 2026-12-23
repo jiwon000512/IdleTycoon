@@ -47,8 +47,10 @@ namespace ZooTycoon.UI
         private const float k_BigIconScale = 4f;
         private const float k_LineIconScale = 2f;
         private const float k_IconBoxSlack = 0.25f;
-        // 빈 칸과 0개 칸은 같은 세기로 흐리게(시안 A, 2026-09-30)
+        // 빈 칸만 통째로 흐린다. 미발견은 차분한 색으로, 재고가 없으면 원래 색을 남기되 바탕과 구분한다.
         private const float k_FadedAlpha = 0.6f;
+        private static readonly Color k_Undiscovered = new Color32(154, 176, 194, 199);
+        private static readonly Color k_OutOfStock = new Color32(220, 211, 202, 190);
         private const int k_UseRowsVisible = 3;
 
         [SerializeField] private Button m_openButton;
@@ -280,7 +282,7 @@ namespace ZooTycoon.UI
                 // 미발견·미보유는 그림으로 구분하고 이름과 개수는 선명하게 둔다.
                 slot.GetComponent<CanvasGroup>().alpha = empty ? k_FadedAlpha : 1f;
                 Image icon = slot.transform.Find("Icon").GetComponent<Image>();
-                icon.color = new Color(1f, 1f, 1f, data.Hidden || data.Dim ? k_FadedAlpha : 1f);
+                icon.color = data.Hidden ? k_Undiscovered : data.Dim ? k_OutOfStock : Color.white;
                 SetIcon(icon, data.IconPath, k_SlotIconScale, m_slotIconBox, true);
                 slot.transform.Find("CountBadge").gameObject.SetActive(!empty && data.Count != null);
                 slot.transform.Find("CountBadge/Count").GetComponent<TMP_Text>().text = data.Count;
@@ -301,7 +303,7 @@ namespace ZooTycoon.UI
             m_countRow.SetActive(!string.IsNullOrEmpty(count));
             m_usesBox.SetActive(!dim || uses.Count > 0);
             SetIcon(m_infoIcon, iconPath, k_BigIconScale, m_infoIconBox, true);
-            m_infoIcon.color = new Color(1f, 1f, 1f, dim ? k_FadedAlpha : 1f);
+            m_infoIcon.color = dim ? k_Undiscovered : Color.white;
             m_infoName.text = name;
             m_infoCount.text = count;
             m_infoDesc.text = desc;

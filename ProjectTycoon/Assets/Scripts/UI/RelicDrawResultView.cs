@@ -289,7 +289,7 @@ namespace ZooTycoon.UI
         private void PoseInfo(float t, Image newStar)
         {
             m_info.alpha = Mathf.Clamp01((t - k_Info) / k_FadeSeconds);
-            newStar.color = t >= k_NewStar ? Color.white : RelicCard.k_Shadow;
+            m_card.SetStar(newStar, t >= k_NewStar);
             newStar.rectTransform.localScale = Vector3.one * Pulse(t - k_NewStar);
             float after = Mathf.Clamp01((t - k_Foot) / k_FadeSeconds);
 

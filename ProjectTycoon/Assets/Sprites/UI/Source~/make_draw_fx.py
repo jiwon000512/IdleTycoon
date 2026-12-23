@@ -1,32 +1,37 @@
-# -*- coding: utf-8 -*-
-# 반짝돌 뽑기 돌 깨기 연출 그림(2026-10-01 사용자 선택 B 「산산조각」). 칸 단위로 직접 만든다(1 UI px = 화면 4px).
-#   돌(../draw_stone.png, 68×66)의 가운데 조금 아래(CX, CY)에서 사방 일곱 갈래로 들쭉날쭉한 금을 긋고,
-#   - draw_crack_0~2: 금이 30 · 65 · 100%까지 간 겹 그림(돌과 같은 크기)
-#   - draw_crack_glow_gold · _mint: 다 간 금 옆으로 새는 빛(★2는 민트, 그 밖은 금빛)
-#   - draw_piece_0~6: 금을 벽으로 나눈 조각 일곱(각각 돌과 같은 크기, 그 조각 칸만, 가장자리 진갈색). 날아가는 방향은 조각 무게중심 - (CX, CY)
-#   - draw_rays_gold_0 · 1, draw_rays_mint_0 · 1: 유물 뒤 빛살 두 장(120×120, 번갈아 보여 돌아 보이게)
-#   - draw_spark_gold_0~2, draw_spark_mint_0~2: 반짝임 작은 · 중간 · 큰(3 · 5 · 7칸)
-#   - draw_flash: 깨지는 순간 번쩍(지름 61칸 원)
-# 출력 ../draw_*.png, 임포트는 ui_slices.json + 메뉴 Import UI Sprites. 실행: Windows Python(Pillow · numpy) make_draw_fx.py
-import math
-import os
-import random
+# 뽑기 원석(68×66 UI칸)의 금 세 장, ★2 민트 · 나머지 금빛, 파편 일곱 장.
+# make_draw_stone.py 실행 뒤 python -B make_draw_fx.py. 공용 빛살 · 반짝임 · 섬광은 --all.
 from collections import deque
+import os
+import sys
+
 import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..')
 INK = (52, 32, 32)
-LIGHT = {'gold': (255, 236, 170), 'mint': (206, 250, 232)}
+LIGHT = {
+    'gold': [(255, 155, 33), (255, 220, 63), (255, 254, 207)],
+    'mint': [(13, 191, 158), (72, 255, 213), (226, 255, 246)],
+}
 RAYS = {'gold': [(244, 224, 160), (232, 196, 104)], 'mint': [(206, 244, 228), (150, 222, 196)]}
 SPARK = [['.w.', 'www', '.w.'],
          ['..c..', '..w..', 'cwwwc', '..w..', '..c..'],
          ['...c...', '...c...', '..cwc..', 'ccwwwcc', '..cwc..', '...c...', '...c...']]
 CX, CY = 33, 36
-ANGLES = [k * 2 * math.pi / 7 + 0.3 for k in range(7)]
-SEED = ord('b')      # 시안 B(stone_assets.py)와 같은 금
 
+# 원석의 결을 따라 결정 무리 사이를 가른다. 충격점부터 시계 방향.
+FAULTS = [
+    [(37, 34), (39, 31), (40, 28), (38, 26), (35, 23), (36, 20), (31, 17), (33, 13), (31, 9), (35, 6), (30, 4), (30, 0)],
+    [(36, 37), (42, 35), (45, 36), (50, 30), (56, 31), (58, 28), (61, 28), (65, 24)],
+    [(38, 40), (41, 39), (44, 42), (48, 40), (52, 44), (58, 41), (62, 44), (68, 44)],
+    [(34, 39), (33, 42), (36, 45), (35, 47), (39, 53), (38, 58), (33, 61), (35, 66)],
+    [(31, 41), (30, 43), (24, 46), (25, 49), (19, 54), (20, 57), (16, 62)],
+    [(29, 39), (27, 41), (22, 42), (19, 46), (13, 44), (11, 47), (3, 49)],
+    [(29, 34), (28, 30), (22, 27), (19, 22), (13, 21), (8, 16)],
+]
+# 프리팹 파편 0~6의 순서. 각 자리에서 금에 닿지 않는 한 점.
+SEEDS = [(47, 14), (22, 13), (9, 32), (55, 38), (49, 54), (29, 54), (14, 51)]
 stone = np.asarray(Image.open(os.path.join(OUT, 'draw_stone.png')).convert('RGBA')).copy()
 H, W = stone.shape[:2]
 mask = stone[..., 3] > 0
@@ -37,86 +42,88 @@ def save(a, name):
     print(name, a.shape[1], 'x', a.shape[0])
 
 
-def walk(angle, seed):
-    # 가운데에서 바깥으로 들쭉날쭉한 금 한 줄. 띄엄띄엄한 점을 8방향으로 이어 4방향 흐름을 막는 벽이 되게 한다
-    rnd = random.Random(seed)
-    pts, x, y, a = [], float(CX), float(CY), angle
-    while 0 <= int(round(x)) < W and 0 <= int(round(y)) < H and mask[int(round(y)), int(round(x))]:
-        pts.append((int(round(x)), int(round(y))))
-        a += rnd.uniform(-0.9, 0.9) + (angle - a) * 0.4
-        x += math.cos(a)
-        y += math.sin(a)
-        if rnd.random() < 0.25:
-            x += rnd.choice((-1, 1)) * abs(math.sin(a))
-            y += rnd.choice((-1, 1)) * abs(math.cos(a))
-    line = [(CX, CY)]
-    for x1, y1 in pts:
-        x0, y0 = line[-1]
-        while (x0, y0) != (x1, y1):
-            x0 += (x1 > x0) - (x1 < x0)
-            y0 += (y1 > y0) - (y1 < y0)
-            if 0 <= x0 < W and 0 <= y0 < H and mask[y0, x0]:
-                line.append((x0, y0))
-            else:
-                break
-    return line
+def walk(points):
+    # 8방향 한 줄로 이어 4방향으로는 건널 수 없는 경계를 만든다.
+    path = [(CX, CY)]
+    for x, y in points:
+        x0, y0 = path[-1]
+        length = max(abs(x - x0), abs(y - y0))
+        for k in range(1, length + 1):
+            u = x0 + round(k * (x - x0) / length)
+            v = y0 + round(k * (y - y0) / length)
+            if not (0 <= u < W and 0 <= v < H and mask[v, u]):
+                return path
+            path.append((u, v))
+    return path
+
+
+def grow(m):
+    p = np.pad(m, 1)
+    return (m | p[2:, 1:-1] | p[:-2, 1:-1] | p[1:-1, 2:] | p[1:-1, :-2]) & mask
 
 
 def cracks(paths):
-    for stage, frac in enumerate((0.3, 0.65, 1.0)):
-        a = np.zeros((H, W, 4), np.uint8)
-        for p in paths:
-            for x, y in p[:int(len(p) * frac)]:
-                a[y, x] = INK + (255,)
-        save(a, 'draw_crack_%d' % stage)
-    for col, lc in LIGHT.items():
-        g = np.zeros((H, W, 4), np.uint8)
-        for p in paths:
-            for x, y in p[2:]:
-                for dx, dy in ((1, 0), (0, 1)):
-                    if 0 <= x + dx < W and 0 <= y + dy < H and mask[y + dy, x + dx]:
-                        g[y + dy, x + dx] = lc + (255,)
-        save(g, 'draw_crack_glow_' + col)
+    # 첫 타는 세 갈래, 다음 타에 잔금이 합류하고 마지막에 틈이 열린다.
+    for stage, lengths in enumerate(((0, 10, 0, 8, 0, 0, 10), (14, 20, 10, 20, 9, 13, 20), tuple(map(len, paths)))):
+        wall = np.zeros_like(mask)
+        for path, length in zip(paths, lengths):
+            for x, y in path[:length]:
+                wall[y, x] = True
+        edge = grow(wall)
+        face = np.zeros_like(stone)
+        face[edge & np.roll(wall, -1, 0)] = (255, 216, 159, 255)
+        face[edge & np.roll(wall, 1, 0)] = (115, 70, 55, 255)
+        face[wall] = (*INK, 255)
+        save(face, 'draw_crack_%d' % stage)
+
+    # 석상과 같은 발도장도 마지막 타에 함께 빛난다.
+    paw = np.zeros_like(mask)
+    paw[27:35, 30:38] = stone[27:35, 30:38, :3].mean(2) < 90
+    inner = np.zeros_like(wall)
+    for path in paths:
+        for x, y in path[:len(path) * 2 // 3]:
+            inner[y, x] = True
+    for name, (rim, light, core) in LIGHT.items():
+        glow = np.zeros_like(stone)
+        glow[grow(edge)] = (*rim, 65)
+        glow[edge] = (*rim, 186)
+        glow[wall] = (*light, 255)
+        glow[grow(inner)] = (*light, 213)
+        glow[inner] = (*core, 255)
+        glow[grow(paw) & ~paw & ~inner] = (*rim, 110)
+        glow[paw] = (*core, 255)
+        save(glow, 'draw_crack_glow_' + name)
+    return wall
 
 
-def pieces(paths):
-    # 금을 벽으로 두고 4방향으로 이어진 덩어리를 조각으로. 30칸보다 작은 덩어리는 가장 큰 조각에, 금 칸은 붙은 조각에
-    wall = np.zeros((H, W), bool)
-    for p in paths:
-        for x, y in p:
-            wall[y, x] = True
-    label = -np.ones((H, W), int)
-    n = 0
-    for y0 in range(H):
-        for x0 in range(W):
-            if mask[y0, x0] and not wall[y0, x0] and label[y0, x0] < 0:
-                q = deque([(y0, x0)])
-                label[y0, x0] = n
-                while q:
-                    y, x = q.popleft()
-                    for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-                        if 0 <= ny < H and 0 <= nx < W and mask[ny, nx] and not wall[ny, nx] and label[ny, nx] < 0:
-                            label[ny, nx] = n
-                            q.append((ny, nx))
-                n += 1
-    keep = [i for i in range(n) if (label == i).sum() >= 30]
-    for i in range(n):
-        if i not in keep:
-            label[label == i] = keep[0]
-    for y, x in zip(*np.nonzero(wall & mask)):
-        for ny, nx in ((y, x + 1), (y + 1, x), (y, x - 1), (y - 1, x)):
-            if 0 <= ny < H and 0 <= nx < W and label[ny, nx] >= 0:
-                label[y, x] = label[ny, nx]
-                break
-    for k, i in enumerate(keep):
-        m = label == i
-        a = np.zeros_like(stone)
-        a[m] = stone[m]
-        pad = np.pad(m, 1)
-        edge = m & ~(pad[2:, 1:-1] & pad[:-2, 1:-1] & pad[1:-1, 2:] & pad[1:-1, :-2])
-        a[edge] = INK + (255,)
-        ys, xs = np.nonzero(m)
-        save(a, 'draw_piece_%d' % k)
+def pieces(wall):
+    # 각 파편 안쪽에서부터 채우고 마지막에 금 위를 가장 가까운 이웃에 배정한다.
+    labels = np.full(mask.shape, -1)
+    queue = deque()
+    for i, (x, y) in enumerate(SEEDS):
+        assert mask[y, x] and not wall[y, x]
+        labels[y, x] = i
+        queue.append((x, y))
+
+    def fill(area):
+        while queue:
+            x, y = queue.popleft()
+            for u, v in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 <= u < W and 0 <= v < H and area[v, u] and labels[v, u] < 0:
+                    labels[v, u] = labels[y, x]
+                    queue.append((u, v))
+        assert np.array_equal(labels >= 0, area)
+
+    fill(mask & ~wall)
+    queue.extend((x, y) for y, x in zip(*np.nonzero(grow(wall) & ~wall)))
+    fill(mask)
+    for i in range(len(SEEDS)):
+        part = labels == i
+        out = np.zeros_like(stone)
+        out[part] = stone[part]
+        out[part & grow(mask & ~part)] = (*INK, 255)
+        save(out, 'draw_piece_%d' % i)
+        ys, xs = np.nonzero(part)
         print('  dir', round(xs.mean() - CX, 1), round(ys.mean() - CY, 1))
 
 
@@ -158,9 +165,8 @@ def flash():
 
 
 if __name__ == '__main__':
-    paths = [walk(a, 11 * i + SEED) for i, a in enumerate(ANGLES)]
-    cracks(paths)
-    pieces(paths)
-    rays()
-    sparks()
-    flash()
+    pieces(cracks([walk(points) for points in FAULTS]))
+    if '--all' in sys.argv:
+        rays()
+        sparks()
+        flash()

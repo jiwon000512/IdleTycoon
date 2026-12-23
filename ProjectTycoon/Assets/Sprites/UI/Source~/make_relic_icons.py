@@ -1,67 +1,103 @@
-# 설계 31 유물 아이콘 아홉(2026-10-01 사용자 선택 C 「금빛 테두리」): 팝업(카드 4배 · 상단 2배)과 월드(오븐 옆 · 계산대 위 · 계단 들보 아래)에 같은 그림.
-#   Codex 3×3 시트 raw/relics_c_gold.png(돌 메달 시트 raw/relics_b_medal.png에서 메달을 지우고 금빛 테두리를 두르게 편집, 프롬프트 raw/relics_prompt.txt).
-#   원본 격자 그대로 옮긴다(World/Source~/snap_codex.py). 편집본은 메달 시트와 픽셀 크기가 같아 메달 시트의 주기(중앙값)를 쓰고 시작점만 아이콘마다 찾는다
-#   (편집본에서 자동으로 찾으면 더 잘게 잡는다). 풍경이 꼬리표까지 세로 26칸이라 칸은 26×26(축복 아이콘 24보다 2칸 큼), 가운데에 놓는다.
-# 출력: Assets/Resources/Sprites/Relics/<id>.png(한 칸 1px). 실행: Windows Python(Pillow · numpy) make_relic_icons.py
-import os
+# 선조의 생활용품 9개와 반짝돌 · 유물 조각. python -B make_relic_icons.py
+# 원본 시트의 조각 영역, 그 안의 가로 · 세로 칸 중심, 주기가 달라지는 곳의 중심(칸 x, y, 원본 x, y).
+from pathlib import Path
 import sys
-import numpy as np
+
 from PIL import Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RAW = os.path.join(HERE, 'raw')
-OUT = os.path.join(HERE, '..', '..', '..', 'Resources', 'Sprites', 'Relics')
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'World', 'Source~'))
-import snap_codex  # noqa: E402
-IDS = ['bellows', 'bell', 'watering_can', 'chime', 'lucky_coin', 'abacus', 'scoop', 'basket', 'clock']   # 시트 왼쪽 위부터
-N = 26
+HERE = Path(__file__).resolve().parent
+RES = HERE.parents[2] / 'Resources/Sprites'
+sys.path.insert(0, str(HERE.parents[1] / 'World/Plaza/Source~'))
+from relic_grid import centers, extract
 
-
-def bands(ink, axis):
-    # 잉크 구간을 가장 큰 빈 틈 둘로 셋으로 나눈다(3×3 시트의 줄 · 칸)
-    idx = np.nonzero(ink.any(axis))[0]
-    gaps = sorted(((b - a, a, b) for a, b in zip(idx[:-1], idx[1:]) if b - a > 1), reverse=True)[:2]
-    cuts = sorted((a + b) // 2 for _, a, b in gaps)
-    edges = [idx.min()] + cuts + [idx.max() + 1]
-    return list(zip(edges[:-1], edges[1:]))
-
-
-def crops(name):
-    im = Image.open(os.path.join(RAW, name)).convert('RGB')
-    ink = np.asarray(im.convert('L')) < 235
-    paths = []
-    for r0, r1 in bands(ink, 1):
-        for c0, c1 in bands(ink, 0):
-            p = os.path.join(HERE, '_relic_tmp_%d.png' % len(paths))
-            im.crop((max(c0 - 12, 0), max(r0 - 12, 0), min(c1 + 12, im.width), min(r1 + 12, im.height))).save(p)
-            paths.append(p)
-    return paths
+GRID = {
+    'bellows': (
+        (34, 113, 354, 307),
+        [6, 20, 34, 49, 66, 74, 86, 102, 115, 128, 142, 154, 165, 177, 188, 199, 211, 222, 234, 249, 262, 287, 314],
+        [6, 20, 30, 42, 54, 64, 77, 97, 110, 121, 132, 144, 156, 178, 188],
+        [(4, 13, 49, 175), (9, 5, 128, 60), (10, 9, 149, 114), (20, 8, 268, 111), (20, 9, 270, 121)],
+    ),
+    'bell': (
+        (455, 55, 630, 335),
+        [7, 21, 31, 49, 62, 74, 82, 94, 102, 112, 123, 140, 157, 169],
+        [6, 20, 34, 50, 62, 77, 91, 100, 115, 131, 143, 162, 176, 187, 203, 215, 228, 243, 263, 275],
+        [],
+    ),
+    'watering_can': (
+        (721, 104, 1054, 318),
+        [6, 19, 36, 48, 59, 69, 81, 99, 114, 126, 143, 154, 176, 200, 219, 232, 244, 257, 271, 288, 303, 314, 327],
+        [6, 17, 29, 44, 55, 66, 76, 88, 100, 112, 123, 138, 151, 166, 194, 208],
+        [(6, 8, 86, 100), (5, 10, 69, 127), (19, 11, 284, 136), (7, 12, 99, 156), (18, 12, 268, 145)],
+    ),
+    'chime': (
+        (103, 383, 261, 730),
+        [6, 17, 29, 40, 51, 60, 78, 97, 107, 118, 129, 140, 152],
+        [5, 16, 28, 38, 49, 62, 71, 82, 94, 104, 115, 125, 137, 146, 162, 180, 205, 219, 231, 241, 253, 264, 282, 303, 331, 341],
+        [(5, 18, 69, 231), (5, 19, 69, 241), (7, 18, 92, 231), (7, 19, 92, 241), (6, 1, 78, 23), (6, 2, 78, 28), (5, 20, 70, 254)],
+    ),
+    'lucky_coin': (
+        (427, 431, 651, 698),
+        [6, 18, 28, 44, 56, 67, 80, 90, 103, 117, 133, 145, 154, 166, 181, 201, 217],
+        [6, 19, 31, 43, 55, 67, 79, 88, 99, 120, 132, 144, 154, 166, 179, 198, 215, 232, 244, 254],
+        [(15, 10, 191, 132), (15, 11, 191, 144), (15, 16, 192, 215), (15, 17, 192, 232), (15, 18, 192, 244), (15, 12, 191, 154)],
+    ),
+    'abacus': (
+        (778, 442, 1019, 671),
+        [6, 18, 26, 34, 51, 71, 85, 99, 114, 129, 143, 158, 172, 185, 198, 208, 215, 225, 235],
+        [6, 16, 28, 41, 53, 64, 76, 89, 103, 116, 128, 140, 152, 164, 176, 187, 196, 211, 223],
+        [(16, 16, 209, 198)],
+    ),
+    'scoop': (
+        (50, 776, 324, 1041),
+        [6, 18, 30, 42, 55, 68, 81, 99, 110, 125, 138, 149, 161, 170, 186, 200, 207, 222, 235, 246, 257, 268],
+        [6, 16, 29, 38, 48, 58, 71, 85, 102, 114, 126, 138, 149, 177, 203, 215, 226, 245, 259],
+        [(13, 10, 170, 131), (2, 16, 30, 232), (10, 16, 138, 229)],
+    ),
+    'basket': (
+        (411, 757, 669, 1053),
+        [6, 19, 31, 45, 57, 67, 81, 94, 105, 115, 127, 144, 158, 174, 185, 202, 218, 228, 239, 251],
+        [5, 18, 32, 47, 57, 70, 83, 99, 113, 123, 139, 150, 168, 187, 203, 219, 237, 253, 279, 290],
+        [],
+    ),
+    'clock': (
+        (777, 762, 1016, 1053),
+        [6, 19, 34, 49, 60, 73, 86, 97, 111, 122, 145, 158, 170, 180, 190, 205, 219, 233],
+        [6, 20, 35, 45, 61, 72, 82, 92, 104, 118, 130, 150, 174, 201, 218, 232, 248, 265, 272, 283],
+        [(3, 15, 46, 232), (5, 10, 77, 144), (5, 12, 73, 184), (9, 12, 119, 170)],
+    ),
+    'gem': (
+        (98, 1113, 299, 1406),
+        [5, 18, 30, 43, 51, 57, 65, 70, 76, 90, 100, 114, 125, 131, 137, 143, 149, 158, 169, 177, 184, 195],
+        [5, 16, 24, 32, 42, 54, 65, 77, 90, 104, 118, 132, 147, 162, 177, 191, 207, 217, 226, 237, 248, 260, 271, 285],
+        [],
+    ),
+    'draw': (
+        (405, 1120, 669, 1404),
+        centers(264, 28), centers(284, 31),
+        [(5, 25, 52, 238)],
+    ),
+}
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    medal = crops('relics_b_medal.png')
-    try:
-        period = float(np.median([snap_codex.snap(p, 12, square=True, min_hole=40)[1][0] for p in medal]))
-    finally:
-        for p in medal:
-            os.remove(p)
-    gold = crops('relics_c_gold.png')
-    try:
-        for k, p in zip(IDS, gold):
-            g = np.asarray(Image.open(p).convert('RGB')).astype(float).mean(2)
-            px, phx = snap_codex.grid(np.abs(np.diff(g, axis=1)).sum(0), period, 0.02)
-            py, phy = snap_codex.grid(np.abs(np.diff(g, axis=0)).sum(1), period, 0.02)
-            cells, _ = snap_codex.snap(p, fixed=(px, phx, py, phy), min_hole=40, raw=True)   # 원본 그대로(2026-10-05)
-            h, w = cells.shape[:2]
-            assert h <= N and w <= N, (k, w, h)
-            out = np.zeros((N, N, 4), np.uint8)
-            out[(N - h) // 2:(N - h) // 2 + h, (N - w) // 2:(N - w) // 2 + w] = cells
-            Image.fromarray(out).save(os.path.join(OUT, k + '.png'))
-            print(k, w, 'x', h)
-    finally:
-        for p in gold:
-            os.remove(p)
+    with Image.open(HERE / 'raw/relics_heirlooms.png') as source:
+        sheet = source.convert('RGB')
+    for name, (rect, xs, ys, pins) in GRID.items():
+        # 고리 · 동전 구멍만 비우고 돌의 흰 반짝임은 남긴다.
+        hole = 1 if name in ('lucky_coin', 'clock', 'watering_can', 'chime') else 40
+        cells = extract(sheet, rect, xs, ys, pins, hole)
+        if name == 'gem':
+            path = RES / 'Items/gem.png'
+            image = Image.fromarray(cells.repeat(2, 0).repeat(2, 1))
+        elif name == 'draw':
+            path = RES / 'Quests/draw.png'
+            image = Image.fromarray(cells)
+        else:
+            path = RES / 'Relics' / (name + '.png')
+            image = Image.new('RGBA', (26, 26))
+            image.paste(Image.fromarray(cells), ((26 - len(xs)) // 2, (26 - len(ys)) // 2))
+        image.save(path)
+        print(path.name, image.size, image.getbbox())
 
 
 if __name__ == '__main__':
