@@ -31,6 +31,7 @@ namespace ZooTycoon.World
         private Func<Vector2, Vector2> m_framing;
         private Rect m_bounds;
         private Vector2 m_velocity;
+        private Vector2 m_focus;
         private bool m_following = true;
         private float m_size;
         private float m_sizeVelocity;
@@ -85,7 +86,7 @@ namespace ZooTycoon.World
         {
             if (!m_wide)
             {
-                Apply(Clamp((Vector2)transform.position + delta));
+                Apply(Clamp(m_focus + delta));
             }
         }
 
@@ -104,7 +105,7 @@ namespace ZooTycoon.World
 
             if (m_wide)
             {
-                Apply(Vector2.SmoothDamp(transform.position, m_bounds.center, ref m_velocity, m_spotSeconds, Mathf.Infinity, Time.unscaledDeltaTime));
+                Apply(Vector2.SmoothDamp(m_focus, m_bounds.center, ref m_velocity, m_spotSeconds, Mathf.Infinity, Time.unscaledDeltaTime));
                 return;
             }
 
@@ -114,13 +115,16 @@ namespace ZooTycoon.World
             }
 
             Vector2 focus = spot ? m_spot() : (Vector2)m_target.position;
-            Vector2 next = Vector2.SmoothDamp(transform.position, Clamp(Frame(focus)), ref m_velocity, spot ? m_spotSeconds : m_followSeconds, Mathf.Infinity, spot ? Time.unscaledDeltaTime : Time.deltaTime);
+            Vector2 next = Vector2.SmoothDamp(m_focus, Clamp(Frame(focus)), ref m_velocity, spot ? m_spotSeconds : m_followSeconds, Mathf.Infinity, spot ? Time.unscaledDeltaTime : Time.deltaTime);
             Apply(next);
         }
 
         private void Apply(Vector2 focus)
         {
-            transform.position = new Vector3(focus.x, focus.y, k_Depth);
+            // 추적은 소수 좌표로 계속하고, 그릴 때만 화면의 한 픽셀에 맞춰 이름표 획이 떨리지 않게 한다.
+            m_focus = focus;
+            float step = 2f * m_camera.orthographicSize / Mathf.Max(1, m_camera.pixelHeight);
+            transform.position = new Vector3(Mathf.Round(focus.x / step) * step, Mathf.Round(focus.y / step) * step, k_Depth);
         }
 
         // 따라가는 것을 버튼 줄이 덮지 않는 폭의 가운데에 둔다(카메라를 버튼 줄 반 폭만큼 오른쪽으로)

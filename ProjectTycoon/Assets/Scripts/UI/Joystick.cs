@@ -2,24 +2,28 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace ZooTycoon.UI
 {
     // 설계 09: 플로팅 조이스틱. 이 영역(투명 이미지)을 누른 곳에 받침이 옮겨 오고, 손잡이는 반지름 안에서 손가락을 따라간다.
-    // 쉬는 동안은 제자리에 흐리게 보인다. 값은 길이 0~1(뗄 때 0).
+    // 쉬는 동안은 제자리에 흐리게 보인다. 값은 3px 밖에서 길이 1, 놓으면 0.
     // PC: 누르지 않는 동안 WASD · 방향키도 같은 값으로 보낸다(손잡이가 그쪽으로 기운다)
-    public sealed class Joystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    public sealed class Joystick : MonoBehaviour, IPointerDownHandler, IInitializePotentialDragHandler, IDragHandler, IPointerUpHandler
     {
-        [SerializeField] private RectTransform m_base;
-        [SerializeField] private RectTransform m_knob;
-        [SerializeField] private CanvasGroup m_group;
+        [SerializeField] private Image m_baseImage;
+        [SerializeField] private Image m_knobImage;
+        [SerializeField] private Sprite m_idleBase;
         [Tooltip("손잡이가 받침 가운데에서 움직이는 최대 거리(캔버스 px)")]
         [SerializeField] private float m_radius = 96f;
-        [Tooltip("쉬는 동안 받침 투명도")]
+        [Tooltip("쉬는 동안 손잡이의 불투명도")]
         [SerializeField] private float m_idleAlpha = 0.45f;
 
         private RectTransform m_area;
         private Vector2 m_rest;
+        private const float k_DeadZone = 3f;
+        private const float k_Travel = 0.5f;
+        private int m_pointerId;
         private bool m_pressed;
         private Vector2 m_keys;
 
@@ -28,28 +32,72 @@ namespace ZooTycoon.UI
         private void Awake()
         {
             m_area = (RectTransform)transform;
-            m_rest = m_base.anchoredPosition;
-            m_group.alpha = m_idleAlpha;
+            m_rest = m_baseImage.rectTransform.anchoredPosition;
+            SetIdle(true);
+        }
+
+        private void SetIdle(bool idle)
+        {
+            // 받침은 대기 중에도 테두리가 보이도록 안쪽만 흐린 그림으로 바꾼다.
+            m_baseImage.overrideSprite = idle ? m_idleBase : null;
+            m_knobImage.color = new Color(1f, 1f, 1f, idle ? m_idleAlpha : 1f);
+        }
+
+        public void OnInitializePotentialDrag(PointerEventData eventData)
+        {
+            eventData.useDragThreshold = false;
         }
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (m_pressed)
+            {
+                return;
+            }
+
+            m_pointerId = eventData.pointerId;
             m_pressed = true;
-            m_base.anchoredPosition = Local(eventData);
-            m_group.alpha = 1f;
+            m_baseImage.rectTransform.anchoredPosition = Local(eventData);
+            SetIdle(false);
             OnDrag(eventData);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            Vector2 offset = Vector2.ClampMagnitude(Local(eventData) - m_base.anchoredPosition, m_radius);
-            m_knob.anchoredPosition = offset;
-            OnMoved(offset / m_radius);
+            if (!m_pressed || eventData.pointerId != m_pointerId)
+            {
+                return;
+            }
+
+            // 짧게 밀어도 바로 걷고, 길게 밀면 받침도 따라와서 되돌리기 쉽다.
+            Vector2 finger = Local(eventData);
+            float reach = m_radius * k_Travel;
+            Vector2 offset = Vector2.ClampMagnitude(finger - m_baseImage.rectTransform.anchoredPosition, reach);
+            m_baseImage.rectTransform.anchoredPosition = finger - offset;
+            Vector2 move = offset.sqrMagnitude > k_DeadZone * k_DeadZone ? offset.normalized : Vector2.zero;
+            m_knobImage.rectTransform.anchoredPosition = move * m_radius;
+            OnMoved(move);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
+            if (m_pressed && eventData.pointerId == m_pointerId)
+            {
+                Release();
+            }
+        }
+
+        private void OnDisable()
+        {
             Release();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                Release();
+            }
         }
 
         // 누른 채 앱이 포커스를 잃으면 떼는 신호가 오지 않아 웜뱃이 계속 걷는다. 포커스를 잃을 때도 뗀다
@@ -63,11 +111,16 @@ namespace ZooTycoon.UI
 
         private void Release()
         {
+            if (!m_pressed && m_keys == Vector2.zero)
+            {
+                return;
+            }
+
             m_pressed = false;
             m_keys = Vector2.zero;
-            m_base.anchoredPosition = m_rest;
-            m_knob.anchoredPosition = Vector2.zero;
-            m_group.alpha = m_idleAlpha;
+            m_baseImage.rectTransform.anchoredPosition = m_rest;
+            m_knobImage.rectTransform.anchoredPosition = Vector2.zero;
+            SetIdle(true);
             OnMoved(Vector2.zero);
         }
 
@@ -91,8 +144,8 @@ namespace ZooTycoon.UI
             }
 
             m_keys = keys;
-            m_knob.anchoredPosition = keys * m_radius;
-            m_group.alpha = keys == Vector2.zero ? m_idleAlpha : 1f;
+            m_knobImage.rectTransform.anchoredPosition = keys * m_radius;
+            SetIdle(keys == Vector2.zero);
             OnMoved(keys);
         }
 

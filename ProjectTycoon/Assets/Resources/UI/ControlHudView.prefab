@@ -286,9 +286,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6aa5cf42f54ae444f82075d37fdad55f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ZooTycoon.UI::ZooTycoon.UI.Joystick
-  m_base: {fileID: 3968451528053546259}
-  m_knob: {fileID: 3032281130103166602}
-  m_group: {fileID: 1822625943758899152}
+  m_baseImage: {fileID: 3772718066630927562}
+  m_knobImage: {fileID: 805291548541169804}
+  m_idleBase: {fileID: 21300000, guid: f7a5b8622d794acb904cc6d562d94814, type: 3}
   m_radius: 96
   m_idleAlpha: 0.45
 --- !u!1 &3798016117406555999
@@ -564,7 +564,6 @@ GameObject:
   - component: {fileID: 3968451528053546259}
   - component: {fileID: 5180029486909199297}
   - component: {fileID: 3772718066630927562}
-  - component: {fileID: 1822625943758899152}
   m_Layer: 0
   m_Name: Base
   m_TagString: Untagged
@@ -630,18 +629,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!225 &1822625943758899152
-CanvasGroup:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7572639326249809460}
-  m_Enabled: 1
-  m_Alpha: 1
-  m_Interactable: 1
-  m_BlocksRaycasts: 0
-  m_IgnoreParentGroups: 0
 --- !u!1001 &2334556306183479959
 PrefabInstance:
   m_ObjectHideFlags: 0
