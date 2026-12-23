@@ -30,6 +30,7 @@ namespace ZooTycoon.UI
             m_topBar = topBar;
             m_mailbox = mailbox;
             m_tables = tables;
+            m_view.Dismissed += View_Dismissed;
             m_view.Confirmed += View_Confirmed;
             m_topBar.MailClicked += TopBar_MailClicked;
             m_subscriptions = new[]
@@ -43,6 +44,7 @@ namespace ZooTycoon.UI
 
         public void Dispose()
         {
+            m_view.Dismissed -= View_Dismissed;
             m_view.Confirmed -= View_Confirmed;
             m_topBar.MailClicked -= TopBar_MailClicked;
 
@@ -63,34 +65,26 @@ namespace ZooTycoon.UI
         {
             Letter letter = m_mailbox.Unread.FirstOrDefault() ?? m_mailbox.Letters.LastOrDefault();
 
-            if (letter != null && !m_view.IsOpen)
+            if (letter != null && m_showing == null && !m_view.IsOpen)
             {
                 Show(letter);
             }
         }
 
-        // 확인: 읽은 편지로(동봉을 받는다). 안 읽은 편지가 더 있으면 이어서
         private void View_Confirmed()
         {
             Letter letter = m_showing;
+            if (letter == null) return;
+
+            View_Dismissed();
+            m_mailbox.TryRead(letter);
+        }
+
+        private void View_Dismissed()
+        {
             m_showing = null;
-
-            if (letter != null)
-            {
-                m_mailbox.TryRead(letter);
-            }
-
-            // 안 읽은 편지가 더 있으면 닫지 않고 이어서(닫히는 동안은 Open이 무시된다)
-            Letter next = m_mailbox.Unread.FirstOrDefault();
-
-            if (next != null)
-            {
-                Show(next);
-            }
-            else
-            {
-                m_view.Close();
-            }
+            m_view.Close();
+            RefreshTile();
         }
 
         private void Show(Letter letter)
@@ -101,17 +95,27 @@ namespace ZooTycoon.UI
             LetterTable row = letter.Row;
             // 점원 편지: 보낸 이는 점원 이름, 글에는 이름 · 사물 이름(kind_<사물>)
             Clerk clerk = letter.Clerk;
-            // ponytail: 동봉은 글 한 줄("코인 100 · 밀 3"). 아이콘 칸은 도장 그림과 함께 아트방 그림이 오면
-            List<string> gifts = new List<string>();
+            List<InfoTile.Data> gifts = new List<InfoTile.Data>();
+            InfoTile.State state = read ? InfoTile.State.Done : InfoTile.State.Normal;
 
             if (row.Coins > 0d)
             {
-                gifts.Add(m_tables.Format("letter_gift_coins", BigNumberFormatter.Format(row.Coins)));
+                gifts.Add(new InfoTile.Data
+                {
+                    FixedIcon = m_topBar.Quest.CoinIcon,
+                    Value = BigNumberFormatter.Format(row.Coins),
+                    State = state,
+                });
             }
 
             if (row.Item != null && row.ItemCount > 0)
             {
-                gifts.Add(m_tables.Format("letter_gift_item", m_tables.Get<ItemTable>(row.Item).Name, row.ItemCount));
+                gifts.Add(new InfoTile.Data
+                {
+                    Icon = m_tables.Get<ItemTable>(row.Item).Icon,
+                    Value = row.ItemCount.ToString(),
+                    State = state,
+                });
             }
 
             m_view.Show(new FishingNewsView.Data
@@ -121,10 +125,9 @@ namespace ZooTycoon.UI
                 Picture = k_StampDir + (clerk != null ? k_StampRing : row.From),
                 Overlay = clerk?.Look.IdleSheet ?? clerk?.Look.Sprite,
                 Line = string.Join("\n", row.Lines.Select(id => clerk != null ? m_tables.Format(id, clerk.Name, m_tables.Text("kind_" + clerk.Thing.Table.Id)) : m_tables.Text(id))),
-                BoxLabel = string.Empty,
-                Rewards = new List<InfoTile.Data>(),
-                Extra = gifts.Count > 0 && !read ? m_tables.Text("letter_box") + " " + string.Join(" · ", gifts) : null,
-                Button = m_tables.Text("letter_button"),
+                BoxLabel = gifts.Count > 0 ? m_tables.Text(read ? "quest_done" : "letter_box") : null,
+                Rewards = gifts,
+                Button = m_tables.Text(gifts.Count > 0 && !read ? "mission_claim" : "letter_button"),
             });
             m_view.Open(k_OpenDelay);
         }

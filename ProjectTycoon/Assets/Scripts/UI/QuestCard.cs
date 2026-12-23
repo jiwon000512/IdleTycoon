@@ -115,7 +115,9 @@ namespace ZooTycoon.UI
         private Action m_pending;
         private RectTransform[] m_coins;
 
+        public Sprite CoinIcon => m_rewardCoin.sprite;
         public event Action Clicked;
+        public event Action VisibilityChanged;
 
         private RectTransform Rect => (RectTransform)transform;
 
@@ -302,6 +304,7 @@ namespace ZooTycoon.UI
                 {
                     Track();
                 }
+                VisibilityChanged?.Invoke();
             }
         }
 

@@ -21,6 +21,7 @@ namespace ZooTycoon.UI
         public sealed class Data
         {
             public string Icon;
+            public Sprite FixedIcon;
             public string Value;
             public string Caption;
             public State State;
@@ -81,7 +82,7 @@ namespace ZooTycoon.UI
 
                 if (shown)
                 {
-                    tile.Show(Find(icons, items[i].Icon), items[i]);
+                    tile.Show(items[i].FixedIcon ?? Find(icons, items[i].Icon), items[i]);
                 }
             }
         }

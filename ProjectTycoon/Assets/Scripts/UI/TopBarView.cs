@@ -129,6 +129,7 @@ namespace ZooTycoon.UI
             }
             m_spentRest = ((RectTransform)m_spent.transform).anchoredPosition;
             m_pillTop = ((RectTransform)m_blessing.transform).anchoredPosition.y;
+            m_quest.VisibilityChanged += Stack;
             m_merchantHere = m_merchantIcon.sprite;
         }
 
@@ -385,6 +386,12 @@ namespace ZooTycoon.UI
             {
                 RectTransform card = (RectTransform)m_evaluation.transform;
                 LayoutRebuilder.ForceRebuildLayoutImmediate(card);
+                y = Mathf.Min(y, card.anchoredPosition.y - card.rect.height - k_Gap);
+            }
+            else if (m_quest.gameObject.activeSelf && (m_blessing.gameObject.activeSelf || m_wave.gameObject.activeSelf))
+            {
+                // 긴 축복 이름과 남은 시간이 가운데 할 일 카드 뒤에 숨지 않도록 아래로 내린다.
+                RectTransform card = (RectTransform)m_quest.transform;
                 y = Mathf.Min(y, card.anchoredPosition.y - card.rect.height - k_Gap);
             }
 

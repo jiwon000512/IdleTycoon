@@ -36,6 +36,7 @@ namespace ZooTycoon.UI
         [SerializeField] private GameObject m_root;
         [SerializeField] private CanvasGroup m_rootGroup;
         [SerializeField] private Button m_dim;
+        [SerializeField] private Button m_close;
         [SerializeField] private RectTransform m_news;
         [SerializeField] private TextMeshProUGUI m_masthead;
         [SerializeField] private TextMeshProUGUI m_title;
@@ -51,13 +52,15 @@ namespace ZooTycoon.UI
         private Vector2 m_rest;
         private Coroutine m_fx;
 
+        public event Action Dismissed;
         public event Action Confirmed;
 
         public bool IsOpen => m_root.activeSelf;
 
         private void Awake()
         {
-            m_dim.onClick.AddListener(() => Confirmed?.Invoke());
+            m_dim.onClick.AddListener(() => Dismissed?.Invoke());
+            m_close.onClick.AddListener(() => Dismissed?.Invoke());
             m_button.onClick.AddListener(() => Confirmed?.Invoke());
             m_rest = m_news.anchoredPosition;
             m_root.SetActive(false);
