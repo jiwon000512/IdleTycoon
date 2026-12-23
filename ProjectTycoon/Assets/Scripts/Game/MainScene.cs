@@ -113,6 +113,10 @@ namespace ZooTycoon.Game
             m_editPresenter.Panned += world.Pan;
             m_editPresenter.HeldChanged += world.SetHeld;
 
+#if UNITY_STANDALONE
+            DesktopView desktop = ui.Open<DesktopView>();
+            desktop.Bind(game.Tables, m_hudView, editView, clerkView, inventoryView, topBarView, game.Save);
+#endif
             world.Initialize(game.Tables, game.Mall, game.Bus);
             game.PublishPendingOffline();
 #if UNITY_EDITOR

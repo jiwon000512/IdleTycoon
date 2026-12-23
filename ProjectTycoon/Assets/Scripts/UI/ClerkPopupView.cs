@@ -406,6 +406,12 @@ namespace ZooTycoon.UI
             m_askHint.text = hint;
         }
 
+        internal void Back()
+        {
+            if (m_ask.activeSelf) m_askCancel.onClick.Invoke();
+            else m_dim.onClick.Invoke();
+        }
+
         public void HideAsk()
         {
             if (m_askOpen)

@@ -137,6 +137,7 @@ namespace ZooTycoon.Tests
 
         // UI 규칙 1장 10(2026-09-30): UI 글자는 굵은 11(44)과 보통 9(36) 두 벌뿐이다. 새 UI 프리팹도 여기서 걸린다
         // 예외는 곳 이름 띠 하나: 굵은 11의 2배(88, 2026-10-06 사용자 시안 B)
+        [TestCase("DesktopView", "m_pause,m_hints,m_key,m_menu,m_resume,m_display,m_quit,m_title,m_controls,m_move")]
         [TestCase("EditModeView", "m_warning,m_reason,m_keep,m_keepText,m_store,m_storeText")]
         [TestCase("FishingNewsView", "m_close,m_dim,m_button")]
         [TestCase("LocationView", "m_band,m_mark,m_name")]
@@ -147,6 +148,20 @@ namespace ZooTycoon.Tests
             foreach (string field in fields.Split(','))
             {
                 Assert.That(target.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
+            }
+        }
+
+        [Test]
+        public void Desktop_ModalCloseTargetsExist()
+        {
+            string[] popups = { "ClerkPopup", "Evaluation", "FishingNews", "Inventory", "Mission", "Offline",
+                "RelicCart", "RelicDrawResult", "Relic", "Statue", "Story", "ObjectSheet" };
+            foreach (string name in popups)
+            {
+                GameObject view = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Resources/UI/{name}View.prefab");
+                Transform dim = view.transform.Find(name == "ObjectSheet" ? "Dim" : "Popup/Dim");
+                Assert.That(dim, Is.Not.Null, name);
+                Assert.That(dim.GetComponent("Button"), Is.Not.Null, name);
             }
         }
 

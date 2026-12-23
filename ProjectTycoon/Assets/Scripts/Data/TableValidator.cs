@@ -686,6 +686,8 @@ namespace ZooTycoon.Data
                 "s_walk", "s_cast", "s_done_hint", "s_exit", "s_first", "s_left",
                 "s_right", "s_retry", "s_wait_harvest", "s_wait_serve", "s_wait_walk", "s_wait_cast",
                 "s_just", "s_guest", "s_shelf", "s_album", "s_pocket",
+                "pc_pause", "pc_resume", "pc_quit", "pc_full", "pc_window",
+                "pc_menu", "pc_move", "pc_action", "pc_controls",
             }, errors);
 
             foreach (StringTable row in tables.GetAll<StringTable>())

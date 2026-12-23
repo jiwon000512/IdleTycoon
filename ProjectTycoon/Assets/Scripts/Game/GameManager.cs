@@ -120,7 +120,7 @@ namespace ZooTycoon.Game
         // 손님 동선 설계 v0.2: 가게 시뮬은 매 프레임(손님 행동 트리·조이스틱 웜뱃이 멈칫하지 않게). 설계 11: 빵집과 광장을 함께
         private void Update()
         {
-            if (Mall == null)
+            if (Mall == null || Time.timeScale == 0f)
             {
                 return;
             }

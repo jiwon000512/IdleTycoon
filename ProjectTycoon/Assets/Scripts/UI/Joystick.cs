@@ -134,9 +134,7 @@ namespace ZooTycoon.UI
                 return;
             }
 
-            Vector2 keys = new Vector2(
-                Axis(keyboard.dKey, keyboard.rightArrowKey) - Axis(keyboard.aKey, keyboard.leftArrowKey),
-                Axis(keyboard.wKey, keyboard.upArrowKey) - Axis(keyboard.sKey, keyboard.downArrowKey)).normalized;
+            Vector2 keys = Direction(keyboard);
 
             if (keys == m_keys)
             {
@@ -147,6 +145,13 @@ namespace ZooTycoon.UI
             m_knobImage.rectTransform.anchoredPosition = keys * m_radius;
             SetIdle(keys == Vector2.zero);
             OnMoved(keys);
+        }
+
+        internal static Vector2 Direction(Keyboard keyboard)
+        {
+            return new Vector2(
+                Axis(keyboard.dKey, keyboard.rightArrowKey) - Axis(keyboard.aKey, keyboard.leftArrowKey),
+                Axis(keyboard.wKey, keyboard.upArrowKey) - Axis(keyboard.sKey, keyboard.downArrowKey)).normalized;
         }
 
         private static float Axis(UnityEngine.InputSystem.Controls.KeyControl key, UnityEngine.InputSystem.Controls.KeyControl arrow)

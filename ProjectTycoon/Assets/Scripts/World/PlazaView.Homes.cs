@@ -182,6 +182,8 @@ namespace ZooTycoon.World
                 m_root = new GameObject(area.Id).transform;
                 m_root.SetParent(art.transform.parent, false);
                 m_root.position = origin;
+                // 가로 화면에서 골목과 방의 가장자리를 넘는 부분에도 광장의 흙 벽을 이어 그린다.
+                Instantiate(prefab.transform.Find("Backdrop"), m_root, false);
                 BurrowShape.Result shape = area.Ground;
                 float unit = BurrowShape.k_PixelsPerUnit;
                 float x = shape.OriginX / unit;

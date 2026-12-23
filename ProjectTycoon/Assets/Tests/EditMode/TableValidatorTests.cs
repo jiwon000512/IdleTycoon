@@ -14,7 +14,7 @@ namespace ZooTycoon.Tests
     {
         [TestCase("VillageTable", 5)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 79)]
+        [TestCase("StringTable", 80)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]

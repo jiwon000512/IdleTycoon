@@ -110,6 +110,7 @@ namespace ZooTycoon.UI
         public bool SpentVisible => m_spentLeft > 0f;
         public QuestCard Quest => m_quest;
         // 설계 63: 메뉴 줄에 넣을 편지 단추
+        internal Button MailShortcut => m_mailButton;
         public RectTransform MailButton => (RectTransform)m_mail.transform;
         public event Action MailClicked;
 

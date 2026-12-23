@@ -120,6 +120,7 @@ namespace ZooTycoon.UI
 
         public bool IsOpen => m_root.activeSelf;
         public bool IsInfoOpen => m_info.activeSelf;
+        internal Button BackButton => IsInfoOpen ? m_infoDim : m_dim;
         // 설계 55: 여는 단추 = 가방 단추(오른쪽 메뉴 줄) · 머리의 가방 탭
         public RectTransform MenuButton => (RectTransform)m_openButton.transform;
         public BagTabs BagTabs => m_bagTabs;

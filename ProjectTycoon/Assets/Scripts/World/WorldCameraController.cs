@@ -44,6 +44,9 @@ namespace ZooTycoon.World
         private void Awake()
         {
             m_camera = GetComponent<Camera>();
+#if UNITY_STANDALONE
+            m_rightInset = 0.045f;
+#endif
             m_size = m_camera.orthographicSize;
         }
 
@@ -64,6 +67,12 @@ namespace ZooTycoon.World
             m_target = target;
             m_framing = framing;
             m_bounds = bounds;
+#if UNITY_STANDALONE
+            // 작은 굴과 주거 골목은 가까이 본다. 1080p에서 도트 한 칸을 4px 또는 3px로 그린다.
+            m_size = bounds.width <= 10f ? 3.375f : 4.5f;
+            m_camera.orthographicSize = m_size;
+            m_sizeVelocity = 0f;
+#endif
             m_spotLeft = 0f;
             Apply(Clamp(Frame(target.position)));
         }
@@ -100,7 +109,12 @@ namespace ZooTycoon.World
         {
             m_spotLeft = m_spotLeft > 0f && !m_spotCancel() ? m_spotLeft - Time.unscaledDeltaTime : 0f;
             bool spot = m_spotLeft > 0f;
-            m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, spot ? m_size / m_spotZoomNow : m_wide ? m_size * k_WideZoom : m_size, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
+            float wideSize = m_size * k_WideZoom;
+#if UNITY_STANDALONE
+            wideSize = Mathf.Max(wideSize, m_bounds.height * 0.5f, m_bounds.width * 0.5f / m_camera.aspect);
+#endif
+            float goal = spot ? m_size / m_spotZoomNow : m_wide ? wideSize : m_size;
+            m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, goal, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
                 Time.unscaledDeltaTime);
 
             if (m_wide)

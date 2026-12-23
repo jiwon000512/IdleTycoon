@@ -37,6 +37,9 @@ namespace ZooTycoon.UI
         private Color m_costInk;
         private PointerEventData m_press;
         private int m_pointerId;
+        private bool m_keyHeld;
+        private bool m_desktop;
+        public bool Editing { get; private set; }
 
         public event Action<System.Numerics.Vector2> JoystickMoved;
         public event Action InteractClicked;
@@ -62,7 +65,7 @@ namespace ZooTycoon.UI
             }
 
             ReleaseLostPointer();
-            if (m_press != null || !m_interactButton.IsInteractable())
+            if (m_keyHeld || m_press != null || !m_interactButton.IsInteractable())
             {
                 data.eligibleForClick = false;
                 return;
@@ -79,7 +82,7 @@ namespace ZooTycoon.UI
 
         private void InteractButton_PointerUp(PointerEventData data)
         {
-            if (data.pointerId == m_pointerId && data.button == PointerEventData.InputButton.Left)
+            if (m_press != null && data.pointerId == m_pointerId && data.button == PointerEventData.InputButton.Left)
             {
                 ReleaseInteract();
             }
@@ -96,18 +99,25 @@ namespace ZooTycoon.UI
 
         private void ReleaseInteract()
         {
-            if (m_press != null)
+            if (m_press != null || m_keyHeld)
             {
+                m_keyHeld = false;
                 m_press = null;
                 InteractReleased?.Invoke();
             }
+        }
+
+        internal void CancelAction()
+        {
+            if (m_press != null) m_press.eligibleForClick = false;
+            ReleaseInteract();
         }
 
         private void OnApplicationFocus(bool focused)
         {
             if (!focused)
             {
-                ReleaseInteract();
+                CancelAction();
             }
         }
 
@@ -117,6 +127,43 @@ namespace ZooTycoon.UI
         }
 
         // 설계 54: 길잡이가 닿으면 행동 단추를 세 번 톡톡(메뉴 단추 가리키기와 같다). 숨쉬기 부모와 다른 Rect라 배율이 곱해질 뿐 겹치지 않는다
+        internal void UseDesktop(RectTransform key)
+        {
+            m_desktop = true;
+            m_joystick.gameObject.SetActive(false);
+            m_interactBreath.anchorMin = m_interactBreath.anchorMax = Vector2.right;
+            m_interactBreath.anchoredPosition = new Vector2(-208f, 208f);
+            key.SetParent(m_interactBreath, false);
+        }
+
+        internal void Move(Vector2 direction)
+        {
+            Joystick_Moved(direction);
+        }
+
+        // 클릭과 동일하게 먼저 낚싯줄을 잡아 보고, 일반 행동은 키를 누른 순간 한 번만 보낸다.
+        internal void ActionKey(bool down, bool held)
+        {
+            if (m_keyHeld && !held)
+            {
+                ReleaseInteract();
+            }
+            if (!down || Editing || m_press != null || m_keyHeld || !m_interactButton.IsInteractable())
+            {
+                return;
+            }
+
+            if (InteractPressed?.Invoke() == true)
+            {
+                m_keyHeld = true;
+                if (!held) ReleaseInteract();
+            }
+            else
+            {
+                InteractButton_Clicked();
+            }
+        }
+
         public void PointInteract()
         {
             StartCoroutine(UiFx.Point((RectTransform)m_interactButton.transform));
@@ -127,10 +174,11 @@ namespace ZooTycoon.UI
         {
             if (editing)
             {
-                ReleaseInteract();
+                CancelAction();
             }
 
-            m_joystick.gameObject.SetActive(!editing);
+            Editing = editing;
+            m_joystick.gameObject.SetActive(!editing && !m_desktop);
             m_interactBreath.gameObject.SetActive(!editing);
         }
 

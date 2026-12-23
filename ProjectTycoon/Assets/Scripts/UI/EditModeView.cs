@@ -124,7 +124,8 @@ namespace ZooTycoon.UI
         public void SetEditing(bool editing)
         {
             if (!editing) ReleasePointer();
-            if (editing != m_panel.activeSelf)
+            // 닫는 동안에도 패널은 보이므로 실제 편집 상태(드래그 영역)까지 확인한다.
+            if (editing != m_panel.activeSelf || (editing && !m_dragArea.gameObject.activeSelf))
             {
                 if (m_panelFx != null)
                 {
@@ -173,6 +174,22 @@ namespace ZooTycoon.UI
             m_storeText.text = store;
             m_warning.SetActive(true);
             transform.SetAsLastSibling();
+        }
+
+        internal void FitDesktop()
+        {
+            // 편집 카드가 화면 왼쪽 끝으로 밀리지 않게 작업대만 가운데에 모은다.
+            m_panelRect.anchorMin = m_panelRect.anchorMax = new Vector2(0.5f, 0f);
+            m_panelRect.sizeDelta = new Vector2(1080f, m_panelRect.sizeDelta.y);
+        }
+
+        internal void Back()
+        {
+            if (!m_pointer.HasValue)
+            {
+                if (m_warning.activeSelf) m_keep.onClick.Invoke();
+                else m_doneButton.onClick.Invoke();
+            }
         }
 
         public void HideWarning()

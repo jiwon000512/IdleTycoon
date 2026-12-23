@@ -12,7 +12,12 @@ namespace ZooTycoon.UI
     // 설계 62 · 63: 편지가 오면 봉투가 오른쪽 메뉴 줄 편지 단추로 날아오고, 안 읽은 동안 단추 뒤 빛 테 + 10초마다 톡(우체통 사물은 설계 63에서 지움)
     public sealed class LetterPresenter : IDisposable
     {
+#if UNITY_STANDALONE
+        // 편지를 단축키와 같은 프레임에 열어 바로 누른 Esc도 닫기로 받는다.
+        private const float k_OpenDelay = 0f;
+#else
         private const float k_OpenDelay = 0.4f;
+#endif
         // 도장 그림 Sprites/Letters/<from>. 점원 편지는 빈 테(stamp_ring) 위에 그 점원 대기 첫 칸
         private const string k_StampDir = "Sprites/Letters/";
         private const string k_StampRing = "stamp_ring";

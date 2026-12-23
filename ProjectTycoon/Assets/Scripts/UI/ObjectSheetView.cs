@@ -103,6 +103,10 @@ namespace ZooTycoon.UI
 
         private void Awake()
         {
+#if UNITY_STANDALONE
+            m_panel.anchorMin = m_panel.anchorMax = new Vector2(0.5f, 0f);
+            m_panel.sizeDelta = new Vector2(1080f, m_panel.sizeDelta.y);
+#endif
             m_dim.onClick.AddListener(() => CloseRequested?.Invoke());
             m_closeButton.onClick.AddListener(() => CloseRequested?.Invoke());
             m_chipTemplate.gameObject.SetActive(false);
