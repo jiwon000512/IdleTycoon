@@ -20,6 +20,65 @@ namespace ZooTycoon.Tests
         }
 
         [Test]
+        public void Neighborhood_LaneSpritesLoadWithPixelSettings()
+        {
+            foreach (string id in new[] { "Neighborhood/meadow_home", "Neighborhood/hill_home",
+                         "Neighborhood/pine", "Riverside/iris", "Decor/fountain_stone_0",
+                         "Decor/fountain_stone_1", "Decor/fountain_stone_2", "Decor/fountain_stone_3" })
+            {
+                Sprite sprite = Resources.Load<Sprite>("Sprites/" + id);
+                Assert.That(sprite, Is.Not.Null, id);
+                Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point), id);
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(80f), id);
+            }
+        }
+
+        [Test]
+        public void Plaza_RuneFitsStatueAndDeliveryArtUsesWorldPixels()
+        {
+            Sprite statue = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/World/Plaza/statue.png");
+            Sprite rune = Resources.Load<Sprite>("Sprites/Relics/statue_rune");
+            Assert.That(rune, Is.Not.Null);
+            Assert.That(rune.rect.size, Is.EqualTo(statue.rect.size));
+            Assert.That(rune.pivot, Is.EqualTo(statue.pivot));
+            foreach (string name in new[] { "Relics/statue_rune", "Interiors/cart", "Interiors/cart_back", "Interiors/cart_load" })
+            {
+                Sprite sprite = Resources.Load<Sprite>("Sprites/" + name);
+                Assert.That(sprite, Is.Not.Null, name);
+                Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point), name);
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(statue.pixelsPerUnit), name);
+                Assert.That(sprite.pivot.y, Is.Zero, name);
+            }
+        }
+
+        [Test]
+        public void Fishing_ReleaseAndReelHaveMatchingButtonSizes()
+        {
+            Sprite reel = Resources.Load<Sprite>("Sprites/Actions/reel");
+            Sprite release = Resources.Load<Sprite>("Sprites/Actions/release");
+            Assert.That(release, Is.Not.Null);
+            Assert.That(release, Is.Not.SameAs(reel));
+            Assert.That(release.pixelsPerUnit, Is.EqualTo(reel.pixelsPerUnit));
+            Assert.That(release.rect.size, Is.EqualTo(reel.rect.size));
+            Assert.That(release.texture.filterMode, Is.EqualTo(FilterMode.Point));
+        }
+
+        [TestCase("World/Fishing/seat", "Riverside/seat_preview")]
+        [TestCase("UI/joystick_base", "Controls/joystick_idle")]
+        [TestCase("UI/icon_star", "Controls/star_empty")]
+        public void AlternateSprite_KeepsSizeAndPivot(string original, string alternate)
+        {
+            Sprite active = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/" + original + ".png");
+            Sprite inactive = Resources.Load<Sprite>("Sprites/" + alternate);
+            Assert.That(active, Is.Not.Null);
+            Assert.That(inactive, Is.Not.Null);
+            Assert.That(inactive.rect.size, Is.EqualTo(active.rect.size));
+            Assert.That(inactive.pivot, Is.EqualTo(active.pivot));
+            Assert.That(inactive.pixelsPerUnit, Is.EqualTo(active.pixelsPerUnit));
+            Assert.That(inactive.texture.filterMode, Is.EqualTo(FilterMode.Point));
+        }
+
+        [Test]
         public void PlazaPrefab_HasEveryResidentGift()
         {
             GameObject plaza = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Bakery/Plaza.prefab");
@@ -78,6 +137,19 @@ namespace ZooTycoon.Tests
 
         // UI 규칙 1장 10(2026-09-30): UI 글자는 굵은 11(44)과 보통 9(36) 두 벌뿐이다. 새 UI 프리팹도 여기서 걸린다
         // 예외는 곳 이름 띠 하나: 굵은 11의 2배(88, 2026-10-06 사용자 시안 B)
+        [TestCase("EditModeView", "m_warning,m_reason,m_keep,m_keepText,m_store,m_storeText")]
+        [TestCase("FishingNewsView", "m_close,m_dim,m_button")]
+        [TestCase("LocationView", "m_band,m_mark,m_name")]
+        public void GuidanceControls_AreWired(string view, string fields)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Resources/UI/{view}.prefab");
+            using SerializedObject target = new SerializedObject(prefab.GetComponent(view));
+            foreach (string field in fields.Split(','))
+            {
+                Assert.That(target.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
+            }
+        }
+
         [Test]
         public void UiPrefabs_UseOnlyTheTwoUiFonts()
         {
