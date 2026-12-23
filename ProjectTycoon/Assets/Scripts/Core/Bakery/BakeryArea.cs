@@ -310,9 +310,21 @@ namespace ZooTycoon.Core
         }
 
         // 계산대는 하나는 남아야 하고, 줄이 선 계산대는 치울 수 없다
-        protected override bool CanRemove(IPlaced thing)
+        public override StoreCheck CheckStore(IPlaced thing)
         {
-            return !(thing is CounterInteractable counter) || m_counters.Count > 1 && counter.Queue.Count == 0;
+            if (thing is CounterInteractable counter)
+            {
+                if (m_counters.Count <= 1) return StoreCheck.LastCounter;
+                if (counter.Queue.Count > 0) return StoreCheck.Busy;
+            }
+
+            StoreCheck staff = base.CheckStore(thing);
+            if (thing is ShelfInteractable shelf && shelf.Stock > 0 || thing is OvenInteractable oven && !oven.IsEmpty)
+            {
+                return staff == StoreCheck.Clerk ? StoreCheck.BreadAndClerk : StoreCheck.Bread;
+            }
+
+            return staff;
         }
 
         protected override void OnPlacementChanged()

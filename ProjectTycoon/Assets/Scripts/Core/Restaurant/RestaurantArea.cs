@@ -351,20 +351,26 @@ namespace ZooTycoon.Core
         }
 
         // 도마와 수조는 하나씩 남아야 하고, 주문이 걸린 도마 · 손님이 물고기를 잡아 둔 수조 · 손님이 잡은 탁자는 치울 수 없다
-        protected override bool CanRemove(IPlaced thing)
+        public override StoreCheck CheckStore(IPlaced thing)
         {
             switch (thing)
             {
                 case CuttingBoardInteractable board:
-                    return m_boards.Count > 1 && board.Orders.Count == 0 && board.CanPlace;
+                    if (m_boards.Count <= 1) return StoreCheck.LastBoard;
+                    if (board.Orders.Count > 0 || !board.CanPlace) return StoreCheck.Busy;
+                    break;
                 case TankInteractable tank:
-                    return m_tanks.Count > 1 && tank.Reserved == 0
-                        && !m_visitors.Any(visitor => visitor.Tank == tank && visitor.Dish == null && !visitor.Angry);
-                case DiningTableInteractable table:
-                    return !Seated(table);
-                default:
-                    return true;
+                    if (m_tanks.Count <= 1) return StoreCheck.LastTank;
+                    if (tank.Reserved > 0 || m_visitors.Any(visitor => visitor.Tank == tank && visitor.Dish == null && !visitor.Angry))
+                    {
+                        return StoreCheck.Busy;
+                    }
+                    break;
+                case DiningTableInteractable table when Seated(table):
+                    return StoreCheck.Busy;
             }
+
+            return base.CheckStore(thing);
         }
 
         protected override void OnClerkThingsChanged()

@@ -28,9 +28,9 @@ namespace ZooTycoon.Core
         // 설계 65: 사물을 놓을 수 없는 땅(광장 냇물)
         protected virtual IEnumerable<NavRect> NoPlace => Array.Empty<NavRect>();
 
-        protected virtual bool CanRemove(IPlaced thing)
+        public virtual StoreCheck CheckStore(IPlaced thing)
         {
-            return true;
+            return thing is Interactable slot && ClerkOf(slot) != null ? StoreCheck.Clerk : StoreCheck.Ok;
         }
 
         public Vector2 Snap(Vector2 p)
@@ -252,7 +252,7 @@ namespace ZooTycoon.Core
         // 보관함으로(환불 없음, 다시 놓기 무료). 상태는 버린다
         public bool TryStore(IPlaced thing)
         {
-            if (!CanRemove(thing))
+            if (CheckStore(thing).Blocked())
             {
                 return false;
             }

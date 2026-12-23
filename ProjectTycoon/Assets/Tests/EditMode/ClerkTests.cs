@@ -597,6 +597,7 @@ namespace ZooTycoon.Tests
             Assert.That(RunUntil(shop, () => clerk.Working, 10d), Is.True);
             Assert.That(Vector2.Distance(clerk.Position, clerk.WorkerSpot), Is.LessThan(0.06f));
 
+            Assert.That(shop.CheckStore(oven), Is.EqualTo(StoreCheck.Clerk).Or.EqualTo(StoreCheck.BreadAndClerk));
             Assert.That(shop.TryStore(oven), Is.True);
             Assert.That(shop.ClerkOf(oven), Is.Null);
             Assert.That(shop.Clerks.Count, Is.EqualTo(0));

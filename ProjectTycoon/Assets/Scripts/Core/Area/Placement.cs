@@ -60,6 +60,18 @@ namespace ZooTycoon.Core
         void MoveTo(Vector2 position);
     }
 
+    public enum StoreCheck
+    {
+        Ok,
+        LastCounter,
+        LastBoard,
+        LastTank,
+        Busy,
+        Bread,
+        Clerk,
+        BreadAndClerk,
+    }
+
     public enum PlacementCheck
     {
         Ok,
@@ -71,6 +83,12 @@ namespace ZooTycoon.Core
 
     public static class Placement
     {
+        public static bool Blocked(this StoreCheck check)
+        {
+            return check == StoreCheck.LastCounter || check == StoreCheck.LastBoard
+                || check == StoreCheck.LastTank || check == StoreCheck.Busy;
+        }
+
         // 편집에서 사물을 집을 때 보는 높이(그림 키). 바닥 사각형은 얕아서 몸통을 못 집는다
         private const float k_PickHeight = 1.2f;
         private const float k_PickBelow = 0.15f;

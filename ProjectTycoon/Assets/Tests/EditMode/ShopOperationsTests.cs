@@ -245,6 +245,7 @@ namespace ZooTycoon.Tests
             Fill(2);
             RestaurantVisitor order = Order();
             Until(() => order.Tank != null);
+            Assert.That(Shop.CheckStore(order.Tank), Is.EqualTo(StoreCheck.Busy));
             Assert.That(Shop.TryStore(order.Tank), Is.False);
             Assert.That(Tank.Stock, Is.EqualTo(2));
             Assert.That(State.Count(Dish.Fish), Is.Zero);

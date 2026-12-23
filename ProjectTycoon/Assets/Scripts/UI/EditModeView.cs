@@ -41,6 +41,12 @@ namespace ZooTycoon.UI
         [SerializeField] private EditCardView m_cardTemplate;
         [SerializeField] private PointerRelay m_dragArea;
         [SerializeField] private TextMeshProUGUI m_storeHint;
+        [SerializeField] private GameObject m_warning;
+        [SerializeField] private TextMeshProUGUI m_reason;
+        [SerializeField] private Button m_keep;
+        [SerializeField] private Button m_store;
+        [SerializeField] private TextMeshProUGUI m_keepText;
+        [SerializeField] private TextMeshProUGUI m_storeText;
         [SerializeField] private GameObject m_score;
         [SerializeField] private TextMeshProUGUI[] m_scoreLabels;
         [SerializeField] private TextMeshProUGUI m_doneLabel;
@@ -57,7 +63,10 @@ namespace ZooTycoon.UI
         private Coroutine m_panelFx;
 
         private bool m_editable = true;
+        private int? m_pointer;
+        public event Action DragCancelled;
 
+        public event Action<bool> StoreAnswered;
         public event Action EditClicked;
         public event Action DoneClicked;
         // 카드 종류와 패널 위 화면 가운데의 월드 점
@@ -68,11 +77,31 @@ namespace ZooTycoon.UI
 
         private void Awake()
         {
+            m_keep.onClick.AddListener(() => StoreAnswered?.Invoke(false));
+            m_store.onClick.AddListener(() => StoreAnswered?.Invoke(true));
             m_editButton.onClick.AddListener(() => EditClicked?.Invoke());
-            m_doneButton.onClick.AddListener(() => DoneClicked?.Invoke());
-            m_dragArea.PointerDown += data => WorldPointerDown?.Invoke(World(data));
-            m_dragArea.Dragged += data => WorldPointerMoved?.Invoke(World(data));
-            m_dragArea.PointerUp += data => WorldPointerUp?.Invoke(World(data), OverPanel(data));
+            m_doneButton.onClick.AddListener(() =>
+            {
+                if (!m_pointer.HasValue && !m_warning.activeSelf) DoneClicked?.Invoke();
+            });
+            m_dragArea.PointerDown += data =>
+            {
+                if (m_pointer.HasValue || m_warning.activeSelf) return;
+                // 끄는 동안 다른 손가락이 카드를 누르고 나중에 떼도 구매되지 않게 한다.
+                m_panelGroup.blocksRaycasts = false;
+                m_pointer = data.pointerId;
+                WorldPointerDown?.Invoke(World(data));
+            };
+            m_dragArea.Dragged += data =>
+            {
+                if (m_pointer == data.pointerId) WorldPointerMoved?.Invoke(World(data));
+            };
+            m_dragArea.PointerUp += data =>
+            {
+                if (m_pointer != data.pointerId) return;
+                ReleasePointer();
+                WorldPointerUp?.Invoke(World(data), OverPanel(data));
+            };
             m_cardTemplate.gameObject.SetActive(false);
             m_panelRest = m_panelRect.anchoredPosition;
             m_panelFull = m_panelRect.sizeDelta.y;
@@ -94,6 +123,7 @@ namespace ZooTycoon.UI
 
         public void SetEditing(bool editing)
         {
+            if (!editing) ReleasePointer();
             if (editing != m_panel.activeSelf)
             {
                 if (m_panelFx != null)
@@ -134,6 +164,20 @@ namespace ZooTycoon.UI
         {
             m_storeHint.text = storeHint;
             m_doneLabel.text = done;
+        }
+
+        public void ShowWarning(string reason, string keep, string store)
+        {
+            m_reason.text = reason;
+            m_keepText.text = keep;
+            m_storeText.text = store;
+            m_warning.SetActive(true);
+            transform.SetAsLastSibling();
+        }
+
+        public void HideWarning()
+        {
+            m_warning.SetActive(false);
         }
 
         public void SetStoreHint(string storeHint)
@@ -192,8 +236,24 @@ namespace ZooTycoon.UI
             return sprite;
         }
 
+        private void ReleasePointer()
+        {
+            m_pointer = null;
+            m_panelGroup.blocksRaycasts = true;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused && m_pointer.HasValue)
+            {
+                ReleasePointer();
+                DragCancelled?.Invoke();
+            }
+        }
+
         private void Card_Clicked(EditCardView card)
         {
+            if (m_pointer.HasValue || m_warning.activeSelf) return;
             Vector3[] corners = new Vector3[4];
             m_panelRect.GetWorldCorners(corners);
             float panelTop = RectTransformUtility.WorldToScreenPoint(null, corners[1]).y;

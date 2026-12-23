@@ -122,6 +122,7 @@ namespace ZooTycoon.Tests
             Assert.That(m_shop.ThingAt(to + new Vector2(0f, 0.5f)), Is.SameAs(shelf));
 
             double coins = m_state.Coins;
+            Assert.That(m_shop.CheckStore(shelf), Is.EqualTo(StoreCheck.Bread));
             Assert.That(m_shop.TryStore(shelf), Is.True);
             Assert.That(m_shop.Shelves, Is.Empty);
             Assert.That(m_shop.StoredCount("shelf"), Is.EqualTo(1));
@@ -139,6 +140,7 @@ namespace ZooTycoon.Tests
             m_state.AddCoins(10000d);
             Vector2 at = new Vector2(2.3f, -5.6f);
 
+            Assert.That(m_shop.CheckStore(m_shop.Counter), Is.EqualTo(StoreCheck.LastCounter));
             Assert.That(m_shop.TryStore(m_shop.Counter), Is.False, "마지막 계산대");
             Assert.That(m_shop.CanPlace("counter", at), Is.EqualTo(PlacementCheck.Ok));
             Assert.That(m_shop.TryBuy("counter", at), Is.True);

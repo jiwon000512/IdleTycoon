@@ -25,6 +25,9 @@ namespace ZooTycoon.UI
         private bool m_editing;
         // 끌고 있는 사물
         private IPlaced m_dragThing;
+        private IPlaced m_pending;
+        private StoreCheck m_warning;
+        private string m_hint;
         // 빈 곳을 누른 뒤 팬 기준점(월드). 누른 채 움직이지 않고 떼면 파기 시트
         private bool m_panning;
         private bool m_moved;
@@ -47,6 +50,8 @@ namespace ZooTycoon.UI
             m_mall = mall;
             m_tables = tables;
             m_originOf = originOf;
+            m_view.DragCancelled += EndDrag;
+            m_view.StoreAnswered += View_StoreAnswered;
             m_view.EditClicked += View_EditClicked;
             m_view.DoneClicked += View_DoneClicked;
             m_view.CardClicked += View_CardClicked;
@@ -65,6 +70,7 @@ namespace ZooTycoon.UI
                 bus.Subscribe<Events.StarsChanged>(_ => RefreshCards()),
                 bus.Subscribe<Events.AreaChanged>(_ =>
                 {
+                    if (m_editing) SetEditing(false);
                     RefreshCards();
                     m_view.SetEditable(Area.Editable);
                 }),
@@ -73,6 +79,8 @@ namespace ZooTycoon.UI
 
         public void Dispose()
         {
+            m_view.DragCancelled -= EndDrag;
+            m_view.StoreAnswered -= View_StoreAnswered;
             m_view.EditClicked -= View_EditClicked;
             m_view.DoneClicked -= View_DoneClicked;
             m_view.CardClicked -= View_CardClicked;
@@ -91,6 +99,9 @@ namespace ZooTycoon.UI
         private void SetEditing(bool editing)
         {
             m_editing = editing;
+            m_pending = null;
+            m_hint = null;
+            m_view.HideWarning();
             m_mall.Wombat.SetInput(Vector2.Zero);
             m_view.SetEditing(editing);
             EndDrag();
@@ -151,7 +162,47 @@ namespace ZooTycoon.UI
 
             m_view.SetCards(m_cards);
             // 설계 27: 놓을 것이 없는 곳(농장)에서는 보관 안내 대신 파기 안내
-            m_view.SetStoreHint(m_tables.Text(m_cards.Count == 0 ? "edit_dig_hint" : "edit_store_hint"));
+            SetHint(m_hint);
+        }
+
+        private void SetHint(string key)
+        {
+            m_hint = key;
+            m_view.SetStoreHint(m_tables.Text(key ?? (m_cards.Count == 0 ? "edit_dig_hint" : "edit_store_hint")));
+        }
+
+        private void Store(IPlaced thing, StoreCheck? approved = null)
+        {
+            StoreCheck check = Area.CheckStore(thing);
+            if (check.Blocked())
+            {
+                SetHint(check == StoreCheck.LastCounter ? "edit_counter" : check == StoreCheck.LastTank ? "edit_tank"
+                    : check == StoreCheck.LastBoard ? "edit_board" : "edit_busy");
+                return;
+            }
+
+            // 확인 중 빵이 새로 들어오거나 점원이 바뀐 경우에도 손실 종류를 다시 살핀다.
+            if (check != StoreCheck.Ok && check != approved)
+            {
+                m_pending = thing;
+                m_warning = check;
+                string key = check == StoreCheck.Bread ? "edit_bread" : check == StoreCheck.Clerk ? "edit_clerk" : "edit_both";
+                m_view.ShowWarning(m_tables.Text(key), m_tables.Text("edit_keep"), m_tables.Text("edit_store"));
+                return;
+            }
+
+            if (!Area.TryStore(thing)) SetHint("edit_busy");
+        }
+
+        private void View_StoreAnswered(bool store)
+        {
+            IPlaced thing = m_pending;
+            m_pending = null;
+            m_view.HideWarning();
+            if (store && thing != null)
+            {
+                Store(thing, m_warning);
+            }
         }
 
         private Vector2 ToArea(Vector2 world)
@@ -169,22 +220,18 @@ namespace ZooTycoon.UI
             SetEditing(false);
         }
 
-        // 카드 탭: 화면 가운데에서 가장 가까운 빈 자리에 놓는다(자리가 없으면 아무 일 없음)
+        // 카드 탭: 화면 가운데에서 가장 가까운 빈 자리에 놓는다.
         private void View_CardClicked(string kindId, Vector2 world)
         {
+            if (!m_editing || m_pending != null || m_dragThing != null || m_panning) return;
             if (!Area.TryFindSpot(kindId, ToArea(world), out Vector2 at))
             {
+                SetHint("edit_space");
                 return;
             }
 
-            if (Area.StoredCount(kindId) > 0)
-            {
-                Area.TryPlaceStored(kindId, at);
-            }
-            else
-            {
-                Area.TryBuy(kindId, at);
-            }
+            bool placed = Area.StoredCount(kindId) > 0 ? Area.TryPlaceStored(kindId, at) : Area.TryBuy(kindId, at);
+            SetHint(placed ? null : "edit_failed");
         }
 
         private void ShowGhost(Vector2 world)
@@ -195,6 +242,8 @@ namespace ZooTycoon.UI
 
         private void View_WorldPointerDown(Vector2 world)
         {
+            if (!m_editing || m_pending != null) return;
+            SetHint(null);
             Vector2 at = ToArea(world);
             m_moved = false;
 
@@ -236,11 +285,17 @@ namespace ZooTycoon.UI
             {
                 if (overPanel)
                 {
-                    Area.TryStore(m_dragThing);
+                    Store(m_dragThing);
                 }
                 else if (m_moved)
                 {
-                    Area.TryMove(m_dragThing, Area.Snap(ToArea(world)));
+                    Vector2 at = Area.Snap(ToArea(world));
+                    if (!Area.TryMove(m_dragThing, at))
+                    {
+                        PlacementCheck reason = Area.CanMove(m_dragThing, at);
+                        SetHint(reason == PlacementCheck.OutsideFloor ? "edit_floor" : reason == PlacementCheck.Overlaps
+                            ? "edit_overlap" : "edit_path");
+                    }
                 }
             }
             else if (!m_moved && m_pressedDig != null)
