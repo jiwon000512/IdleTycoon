@@ -17,7 +17,10 @@ namespace ZooTycoon.Core
         public BurrowShape.Result Ground { get; }
         public BurrowNav Nav { get; }
         public Vector2 Gate => new Vector2(0f, -2.2f);
-        public Vector2 Tunnel => new Vector2(0f, -10.2f);
+        public Vector2 Tunnel => new Vector2(0f, -12.35f);
+        public Vector2 Bench => m_hill ? new Vector2(1.74f, -7.14f) : new Vector2(-1.82f, -6.96f);
+        public Vector2 Spring => new Vector2(-0.86f, -12.47f);
+        public IReadOnlyList<Vector2> Pines { get; }
         public IReadOnlyList<HomeInteractable> Sites { get; }
 
         protected override BurrowNav WombatNav => Nav;
@@ -31,20 +34,39 @@ namespace ZooTycoon.Core
         {
             Village = village;
             m_hill = hill;
-            Ground = new CellMetrics(Tables).Build(BurrowGrid.Columns(2, 5).ToList());
+            // 굴길까지 한 줄 더 둬서 앞집의 선물과 다음 집 이름표 사이에 마당을 낸다.
+            Ground = new CellMetrics(Tables).Build(BurrowGrid.Columns(2, 6).ToList());
             List<NavRect> walls = new List<NavRect>();
             List<HomeInteractable> sites = new List<HomeInteractable>();
             InteractableTable table = Tables.Get<InteractableTable>(HomeInteractable.k_Id);
             for (int i = 0; i < k_Lots; i++)
             {
-                float x = i == 1 ? 1.55f : -1.55f;
-                float y = -4.25f - 2.22f * i;
+                float x = (i == 1 ? 1.69f : -1.58f) * (hill ? -1f : 1f);
+                float y = -4.42f - 2.94f * i - (hill && i == 1 ? 0.25f : 0f);
                 sites.Add(new HomeInteractable(table, this, new Vector2(x, y), hill ? i + k_Lots : i));
                 walls.Add(new NavRect(x - 0.97f, y + 0.12f, x + 0.97f, y + 0.81f));
             }
 
-            sites.Add(new HomeInteractable(table, this, new Vector2(1.78f, -3.65f), HomeInteractable.k_Book));
-            if (!hill)
+            Vector2 book = new Vector2(hill ? -1.69f : 1.74f, -3.96f);
+            sites.Add(new HomeInteractable(table, this, book, HomeInteractable.k_Book));
+            walls.Add(new NavRect(book.X - 0.26f, book.Y, book.X + 0.26f, book.Y + 0.23f));
+            walls.Add(new NavRect(Bench.X - 0.55f, Bench.Y, Bench.X + 0.55f, Bench.Y + 0.32f));
+            Pines = hill ? new[]
+            {
+                new Vector2(-2.74f, -3.32f), new Vector2(2.68f, -7.28f),
+                new Vector2(-2.54f, -10.66f), new Vector2(-1.64f, -10.94f),
+                new Vector2(2.59f, -13.11f),
+            } : Array.Empty<Vector2>();
+            foreach (Vector2 tree in Pines)
+            {
+                walls.Add(new NavRect(tree.X - 0.16f, tree.Y, tree.X + 0.16f, tree.Y + 0.24f));
+            }
+
+            if (hill)
+            {
+                walls.Add(new NavRect(Spring.X - 0.59f, Spring.Y, Spring.X + 0.59f, Spring.Y + 0.58f));
+            }
+            else
             {
                 sites.Add(new HomeInteractable(table, this, Tunnel, HomeInteractable.k_Tunnel));
                 Placed.Add(new PassageInteractable(Tables.Get<InteractableTable>(PassageInteractable.k_Door), this, Tunnel, k_Hill, true)

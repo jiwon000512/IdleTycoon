@@ -12,9 +12,9 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 4)]
+        [TestCase("VillageTable", 5)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 76)]
+        [TestCase("StringTable", 79)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -430,6 +430,8 @@ namespace ZooTycoon.Tests
         [TestCase("ActionTable", "harvest")]
         [TestCase("ActionTable", "till")]
         [TestCase("SoundTable", "plant")]
+        [TestCase("StringTable", "edit_both")]
+        [TestCase("StringTable", "clerk_rest_first")]
         public void Validate_WhenRequiredRowMissing_ReportsError(string table, string id)
         {
             Assert.That(TableValidator.Validate(TestTables.LoadWithout(table, id)), Is.Not.Empty);
@@ -514,6 +516,7 @@ namespace ZooTycoon.Tests
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StarConfigTable", RestaurantArea.k_Id)), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("ClerkTable", CuttingBoardInteractable.k_Id)), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "rod_coin")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "clerk_guide_slot")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "v_give")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "neighbor_cloud_wish")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(slowRush), Is.Not.Empty);

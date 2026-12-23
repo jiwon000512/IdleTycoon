@@ -36,6 +36,7 @@ namespace ZooTycoon.Core
                 return false;
             }
 
+            Restaurant.Restored = true;
             order.Serve();
             OnChanged();
             Restaurant.Bus.Publish(new Events.DishServed(this, order));

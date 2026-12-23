@@ -25,6 +25,7 @@ namespace ZooTycoon.Core
         public IReadOnlyList<WombatArea> Areas => m_areas;
         public Payroll Payroll { get; }
         public Village Village { get; }
+        public NeighborStories Stories { get; }
         public Delivery Delivery { get; }
         // 짧게 여러 번 접속해도 다음 주문까지 쌓인 비율을 잃지 않는다.
         internal double OfflineOrderProgress { get; set; }
@@ -89,6 +90,7 @@ namespace ZooTycoon.Core
             Missions = new DailyBoard(this, bakery.Tables, bus, clock ?? (() => DateTime.Now), () => Quests.Chapter);
             Mailbox = new Mailbox(this, bakery.Tables, bus);
             Requests = new ClerkRequests(this, bakery.Tables, bus);
+            Stories = new NeighborStories(this, bus);
             // 숨는 걸음은 보일 때부터 소문(리뷰: 줄이 길기 전에 「줄이 너무 길어」가 나왔다)
             plaza.StepId = () => Quests.Hidden ? null : Quests.Current?.Id;
         }
@@ -146,6 +148,7 @@ namespace ZooTycoon.Core
             Quests.Tick();
             // 마지막 밭을 갈았으면 길잡이가 다음 흙을 찾기 전에 안내를 끝낸다.
             Guide.Tick();
+            Stories.Tick();
             Missions.Tick();
         }
 

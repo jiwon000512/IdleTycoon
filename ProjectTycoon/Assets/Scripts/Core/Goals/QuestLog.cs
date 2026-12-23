@@ -17,6 +17,7 @@ namespace ZooTycoon.Core
         private int m_shownIndex = -1;
         private int m_shownCount = -1;
         private bool m_shownHidden;
+        private bool m_shownNeedsHome;
         // 설계 59: 숨는 걸음(after)의 조건이 됐나(걸음이 바뀌면 다시)
         private bool m_revealed;
         private (string Kind, int Need) m_after;
@@ -109,6 +110,7 @@ namespace ZooTycoon.Core
         // 가기: 지금 걸음의 대상으로. 메뉴가 대상이면 그 버튼을 반짝이고(웜뱃은 그대로, 2026-10-08 사용자), 아니면 길잡이가 가리킨다(데려가지 않음, 2026-10-12 사용자). 갈 곳이 없으면 false
         public bool NeedsHome => Current?.Kind == GoalCounter.k_Hire && !Hidden && !IsDone
             && m_mall.Village.Open && m_mall.Village.Count < m_mall.Village.Config.Lots.Count
+            && (Current.Param != CounterInteractable.k_Id || m_mall.Village.Count == 0)
             && !m_mall.Village.Residents.Any(r => !r.IsWorking);
 
         public bool Go()
@@ -240,12 +242,15 @@ namespace ZooTycoon.Core
             // 준비 중에는 고용 횟수 대신 줄·밭·오븐이 바뀔 때만 카드를 갱신한다.
             int count = Hidden ? Prepared : Count;
 
-            if (IsDone || Index != m_shownIndex || Hidden != m_shownHidden)
+            // 입주 뒤에도 고용 수는 0이다. 집에서 점원 단추로 안내할 대상이 바뀌는 순간을 따로 알린다.
+            bool needsHome = NeedsHome;
+            bool changed = Index != m_shownIndex || Hidden != m_shownHidden || needsHome != m_shownNeedsHome;
+            if (!m_guide.ForStory && (IsDone || changed))
             {
                 m_guide.Stop();
             }
 
-            if (Index == m_shownIndex && count == m_shownCount && Hidden == m_shownHidden)
+            if (!changed && count == m_shownCount)
             {
                 return;
             }
@@ -253,6 +258,7 @@ namespace ZooTycoon.Core
             m_shownIndex = Index;
             m_shownCount = count;
             m_shownHidden = Hidden;
+            m_shownNeedsHome = needsHome;
             m_bus.Publish(new Events.QuestChanged(this));
         }
     }

@@ -48,6 +48,10 @@ namespace ZooTycoon.Core
         public string Visiting;
         public List<HomeSave> Homes = new List<HomeSave>();
         public bool Connected;
+        public bool? StoriesOpen;
+        public string TrackedStory;
+        public string SupperBread;
+        public bool SupperSeen;
         public double DeliveryElapsed;
         public int Shipped;
         public double Revenue;
@@ -59,6 +63,7 @@ namespace ZooTycoon.Core
         public int Skill;
         public int Level;
         public bool WishGranted;
+        public StoryStage Story;
         public Dictionary<string, int> Furniture;
     }
 
@@ -111,6 +116,7 @@ namespace ZooTycoon.Core
         public List<string> Unlocked = new List<string>();
         public double EvaluationCooldown;
         public bool Open;
+        public bool? Restored;
         public List<PlotSave> Plots = new List<PlotSave>();
         public double MerchantUntil;
         // 설계 65: 광장 둑을 친 횟수(첫 타에 값을 냈으니 남긴다)

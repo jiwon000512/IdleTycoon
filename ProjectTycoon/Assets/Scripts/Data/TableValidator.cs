@@ -112,6 +112,18 @@ namespace ZooTycoon.Data
                     errors.Add("VillageTable furniture 가구 이름·그림·비용과 주민별 선호 가구·대사를 확인하세요.");
                 }
 
+                if (!(row.StoryRange > 0 && row.StepBack > 0 && row.StepBack < row.StoryRange)
+                    || !float.IsFinite(row.StoryRange) || row.GrainCount <= 0 || row.Knocks <= 0)
+                {
+                    errors.Add("VillageTable story 쪽지 범위와 거리, 밀알과 두드리는 횟수를 확인하세요.");
+                }
+                string[] storyLabels = { "_title", "_line", "_arrival", "_first", "_where1", "_second", "_where2", "_unlock", "_act1", "_act2", "_reply", "_habit", "_extra" };
+                if (row.Neighbors == null || !new HashSet<string>(row.Neighbors.Where(r => r != null).Select(r => r.Id))
+                    .SetEquals(NeighborStories.Ids) || row.Neighbors.Any(n => n == null || storyLabels.Any(s => !labels.Contains(n.Id + s))))
+                {
+                    errors.Add("VillageTable story 이웃 여섯 명의 이야기와 부탁 문구를 확인하세요.");
+                }
+
                 HashSet<string> gifts = new HashSet<string>();
                 if (row.Neighbors != null && row.Neighbors.Any(n => n == null || string.IsNullOrWhiteSpace(n.WishSprite)
                     || !gifts.Add(n.WishSprite) || !double.IsFinite(n.WishCost)
@@ -652,6 +664,11 @@ namespace ZooTycoon.Data
         {
             CheckRequired<StringTable>(tables, new[]
             {
+                "edit_bread", "edit_clerk", "edit_both", "edit_keep", "edit_store",
+                "edit_counter", "edit_board", "edit_tank", "edit_busy", "edit_space",
+                "edit_failed", "edit_floor", "edit_overlap", "edit_path", "clerk_counter_first",
+                "clerk_switch", "clerk_move_hint", "clerk_shopping", "clerk_pay_now", "clerk_rest_first", "v_first",
+                "v_lot",
                 "bag_settings", "music_volume", "effects_volume", "phone_vibration", "vibration_on", "vibration_off",
                 "clerk_tab_restaurant", "eval_restaurant", "eval_max", "news_restaurant", "judge_fresh", "offline_dishes",
                 "rod_level", "rod_reel", "rod_wait", "rod_cost", "rod_need", "rod_max", "rod_locked", "rod_busy", "v_give", "v_given", "v_wait_gift", "v_wishes", "rod_coin",
@@ -659,6 +676,16 @@ namespace ZooTycoon.Data
                 "room_buy", "room_place", "room_move", "room_swap", "room_replace", "room_spot", "room_exit", "room_rest",
                 "layout_total", "layout_decor", "layout_route", "layout_tip", "layout_locked",
                 "quest_wait_queue", "quest_wait_plots", "quest_wait_ovens",
+                "clerk_hello", "clerk_guide_slot", "clerk_guide_pick", "quest_move_in",
+                "quest_done", "mission_claim", "letter_button", "letter_box",
+                "s_story", "s_help", "s_all", "s_supper", "s_invite", "s_watch",
+                "s_near", "s_go", "s_later", "s_note", "s_next", "s_stay",
+                "s_rest", "s_b01", "s_b02", "s_stop", "s_chair", "s_envelope",
+                "s_take", "s_sit", "s_dinner0", "s_dinner1", "s_dinner2", "s_dinner3",
+                "s_done", "s_soon", "s_tap", "s_last", "s_cup", "s_meal",
+                "s_walk", "s_cast", "s_done_hint", "s_exit", "s_first", "s_left",
+                "s_right", "s_retry", "s_wait_harvest", "s_wait_serve", "s_wait_walk", "s_wait_cast",
+                "s_just", "s_guest", "s_shelf", "s_album", "s_pocket",
             }, errors);
 
             foreach (StringTable row in tables.GetAll<StringTable>())

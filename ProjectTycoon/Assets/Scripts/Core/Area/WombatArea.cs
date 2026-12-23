@@ -86,6 +86,8 @@ namespace ZooTycoon.Core
 
         // 설계 25: 곳 id(통로가 가는 곳 · BgmTable 행). 곳 클래스의 k_Id
         public abstract string Id { get; }
+        // 이 굴에서 첫 수확 · 판매 · 서빙을 끝냈는지. 설치 · 개업 조건에는 쓰지 않는다.
+        public bool Restored { get; internal set; }
         // 설계 44: 광장에서 이 곳으로 가는 문의 id(PlazaConfigTable doors). 농장 아래층은 맨 위층 문
         public virtual string PlazaGate => Id;
 

@@ -13,8 +13,6 @@ namespace ZooTycoon.World
         [SerializeField] private Sprite m_homePaper;
         [SerializeField] private Sprite m_homeStair;
         [SerializeField] private Sprite m_homeShadow;
-        [SerializeField] private Sprite m_cartCrate;
-        [SerializeField] private Sprite m_cartWheel;
 
         private readonly List<Neighborhood> m_neighborhoods = new List<Neighborhood>();
         private SpriteRenderer m_villageSign;
@@ -22,7 +20,14 @@ namespace ZooTycoon.World
         private int m_shipped;
         private Transform m_cart;
         private SpriteRenderer m_carrier;
+        private SpriteRenderer m_wagon;
+        private Sprite m_wagonSide;
+        private Sprite m_wagonBack;
         private Sprite[] m_walk;
+        private Sprite[] m_sideWalk;
+        private SpriteRenderer m_load;
+        private SpriteRenderer m_extraLoad;
+        private SpriteRenderer m_wagonShadow;
         private MarkerView m_deliveryTag;
         private float m_travel;
 
@@ -78,6 +83,7 @@ namespace ZooTycoon.World
 
                 m_cart.gameObject.SetActive(true);
                 m_travel = 0f;
+                m_extraLoad.enabled = delivery.LastCount > m_mall.Village.Config.DeliveryLimit / 2;
                 m_deliveryTag.Show(m_tables.Format("v_deliver", delivery.LastCount), true);
             }
 
@@ -93,32 +99,65 @@ namespace ZooTycoon.World
             Vector2 bank = new Vector2(-2.26f, start.y);
             Vector2 top = new Vector2(bank.x, end.y);
             float distance = m_travel * 1.65f;
-            float across = bank.x - start.x;
-            float up = top.y - bank.y;
-            m_cart.localPosition = distance < across ? Vector2.MoveTowards(start, bank, distance)
-                : distance < across + up ? Vector2.MoveTowards(bank, top, distance - across)
-                : Vector2.MoveTowards(top, end, distance - across - up);
-            m_carrier.sprite = m_walk[(int)(m_travel * 9f) % m_walk.Length];
-            if (distance >= across + up + end.x - top.x)
+            float across = Vector2.Distance(start, bank);
+            float up = Vector2.Distance(bank, top);
+            float route = across + up + Vector2.Distance(top, end);
+            if (distance >= route)
             {
                 m_cart.gameObject.SetActive(false);
+                return;
             }
+
+            // 같은 길 위에서 주민이 먼저 모퉁이를 돌고, 수레가 그 뒤를 따른다.
+            Vector2 Along(float d)
+            {
+                return d < across ? Vector2.MoveTowards(start, bank, d)
+                    : d < across + up ? Vector2.MoveTowards(bank, top, d - across)
+                    : top + (end - top).normalized * (d - across - up);
+            }
+            Vector2 cart = Along(distance);
+            float lead = distance + 1.02f;
+            Vector2 pull = Along(lead) - cart;
+            bool side = lead < across || lead >= across + up;
+            bool turning = distance < across || distance >= across + up;
+            m_wagon.sprite = turning ? m_wagonSide : m_wagonBack;
+            m_wagon.flipX = turning && pull.x < 0f;
+            float seat = turning ? (m_wagon.flipX ? 0.225f : -0.225f) : 0f;
+            m_wagonShadow.transform.localPosition = new Vector3(seat, -0.38f, 0f);
+            m_load.transform.localPosition = new Vector3(seat - (m_extraLoad.enabled ? 0.09f : 0f), 0.30f, 0f);
+            m_extraLoad.transform.localPosition = new Vector3(seat + 0.09f, 0.55f, 0f);
+            Sprite[] frames = side ? m_sideWalk : m_walk;
+            m_carrier.sprite = frames[(int)(m_travel * 9f) % frames.Length];
+            m_carrier.flipX = side && pull.x < 0;
+            m_carrier.transform.localPosition = new Vector2(pull.x, pull.y * 0.71f);
+            m_deliveryTag.transform.localPosition = new Vector3(-0.12f, 1.67f + 0.65f * pull.y, 0f);
+            m_cart.localPosition = cart;
         }
 
         private void BuildCart()
         {
             m_cart = new GameObject("Delivery").transform;
             m_cart.SetParent(transform, false);
-            Sprite plank = Resources.Load<Sprite>("Sprites/Decor/bench_log");
-            Place(m_cart, m_homeShadow, 0f, -0.47f, -6);
-            Place(m_cart, plank, 0f, -0.5f, -4);
-            Place(m_cart, m_cartCrate, 0f, -0.29f, -5);
-            Place(m_cart, m_cartWheel, -0.41f, -0.49f, -3);
-            Place(m_cart, m_cartWheel, 0.41f, -0.49f, -3);
-            Place(m_cart, Resources.Load<Sprite>(m_tables.GetAll<BreadTable>()[0].Sprite), 0f, 0.33f, -4);
-            m_walk = m_frames.Get(m_mall.Village.Roster[1].Look.BackMoveSheet);
-            m_carrier = Place(m_cart, m_walk[0], 0f, 0.42f, -6);
-            m_deliveryTag = Sign(m_cart, 0f, 2f, "");
+            m_wagonShadow = GroundShadow(m_cart, 0f, -0.38f);
+            m_wagonShadow.sortingOrder = -7;
+            m_wagonSide = Resources.Load<Sprite>("Sprites/Interiors/cart");
+            m_wagonBack = Resources.Load<Sprite>("Sprites/Interiors/cart_back");
+            m_wagon = Place(m_cart, m_wagonSide, 0f, -0.4f, -5);
+            Sprite basket = Resources.Load<Sprite>("Sprites/Interiors/cart_load");
+            m_load = Place(m_cart, basket, 0f, 0f, -3);
+            m_extraLoad = Place(m_cart, basket, 0f, 0f, -4, true);
+            VisitorTable look = m_mall.Village.Roster[1].Look;
+            m_walk = m_frames.Get(look.BackMoveSheet);
+            m_sideWalk = m_frames.Get(look.SideMoveSheet);
+            m_carrier = Place(m_cart, m_walk[0], 0f, 0f, -6);
+            m_deliveryTag = Sign(m_cart, 0f, 1.88f, "");
+        }
+
+        private SpriteRenderer GroundShadow(Transform parent, float x, float y)
+        {
+            SpriteRenderer shadow = Place(parent, m_homeShadow, x, y, -4);
+            shadow.color = new Color(0.18f, 0.09f, 0.04f, 0.32f);
+            return shadow;
         }
 
         private sealed class Neighborhood : IAreaView
@@ -129,6 +168,8 @@ namespace ZooTycoon.World
             private readonly List<Doorstep> m_homes = new List<Doorstep>();
             private Transform m_tunnel;
             private SpriteRenderer m_tunnelSign;
+            private SpriteRenderer m_spring;
+            private Sprite[] m_water;
             private bool m_connected;
 
             public Transform Wombat { get; }
@@ -147,13 +188,9 @@ namespace ZooTycoon.World
                 float y = -shape.OriginY / unit;
                 Bounds = new Rect(origin.x + x, origin.y + y - shape.Height / unit,
                     shape.Width / unit, shape.Height / unit - 1.08f);
-                m_ground = BurrowPainter.Paint(shape, art.m_floorTile, art.m_wallTile, art.m_wallFace);
-                SpriteRenderer floor = art.Place(m_root, m_ground, x, y, -2000);
+                m_ground = BurrowPainter.PaintLane(area, new BurrowPainter.Textures(art.m_floorTile, art.m_wallTile, art.m_wallFace));
+                art.Place(m_root, m_ground, x, y, -2000);
                 bool hill = area.Id == VillageArea.k_Hill;
-                if (hill)
-                {
-                    floor.color = new Color(0.86f, 0.98f, 0.81f);
-                }
 
                 Transform stairs = Instantiate(prefab.m_stairs, m_root);
                 stairs.localPosition = new Vector3(0f, -BurrowShape.k_EntranceFloorTop / unit, 0f);
@@ -165,23 +202,18 @@ namespace ZooTycoon.World
                 art.Place(m_root, art.m_shoreLamp, -0.99f, -1.72f, 0);
                 art.Place(m_root, art.m_mossStone, 1.12f, -1.57f);
                 art.Place(m_root, art.m_bankBloom, 1.45f, -1.73f);
-                for (int i = 0; i < 4; i++)
-                {
-                    art.Place(m_root, art.m_steppingStones, i % 2 == 0 ? 0.12f : -0.12f, -3.22f - i * 1.96f, -1996, i % 2 == 0);
-                }
-
-                art.Place(m_root, art.m_bankBloom, -2.37f, -6.12f);
-                art.Place(m_root, art.m_shoreLamp, -2.71f, -6.32f, 0);
-                art.Place(m_root, Resources.Load<Sprite>(hill ? "Sprites/Decor/bench_iron" : "Sprites/Decor/bench_log"), -1.67f, -6.4f, 0);
-                art.Place(m_root, art.m_bankBloom, 2.32f, -8.26f, -1, true);
-                art.Place(m_root, art.m_mossStone, 2.6f, -8.49f);
+                art.Place(m_root, Resources.Load<Sprite>(hill ? "Sprites/Decor/bench_iron" : "Sprites/Decor/bench_log"),
+                    area.Bench.X, area.Bench.Y, 0);
                 if (hill)
                 {
-                    art.Place(m_root, Resources.Load<Sprite>("Sprites/Decor/fountain_stone"), 0f, -10.52f, 0);
-                    art.Place(m_root, art.m_bankBloom, -1.38f, -10.4f);
-                    art.Place(m_root, art.m_bankBloom, 1.36f, -10.52f, -1, true);
+                    BuildSpring(art);
+                }
+                else
+                {
+                    BuildGarden(art);
                 }
 
+                Sprite facade = Resources.Load<Sprite>(hill ? "Sprites/Neighborhood/hill_home" : "Sprites/Neighborhood/meadow_home");
                 foreach (HomeInteractable home in area.Sites)
                 {
                     float sx = home.Position.X;
@@ -190,24 +222,78 @@ namespace ZooTycoon.World
                     {
                         art.Place(m_root, art.m_homeBoard, sx, sy, 0);
                         art.Place(m_root, art.m_homePaper, sx, sy + 0.23f, 1);
-                        art.Place(m_root, art.m_bankBloom, sx + 0.56f, sy - 0.05f);
+                        art.Place(m_root, art.m_bankBloom, sx + Mathf.Sign(sx) * 0.54f, sy - 0.05f);
                         art.Signpost(m_root, "book", sx, sy + 0.85f, 2);
                     }
                     else if (home.Index == HomeInteractable.k_Tunnel)
                     {
                         m_tunnel = art.Place(m_root, art.m_homeStair, sx, sy, -1990).transform;
-                        m_tunnelSign = art.Signpost(m_root, "hill", sx, sy + 0.32f);
-                        art.Place(m_root, art.m_shoreLamp, 1.37f, sy - 0.42f, 0);
-                        art.Place(m_root, art.m_mossStone, -1.25f, sy - 0.36f);
+                        m_tunnelSign = art.Signpost(m_root, "hill", sx - 1.32f, sy + 0.09f);
+                        art.Place(m_root, art.m_shoreLamp, sx + 1.04f, sy - 0.32f, 0);
+                        art.Place(m_root, art.m_mossStone, sx - 1.84f, sy - 0.41f);
                         m_tunnel.gameObject.SetActive(false);
                         m_tunnelSign.color = new Color(0.72f, 0.72f, 0.72f);
                     }
                     else
                     {
-                        m_homes.Add(new Doorstep(art, m_root, home));
+                        m_homes.Add(new Doorstep(art, m_root, home, facade));
                     }
                 }
                 Refresh();
+            }
+
+            private void BuildGarden(PlazaView art)
+            {
+                Sprite iris = Resources.Load<Sprite>("Sprites/Riverside/iris");
+                art.Place(m_root, iris, -2.64f, -2.47f);
+                art.Place(m_root, art.m_bankBloom, -2.92f, -2.72f, -1, true);
+                art.Place(m_root, art.m_steppingStones, 0.27f, -3.47f, -1996);
+                art.Place(m_root, art.m_mossStone, 2.72f, -4.32f);
+                art.Place(m_root, iris, 2.82f, -4.21f);
+                art.Place(m_root, iris, -2.26f, -6.75f);
+                art.Place(m_root, art.m_shoreLamp, -2.72f, -6.95f, 0);
+                art.Place(m_root, art.m_bankBloom, -2.65f, -7.29f, 0);
+                art.Place(m_root, art.m_steppingStones, -0.28f, -7.09f, -1996, true);
+                art.Place(m_root, art.m_mossStone, 2.55f, -9.93f);
+                art.Place(m_root, iris, 2.78f, -9.83f, -1, true);
+                art.Place(m_root, art.m_bankBloom, 2.11f, -10.08f, -1, true);
+                art.Place(m_root, iris, 1.67f, -10.57f);
+                art.Place(m_root, art.m_bankBloom, 2.76f, -10.64f);
+                art.Place(m_root, art.m_steppingStones, 0.12f, -11.68f, -1996);
+                art.Place(m_root, iris, 1.56f, -12.75f);
+                art.Place(m_root, art.m_bankBloom, 1.91f, -12.92f, -1, true);
+            }
+
+            private void BuildSpring(PlazaView art)
+            {
+                Sprite pine = Resources.Load<Sprite>("Sprites/Neighborhood/pine");
+                foreach (var tree in m_area.Pines)
+                {
+                    art.GroundShadow(m_root, tree.X, tree.Y);
+                    art.Place(m_root, pine, tree.X, tree.Y, 0, tree.X > 0f);
+                }
+
+                art.Place(m_root, art.m_mossStone, -2.76f, -3.53f, 0);
+                art.Place(m_root, art.m_mossStone, -1.17f, -11.03f, 0, true);
+                art.Place(m_root, art.m_mossStone, 2.14f, -13.23f, 0);
+                var spring = m_area.Spring;
+                m_water = new Sprite[4];
+                for (int i = 0; i < m_water.Length; i++)
+                {
+                    m_water[i] = Resources.Load<Sprite>("Sprites/Decor/fountain_stone_" + i);
+                }
+
+                m_spring = art.Place(m_root, m_water[0], spring.X, spring.Y, 0);
+                art.Place(m_root, art.m_bankBloom, spring.X - 0.73f, spring.Y - 0.04f);
+                art.Place(m_root, art.m_shoreLamp, spring.X - 1.24f, spring.Y + 0.02f, 0);
+                art.Place(m_root, art.m_mossStone, spring.X + 0.66f, spring.Y - 0.35f, 0);
+                art.Place(m_root, art.m_bankBloom, 1.68f, -7.41f, 0, true);
+                art.Place(m_root, art.m_bankBloom, -2.58f, -11.13f);
+                art.Place(m_root, art.m_steppingStones, -0.32f, -3.72f, -1996);
+                art.Place(m_root, art.m_steppingStones, 0.28f, -6.01f, -1996, true);
+                art.Place(m_root, art.m_steppingStones, -0.24f, -8.25f, -1996);
+                art.Place(m_root, art.m_steppingStones, 0.29f, -10.53f, -1996, true);
+                art.Place(m_root, art.m_steppingStones, 0.55f, -11.95f, -1996);
             }
 
             public void Refresh()
@@ -227,6 +313,11 @@ namespace ZooTycoon.World
                     home.Refresh();
                 }
 
+                if (m_spring != null)
+                {
+                    m_spring.sprite = m_water[(int)(Time.time * 5f) % m_water.Length];
+                }
+
                 if (m_tunnel != null && !m_connected && m_area.Village.Connected)
                 {
                     m_connected = true;
@@ -237,6 +328,10 @@ namespace ZooTycoon.World
 
             public void Dispose()
             {
+                foreach (Doorstep home in m_homes)
+                {
+                    home.Dispose();
+                }
                 Destroy(m_ground.texture);
                 Destroy(m_ground);
             }
@@ -254,31 +349,84 @@ namespace ZooTycoon.World
             private readonly Transform m_root;
             private readonly GameObject m_site;
             private readonly GameObject m_house;
+            private Sprite m_curtain;
             private readonly MarkerView m_sign;
+            private readonly SpriteRenderer m_lotSign;
             private SpriteRenderer m_neighbor;
+            private SpriteRenderer m_shadow;
             private SpriteRenderer m_gift;
             private Sprite[] m_idle;
             private int m_level = -1;
             private bool m_seen;
             private float m_thanksUntil;
-            private string m_address;
+            private Transform m_plaque;
             private string m_thanks;
             private Sprite[] m_side;
+            private Sprite[] m_step;
 
-            public Doorstep(PlazaView art, Transform parent, HomeInteractable home)
+            public Doorstep(PlazaView art, Transform parent, HomeInteractable home, Sprite facade)
             {
                 m_art = art;
                 m_home = home;
                 m_root = new GameObject("Lot" + home.Index).transform;
                 m_root.SetParent(parent, false);
                 m_root.localPosition = new Vector3(home.Position.X, home.Position.Y, 0f);
-                m_site = art.Place(m_root, art.m_mooring, 0f, 0f, -1).gameObject;
-                art.Place(m_root, art.m_bankBloom, -0.84f, 0.03f);
-                art.Place(m_root, art.m_mossStone, 0.87f, 0.02f, -1, true);
-                m_house = art.Place(m_root, art.m_shoreHome, 0f, 0f, 0).gameObject;
+                m_site = new GameObject("Vacant");
+                m_site.transform.SetParent(m_root, false);
+                // 작은 창은 늘 길을 향하고 문 앞은 비워 둔다.
+                m_house = art.Place(m_root, facade, 0f, 0f, 0, home.Position.X > 0f).gameObject;
                 m_house.SetActive(false);
-                art.Signpost(m_site.transform, "village", -0.22f, 0.71f, 1);
-                m_sign = art.Sign(m_root, 0.55f, 0.98f, (home.Index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                m_lotSign = art.Signpost(m_site.transform, "village", -0.12f, 0.38f, 1);
+                m_sign = art.Sign(m_root, 0f, 2.22f, string.Empty);
+                m_sign.gameObject.SetActive(false);
+            }
+
+            private void HangPortrait(Resident owner, float outside)
+            {
+                // 문 반대쪽 창과 커튼은 비워 두고, 일하러 간 동안에도 주인이 보인다.
+                SpriteRenderer board = m_art.Waymark(m_root, "portrait", outside * 0.87f, 0.94f, 2);
+                // 같은 옷을 입은 이웃도 집 안의 러그와 같은 색으로 구별한다.
+                board.color = Color.Lerp(Color.white, Room.Palette(owner.FavoriteFurniture).rug, 0.38f);
+                m_plaque = board.transform;
+                Sprite face = Resources.Load<Sprite>(owner.Look.Sprite);
+                SpriteRenderer portrait = m_art.Place(m_plaque, face, 0f, 0f, 3);
+                float scale = 0.51f / Mathf.Max(face.bounds.size.x, face.bounds.size.y);
+                portrait.transform.localScale = Vector3.one * scale;
+                portrait.transform.localPosition = -face.bounds.center * scale;
+            }
+
+            // 방 러그와 같은 실로 짠 짧은 차양. 길 쪽 창 위에 달아 이웃마다 색이 다르다.
+            private void HangCurtain(Resident owner, float outside)
+            {
+                const int width = 20;
+                const int height = 6;
+                Color32 cloth = Room.Palette(owner.FavoriteFurniture).rug;
+                Color32 edge = new Color32(65, 39, 32, 255);
+                Color32 trim = new Color32(255, 225, 166, 255);
+                var pixels = new Color32[width * height];
+                for (int x = 0; x < width; x++)
+                {
+                    int side = Mathf.Min(x, width - x - 1);
+                    int drop = side % 5 == 0 || side % 5 == 4 ? 1 : 0;
+                    for (int y = drop; y < height; y++)
+                    {
+                        pixels[y * width + x] = side == 0 || y == drop || y == height - 1 ? edge
+                            : y == height - 2 || y == 2 && side % 5 == 2 ? trim : cloth;
+                    }
+                }
+                m_curtain = BurrowPainter.ToSprite(pixels, width, height);
+                bool hill = m_home.Area.Id == VillageArea.k_Hill;
+                float xCenter = -outside * (hill ? 0.58f : 0.69f);
+                m_art.Place(m_house.transform, m_curtain, xCenter - 0.25f, hill ? 1f : 0.96f, 1);
+            }
+
+            public void Dispose()
+            {
+                if (m_curtain != null)
+                {
+                    Destroy(m_curtain.texture);
+                    Destroy(m_curtain);
+                }
             }
 
             public void Refresh()
@@ -286,9 +434,13 @@ namespace ZooTycoon.World
                 Resident owner = m_home.Owner;
                 if (owner == null)
                 {
+                    bool next = m_home.Index == m_home.Village.Count;
+                    m_lotSign.color = next ? Color.white : new Color32(156, 145, 134, 195);
+                    m_site.transform.localScale = next ? Vector3.one : Vector3.one * 0.75f;
                     return;
                 }
 
+                float outside = Mathf.Sign(m_home.Position.X);
                 if (m_level != owner.Level)
                 {
                     bool first = m_level < 0;
@@ -296,51 +448,76 @@ namespace ZooTycoon.World
                     {
                         m_site.SetActive(false);
                         m_house.SetActive(true);
-                        m_sign.transform.localPosition = new Vector3(0f, 2.22f, 0f);
-                        m_address = m_home.Area.Tables.Format("v_address", owner.Name);
+                        HangCurtain(owner, outside);
+                        HangPortrait(owner, outside);
                         m_thanks = m_home.Area.Tables.Text(owner.Id + "_thanks");
                         m_side = m_art.m_frames.Get(owner.Look.SideIdleSheet);
-                        m_sign.Show(m_address, true);
+                        m_step = m_art.m_frames.Get(owner.Look.SideMoveSheet);
                         m_idle = m_art.m_frames.Get(owner.Look.IdleSheet);
-                        float side = m_home.Position.X < 0 ? 1f : -1f;
-                        m_neighbor = m_art.Place(m_root, m_idle[0], side * 0.78f, -0.38f, 0);
+                        float x = -outside * 0.62f;
+                        m_neighbor = m_art.Place(m_root, m_idle[0], x, -1.21f, 0);
+                        m_shadow = m_art.GroundShadow(m_root, x, -1.17f);
                     }
                     if (m_level < 1 && owner.Level >= 1)
                     {
-                        m_art.Place(m_root, Resources.Load<Sprite>("Sprites/Decor/plant_box"), 0.94f, -0.14f, 0);
+                        m_art.Place(m_root, Resources.Load<Sprite>("Sprites/Decor/plant_box"), -outside * 0.92f, -0.08f, 0);
                     }
                     if (m_level < 2 && owner.Level >= 2)
                     {
-                        m_art.Place(m_root, m_art.m_shoreLamp, -1.12f, 0.04f, 0);
+                        m_art.Place(m_root, m_art.m_shoreLamp, outside * 1.26f, -0.10f, 0);
                     }
                     m_level = owner.Level;
-                    m_sign.Bounce();
+                    if (m_seen)
+                    {
+                        m_art.StartCoroutine(Fx.Bounce(m_plaque));
+                    }
                 }
 
                 if (owner.WishGranted && m_gift == null)
                 {
                     Sprite gift = System.Array.Find(m_art.m_gifts, sprite => sprite.name == owner.WishSprite);
                     bool left = m_home.Position.X < 0;
-                    m_gift = m_art.Place(m_root, gift, left ? -1.05f : 1.05f, left ? -0.85f : -1.05f, 0);
+                    m_gift = m_art.Place(m_root, gift, left ? -0.92f : 0.92f, -1.04f, 0);
                     if (m_seen && m_home.Area.WombatPresent)
                     {
                         m_thanksUntil = Time.time + 2.35f;
                         m_art.StartCoroutine(Fx.Bounce(m_gift.transform));
+                        m_sign.gameObject.SetActive(true);
+                        m_sign.Show(m_thanks, true);
+                        m_sign.Bounce();
                     }
-                    m_sign.Bounce();
                 }
 
-                m_neighbor.enabled = !owner.IsShopping && !owner.IsWorking;
+                m_shadow.enabled = m_neighbor.enabled = !owner.IsShopping && !owner.IsWorking;
                 m_seen = true;
                 bool receipt = Time.time < m_thanksUntil;
                 bool thank = m_neighbor.enabled && receipt;
-                m_sign.Show(receipt ? m_thanks : m_address, true);
-                Sprite[] frames = thank ? m_side : m_idle;
-                m_neighbor.flipX = thank && m_home.Position.X < 0;
-                m_neighbor.sprite = frames[(int)(Time.time * 4f) % frames.Length];
+                if (!receipt && m_sign.gameObject.activeSelf)
+                {
+                    m_sign.gameObject.SetActive(false);
+                }
+                // 문에서 길 쪽이 양수. 길에서 다가오면 문 쪽으로, 문 앞에서 만나면 길 쪽으로 비킨다.
+                var offset = m_home.Area.Wombat.Mover.Position - m_home.Position;
+                float visitor = -outside * offset.X;
+                Vector3 feet = m_shadow.transform.localPosition;
+                bool visiting = m_home.Area.Target == m_home
+                    || Mathf.Abs(visitor - 0.62f) < 0.94f && Mathf.Abs(offset.Y - feet.y) < 0.98f;
+                float spot = 0.62f;
+                if (visiting)
+                {
+                    spot = visitor < 0.94f ? Mathf.Max(1.04f, visitor + 1f) : Mathf.Min(spot, visitor - 1f);
+                }
+
+                float destination = -outside * spot;
+                bool moving = feet.x != destination;
+                m_neighbor.flipX = moving ? destination < feet.x : visiting ? offset.X < feet.x : thank && outside < 0f;
+                feet.x = Mathf.MoveTowards(feet.x, destination, Time.deltaTime * 3.2f);
+                m_shadow.transform.localPosition = feet;
+                Sprite[] frames = moving ? m_step : visiting || thank ? m_side : m_idle;
+                m_neighbor.sprite = frames[(int)(Time.time * (moving ? 12f : 4f)) % frames.Length];
                 float elapsed = 2.35f - (m_thanksUntil - Time.time);
                 float lift = thank && elapsed < 0.36f ? 0.2f * Mathf.Sin(elapsed * Mathf.PI / 0.36f) : 0f;
-                m_neighbor.transform.localPosition = new Vector3(m_home.Position.X < 0 ? 0.78f : -0.78f, -0.38f + lift, 0f);
+                m_neighbor.transform.localPosition = feet + Vector3.up * (lift - 0.04f);
             }
         }
     }

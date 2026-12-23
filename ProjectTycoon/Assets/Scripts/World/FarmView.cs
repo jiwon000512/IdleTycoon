@@ -74,6 +74,7 @@ namespace ZooTycoon.World
         // 밭마다 마지막으로 보인 단계(빈 밭 −1). 오르면 늘어남 연출
         private readonly Dictionary<PlotInteractable, int> m_stages = new Dictionary<PlotInteractable, int>();
         private FarmArea m_farm;
+        private bool m_restored;
         private FrameCache m_frames;
         private TableSet m_tables;
         private DigView m_dig;
@@ -192,6 +193,11 @@ namespace ZooTycoon.World
         // 자라는 타이머는 매 프레임 읽는다(밭 사건은 그림 단계가 바뀔 때만 온다). 대상인 빈 밭은 화살표를 끈다
         private void Update()
         {
+            if (m_restored != m_farm.Restored)
+            {
+                RefreshWear();
+            }
+
             foreach (KeyValuePair<PlotInteractable, PlotView> pair in m_plots)
             {
                 pair.Value.SetMarkHidden(m_farm.Target == pair.Key);
@@ -262,6 +268,24 @@ namespace ZooTycoon.World
             }
 
             RefreshStair();
+            RefreshWear();
+        }
+
+        private void RefreshWear()
+        {
+            m_restored = m_farm.Restored;
+            m_arch.GetComponent<SpriteRenderer>().color = m_restored ? Color.white : ShopInterior.Worn;
+            m_burrow.color = m_restored ? Color.white : new Color32(218, 198, 178, 255);
+            int tilled = 0;
+            foreach (var pair in m_plots)
+            {
+                pair.Value.SetRestored(m_restored);
+                if (pair.Key.IsTilled)
+                {
+                    tilled++;
+                }
+            }
+            ShopInterior.SetProps(m_entranceProps, m_restored ? tilled : 0);
         }
 
         // 값 표식(파기 표식 프리팹)은 모든 그림 위에
@@ -376,6 +400,7 @@ namespace ZooTycoon.World
                 return;
             }
 
+            RefreshWear();
             m_dig.Clods(ToWorld(m_farm.Layout.Cells.CellCenter(e.Plot.Cell)));
 
             if (m_plots.TryGetValue(e.Plot, out PlotView view))

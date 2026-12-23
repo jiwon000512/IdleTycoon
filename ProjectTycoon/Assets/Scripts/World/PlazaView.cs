@@ -106,6 +106,7 @@ namespace ZooTycoon.World
         private DigView m_dig;
         private Sprite m_square;
         private float m_glow;
+        private SpriteRenderer m_rune;
         private SpriteRenderer m_water;
         private SpriteMask m_waterMask;
         private Sprite[] m_waterFrames = new Sprite[0];
@@ -188,6 +189,10 @@ namespace ZooTycoon.World
             m_ghost = GhostView.Create(transform);
             m_statue.localPosition = new Vector3(plaza.Statue.Position.X, plaza.Statue.Position.Y, 0f);
             m_statue.gameObject.SetActive(plaza.StatueOpen);
+            // 석상과 한 덩어리로 정렬해 앞을 지나는 손님 위에는 빛이 비치지 않는다.
+            m_statue.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>();
+            m_rune = Place(m_statue, Resources.Load<Sprite>("Sprites/Relics/statue_rune"), 0f, 0f, 1);
+            m_rune.enabled = plaza.Statue.Blessing.Active != null;
             m_poopViews = new PoopViews(this, plaza, bus, m_poopPrefab, m_poopFrames, m_poopFrameRate, m_popupPrefab, tables, frames, p => transform.position + new Vector3(p.X, p.Y, 0f));
             Build();
 
@@ -699,11 +704,14 @@ namespace ZooTycoon.World
                 m_water.sprite = m_waterFrames[(int)(Time.time / k_WaterFrameSeconds) % m_waterFrames.Length];
             }
 
-            if (m_plaza.Statue.Blessing.Active == null)
+            m_rune.enabled = m_plaza.StatueOpen && m_plaza.Statue.Blessing.Active != null;
+            if (!m_rune.enabled)
             {
                 return;
             }
 
+            float pulse = Mathf.Cos(m_glow * (2f * Mathf.PI / k_GlowSeconds));
+            m_rune.color = new Color(1f, 1f, 1f, 0.76f + 0.24f * pulse);
             m_glow -= Time.deltaTime;
 
             if (m_glow > 0f)

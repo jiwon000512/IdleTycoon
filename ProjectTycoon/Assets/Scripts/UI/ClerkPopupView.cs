@@ -29,6 +29,7 @@ namespace ZooTycoon.UI
             public string Wage;
             public string Button;
             public bool Enabled;
+            public bool Suggested;
             // 설계 38: 만들 것 칩(구울 빵 · 심을 작물 그림). null이면 칩이 없다(계산대 · 빈 자리 · 후보)
             public string ProductIcon;
         }
@@ -132,6 +133,7 @@ namespace ZooTycoon.UI
         private float m_rowHeight;
         private float m_rowGap;
         private bool m_open;
+        private bool m_hiringStyle;
         private bool m_askOpen;
         // 마지막으로 그린 목록(모드 · 탭 · 줄 수). 바뀔 때만 스크롤을 맨 위로
         private string m_listKey;
@@ -216,6 +218,16 @@ namespace ZooTycoon.UI
         public void PointButton()
         {
             StartCoroutine(UiFx.Point((RectTransform)m_openButton.transform));
+        }
+
+        public void PointCandidate()
+        {
+            m_candidateViews[0].PointButton();
+        }
+
+        public void PointHire()
+        {
+            StartCoroutine(UiFx.Point((RectTransform)m_askPlain.transform));
         }
 
         public void PointSlot(int index)
@@ -365,13 +377,23 @@ namespace ZooTycoon.UI
         }
 
         // 고용할까 · 해고할까 창. 취소는 오른쪽 위 닫기 버튼(AskCancelClicked). 이미 떠 있으면 글만 고친다
-        public void ShowAsk(string iconPath, string title, string name, string slot, string skillHeader, string wageHeader, int skill, string wage, string plain, string negotiate, string hint)
+        public void ShowAsk(string iconPath, string title, string name, string slot, string skillHeader, string wageHeader, int skill, string wage, string plain, string negotiate, string hint, bool hiring = false)
         {
             if (!m_askOpen)
             {
                 m_askOpen = true;
                 m_ask.SetActive(true);
                 Run(ref m_askFx, UiFx.Appear(m_askGroup, m_askBox, m_askRest, 0f));
+            }
+
+            if (hiring != m_hiringStyle)
+            {
+                m_hiringStyle = hiring;
+                Image plainImage = m_askPlain.image;
+                Image otherImage = m_askNegotiate.image;
+                (plainImage.sprite, otherImage.sprite) = (otherImage.sprite, plainImage.sprite);
+                (m_askPlain.spriteState, m_askNegotiate.spriteState) = (m_askNegotiate.spriteState, m_askPlain.spriteState);
+                (m_askPlainLabel.color, m_askNegotiateLabel.color) = (m_askNegotiateLabel.color, m_askPlainLabel.color);
             }
 
             m_askIcon.sprite = Load(iconPath);

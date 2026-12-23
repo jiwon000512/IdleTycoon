@@ -182,7 +182,7 @@ namespace ZooTycoon.Core
 
                     foreach (Farmer farmer in farmers)
                     {
-                        farmer.Work(dt, next);
+                        farmer.Work(dt, next, mall.Stories);
                     }
 
                     if (next == checkout)
@@ -326,7 +326,9 @@ namespace ZooTycoon.Core
                 (TankInteractable tank, DishTable dish, _) = menu[pick];
                 tank.SellFree(dish);
                 double price = shop.UnitPrice(dish);
+                shop.Restored = true;
                 report.Dishes++;
+                mall.Stories.Served();
                 report.DishSales += price + tips / service * shop.Tip(price);
             }
 
@@ -383,6 +385,7 @@ namespace ZooTycoon.Core
                 return 0d;
             }
 
+            bakery.Restored = true;
             weights[chosen] -= total;
             bakery.Shelves.First(shelf => shelf.Bread == chosen).TryPick();
             double price = CounterInteractable.UnitPrice(bakery, chosen);
@@ -489,7 +492,7 @@ namespace ZooTycoon.Core
                 NextHarvest = trip;
             }
 
-            public void Work(double dt, double now)
+            public void Work(double dt, double now, NeighborStories stories)
             {
                 foreach (PlotInteractable plot in m_farm.Plots)
                 {
@@ -501,6 +504,7 @@ namespace ZooTycoon.Core
 
                     if (plot.IsRipe)
                     {
+                        stories.Harvested(plot.Crop);
                         plot.Harvest(m_wallet, m_farm.Random, true);
                     }
 

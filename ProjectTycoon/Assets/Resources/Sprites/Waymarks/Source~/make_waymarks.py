@@ -89,14 +89,14 @@ def farm(g):
 
 def bakery(g):
     # 부풀어 오른 윗면과 갈색으로 구워진 가장자리
-    g.oval("u", 6, 6, 31, 21)
-    g.oval("y", 7, 6, 30, 18)
-    g.oval("h", 9, 6, 28, 15)
-    for x, y in ((11, 8), (17, 6), (23, 7)):
-        g.stamp(x, y, "..cco/.ccco/cccu/ccto/ctu/tu")
-    g.line("w", (12, 8), (14, 8))
-    g.line("a", (12, 19), (25, 19))
-    g.stamp(9, 14, "c.c....e.......cc/.h..........c")
+    g.oval("u", 9, 9, 28, 20)
+    g.oval("y", 10, 9, 27, 18)
+    g.oval("h", 11, 9, 26, 15)
+    for x, y in ((12, 11), (17, 9), (22, 10)):
+        g.stamp(x, y, "..co/.cco/ccu/tu")
+    g.line("w", (12, 11), (13, 11))
+    g.line("a", (14, 19), (23, 19))
+    g.stamp(12, 15, "c.c...e.....cc/.h........c")
     for x in (15, 21):
         g.stamp(x, 1, ".e/w/e/.t")
 
@@ -282,8 +282,41 @@ def post():
     print(path.name, *tile.size)
 
 
+def portrait():
+    # 집 문 옆 명패. 주민 얼굴은 게임에서 미색 속판 가운데에 얹는다.
+    frame = Image.new("RGBA", (28, 28))
+    pen = ImageDraw.Draw(frame)
+    pen.rounded_rectangle((0, 0, 27, 27), 5, C["k"])
+    pen.rounded_rectangle((1, 1, 26, 26), 4, C["b"])
+    pen.rounded_rectangle((1, 1, 26, 25), 4, C["o"])
+    pen.rounded_rectangle((1, 1, 26, 24), 4, C["a"])
+    pen.line((4, 1, 12, 1), C["h"])
+    pen.line((5, 1, 7, 1), C["c"])
+    pen.line((17, 2, 21, 2), C["o"])
+    pen.line((1, 6, 1, 9), C["h"])
+    pen.line((2, 14, 2, 18), C["o"])
+    pen.line((25, 7, 25, 12), C["o"])
+    pen.line((26, 17, 26, 22), C["o"])
+    pen.line((9, 25, 14, 25), C["b"])
+    pen.rounded_rectangle((3, 3, 24, 24), 2, C["s"])
+    pen.rounded_rectangle((4, 4, 23, 23), 1, C["e"])
+
+    tile = frame.resize((56, 56), Image.Resampling.NEAREST)
+    path = OUT / "portrait.png"
+    target = path.with_suffix(".png.meta")
+    if not target.exists():
+        data = (OUT / "village.png.meta").read_text(encoding="utf-8")
+        data = re.sub(r"(?m)^guid: .*", "guid: " + uuid4().hex, data)
+        data = data.replace("spritePivot: {x: 0.5, y: 0}", "spritePivot: {x: 0.5, y: 0.5}")
+        data = re.sub(r"(?m) +$", "", data)
+        target.write_text(data, encoding="utf-8", newline="\n")
+    tile.save(path)
+    print(path.name, *tile.size)
+
+
 if __name__ == "__main__":
     meta(OUT.with_suffix(".meta"), OUT.parent / "Riverside.meta")
     for mark in (farm, bakery, fishing, restaurant, tasks, village, plaza, book, hill, merchant):
         export(mark)
     post()
+    portrait()

@@ -66,6 +66,7 @@ namespace ZooTycoon.World
             m_shopView.GetComponent<BakeryVisitorSpawner>().Initialize(mall.Bakery, m_shopView, bus, tables, Frames);
             gameObject.AddComponent<WorldSound>().Initialize(mall, bus);
             gameObject.AddComponent<AreaBgm>().Initialize(mall, bus, tables);
+            gameObject.AddComponent<StoryScenery>().Initialize(mall, this, bus);
             m_shopView.Expanded += View_Expanded;
 
             PlazaView plazaView = Instantiate(m_plazaPrefab, k_PlazaOrigin, Quaternion.identity, transform);
@@ -117,6 +118,7 @@ namespace ZooTycoon.World
         public void SetEditing(bool editing)
         {
             m_camera.SetFollowing(!editing);
+            GetComponent<StoryScenery>().Editing = editing;
 
             foreach (IAreaView view in m_views.Values)
             {

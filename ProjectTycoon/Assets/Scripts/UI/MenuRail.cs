@@ -14,6 +14,51 @@ namespace ZooTycoon.UI
         private readonly List<RectTransform> m_items = new List<RectTransform>();
         private readonly List<RectTransform> m_slots = new List<RectTransform>();
 
+        private RectTransform m_topBar;
+        private RectTransform m_note;
+        private RectTransform m_location;
+        private Rect m_safeArea;
+        private Vector2Int m_screen;
+
+        public void BindTop(RectTransform topBar, RectTransform note, RectTransform location)
+        {
+            m_topBar = topBar;
+            m_note = note;
+            m_location = location;
+            FitTop();
+        }
+
+        // 전체 화면을 쓰는 월드와 터치 영역은 그대로 두고 목표 · 점원 줄 · 주민 쪽지만 함께 내린다.
+        private void FitTop()
+        {
+            Rect safe = Screen.safeArea;
+            Vector2Int screen = new Vector2Int(Screen.width, Screen.height);
+            if (screen.y <= 0 || (screen == m_screen && safe == m_safeArea))
+            {
+                return;
+            }
+
+            m_screen = screen;
+            m_safeArea = safe;
+            float top = safe.height > 0f ? safe.yMax : screen.y;
+            foreach (Rect cutout in Screen.cutouts)
+            {
+                if (cutout.yMin > screen.y * 0.5f)
+                {
+                    top = Mathf.Min(top, cutout.yMin);
+                }
+            }
+
+            SetTop(Mathf.Clamp01(top / screen.y));
+        }
+
+        private void SetTop(float top)
+        {
+            m_topBar.anchorMax = new Vector2(1f, top);
+            m_location.anchorMin = m_location.anchorMax = new Vector2(0f, top);
+            m_note.anchorMin = m_note.anchorMax = new Vector2(m_note.anchorMax.x, top);
+        }
+
         // 위에서부터 부른 차례대로 쌓는다
         public void Add(RectTransform item)
         {
@@ -31,6 +76,7 @@ namespace ZooTycoon.UI
 
         private void LateUpdate()
         {
+            FitTop();
             float y = -k_Margin;
 
             for (int i = 0; i < m_items.Count; i++)
@@ -44,6 +90,8 @@ namespace ZooTycoon.UI
 
                 float scale = k_Size / item.rect.width;
                 RectTransform slot = m_slots[i];
+                // 우편은 이미 내려간 상단 바의 자식이다.
+                slot.anchorMin = slot.anchorMax = slot.parent == m_topBar ? Vector2.one : m_topBar.anchorMax;
                 slot.localScale = new Vector3(scale, scale, 1f);
                 slot.anchoredPosition = new Vector2(-k_Margin, y);
                 y -= item.rect.height * scale + k_Gap;

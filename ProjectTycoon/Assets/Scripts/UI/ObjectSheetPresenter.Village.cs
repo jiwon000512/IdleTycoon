@@ -10,6 +10,20 @@ namespace ZooTycoon.UI
     {
         private int m_bookPage;
         private string m_selected;
+        private const string k_Story = "story";
+        public event Action<Resident> StoryRequested;
+
+        private void AddStory(List<SheetRow> rows, Resident owner, bool movedIn)
+        {
+            string effect = movedIn ? m_tables.Text(owner.Id + "_title") : m_tables.Text(owner.Id + "_line");
+            rows.Add(new SheetRow
+            {
+                Name = m_tables.Text(movedIn ? "s_story" : "s_pocket"),
+                Effect = effect,
+                State = SheetRowState.Enabled,
+            });
+            m_rows.Add((k_Story, owner.Id));
+        }
 
         private void ShowHome(HomeInteractable home, List<SheetChip> chips, List<SheetRow> rows)
         {
@@ -29,6 +43,16 @@ namespace ZooTycoon.UI
                     Effect = m_tables.Format("v_book_page", m_bookPage + 1),
                     State = SheetRowState.Enabled,
                 });
+                m_rows.Add((ActionTable.k_Settle, null));
+                AddStory(rows, selected, village.Find(selected.Id) != null);
+                rows.Add(new SheetRow
+                {
+                    Name = m_tables.Text("s_supper"),
+                    Effect = village.Stories.SupperReady ? m_tables.Text(village.Stories.SupperSeen ? "s_watch" : "s_soon")
+                        : m_tables.Format("s_all", village.Stories.Finished),
+                    State = SheetRowState.Enabled,
+                });
+                m_rows.Add((k_Story, null));
                 return;
             }
 
@@ -58,13 +82,14 @@ namespace ZooTycoon.UI
                 }
 
                 AddHomeRow(rows, options[options.Count - 1], "room_visit", m_tables.Format("room_likes", m_tables.Text("item_" + owner.FavoriteFurniture)));
+                AddStory(rows, owner, true);
                 return;
             }
 
-            string title = m_tables.Format("v_lot", home.Index + 1);
+            string title = m_tables.Text("v_lot");
             if (options.Count == 0)
             {
-                m_view.SetHeader(title, m_tables.Format("v_first", village.Count + 1));
+                m_view.SetHeader(title, m_tables.Text("v_first"));
                 return;
             }
 
@@ -75,6 +100,7 @@ namespace ZooTycoon.UI
                 : m_tables.Format("v_skill", invite.Name, invite.Skill, m_tables.Text("trait_" + invite.Trait.Id));
             m_view.SetHeader(title, hint);
             AddHomeRow(rows, options.Single(o => o.Option == invite.Id), "v_invite", m_tables.Format("v_welcome", invite.Name));
+            AddStory(rows, invite, false);
         }
 
         private Resident ShowNeighbors(Village village, IEnumerable<Resident> people, List<SheetChip> chips, bool book)

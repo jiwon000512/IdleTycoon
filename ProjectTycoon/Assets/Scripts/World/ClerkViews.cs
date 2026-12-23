@@ -10,7 +10,7 @@ using ZooTycoon.Core;
 namespace ZooTycoon.World
 {
     // 설계 21 → 설계 38: 곳 하나의 점원 그림(빵집 · 농장이 하나씩 든다, 똥의 PoopViews처럼). 손님과 같은 프리팹(외형은 VisitorTable clerk 행).
-    // 고용되면 만들고 이름을 말하며, 자리에 처음 닿으면 사물이 튄다(bounce가 있으면). 든 빵 · 월급 코인 · 대화 줄 · 구멍으로 사라지면 지운다.
+    // 고용 뒤 처음 만날 때 인사하며, 자리에 처음 닿으면 사물이 튄다(bounce가 있으면). 든 빵 · 월급 코인 · 대화 줄 · 구멍으로 사라지면 지운다.
     // 외출 중(Away)엔 광장이 그림을 세우므로 여기선 띄우지 않는다. 코루틴은 곳 화면(host) 밑에서 돈다
     public sealed class ClerkViews : IDisposable
     {
@@ -26,6 +26,7 @@ namespace ZooTycoon.World
         private readonly Action<Interactable> m_bounce;
         private readonly Dictionary<Clerk, VisitorView> m_units = new Dictionary<Clerk, VisitorView>();
         private readonly Dictionary<Clerk, Action<Interactable>> m_hands = new Dictionary<Clerk, Action<Interactable>>();
+        private readonly HashSet<Clerk> m_waiting = new HashSet<Clerk>();
         private readonly IDisposable[] m_subscriptions;
 
         // origin: 곳 화면(그림 좌표의 원점이자 부모). bounce: 점원이 자리에 처음 닿을 때 그 사물을 튀긴다(없으면 null)
@@ -41,6 +42,7 @@ namespace ZooTycoon.World
             m_subscriptions = new[]
             {
                 bus.Subscribe<Events.ClerkHired>(Bus_ClerkHired),
+                bus.Subscribe<Events.AreaChanged>(Bus_AreaChanged),
                 bus.Subscribe<Events.ClerkLeft>(Bus_ClerkLeft),
                 bus.Subscribe<Events.ClerkPaid>(Bus_ClerkPaid),
                 bus.Subscribe<Events.DialogueLine>(Bus_DialogueLine),
@@ -76,7 +78,21 @@ namespace ZooTycoon.World
             }
 
             AddUnit(clerk);
+            m_waiting.Add(clerk);
             if (m_area.WombatPresent && m_host.isActiveAndEnabled)
+            {
+                m_host.StartCoroutine(Greet(clerk));
+            }
+        }
+
+        // 마을에서 고용했다면 일터에서 처음 만났을 때 인사한다.
+        private void Bus_AreaChanged(Events.AreaChanged e)
+        {
+            if (e.Active != m_area || !m_host.isActiveAndEnabled)
+            {
+                return;
+            }
+            foreach (Clerk clerk in m_waiting)
             {
                 m_host.StartCoroutine(Greet(clerk));
             }
@@ -107,27 +123,33 @@ namespace ZooTycoon.World
         private IEnumerator Greet(Clerk clerk)
         {
             yield return new WaitForSeconds(0.85f);
-            while (m_area.WombatPresent && m_units.ContainsKey(clerk) && !clerk.Away && !clerk.Leaving)
+            while (m_area.WombatPresent && m_waiting.Contains(clerk) && !clerk.Leaving)
             {
                 bool overlaps = m_area is BakeryArea bakery && bakery.Visitors.Any(v => System.Numerics.Vector2.Distance(v.Position, clerk.Position) < 0.95f)
                     || m_area is RestaurantArea shop && shop.Visitors.Any(v => System.Numerics.Vector2.Distance(v.Position, clerk.Position) < 0.95f);
-                if (!overlaps)
+                if (clerk.Away || overlaps)
                 {
-                    m_units[clerk].Say(clerk.Name + "  " + clerk.Role.Name, k_HelloSeconds);
-                    break;
+                    yield return null;
+                    continue;
                 }
-                yield return null;
-            }
 
-            if (m_bounce == null)
-            {
+                m_waiting.Remove(clerk);
+                m_units[clerk].Say(m_tables.Text("clerk_hello"), k_HelloSeconds);
+                if (m_bounce != null)
+                {
+                    yield return BounceWhenReady(clerk);
+                }
                 yield break;
             }
-            while (m_units.ContainsKey(clerk) && !clerk.Working && !clerk.Leaving)
+        }
+
+        private IEnumerator BounceWhenReady(Clerk clerk)
+        {
+            while (m_area.WombatPresent && m_units.ContainsKey(clerk) && !clerk.Working && !clerk.Leaving)
             {
                 yield return null;
             }
-            if (m_units.ContainsKey(clerk) && clerk.Working)
+            if (m_area.WombatPresent && m_units.ContainsKey(clerk) && clerk.Working)
             {
                 m_bounce(clerk.Thing);
             }
@@ -160,6 +182,7 @@ namespace ZooTycoon.World
             e.Clerk.Worker.Hands.Changed -= m_hands[e.Clerk];
             m_hands.Remove(e.Clerk);
             UnityEngine.Object.Destroy(unit.gameObject);
+            m_waiting.Remove(e.Clerk);
             m_units.Remove(e.Clerk);
         }
     }

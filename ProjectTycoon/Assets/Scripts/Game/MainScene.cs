@@ -34,14 +34,19 @@ namespace ZooTycoon.Game
         private IDisposable m_menuPointed;
         private TopBarView m_topBarView;
         private LetterPresenter m_letterPresenter;
+        private StoryPresenter m_storyPresenter;
 
         private void Awake()
         {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            Application.targetFrameRate = 60;
+#endif
             GameManager game = GameManager.Instance;
             game.Init();
 
             UIManager ui = UIManager.Instance;
             TopBarView topBarView = ui.Open<TopBarView>();
+            topBarView.GetComponentInParent<Canvas>().rootCanvas.pixelPerfect = true;
             m_topBarView = topBarView;
             m_hudView = ui.Open<ControlHudView>();
             // 설계 42: 곳 이름 팻말은 HUD와 같은 층(팝업 아래)
@@ -50,6 +55,7 @@ namespace ZooTycoon.Game
             RelicView relicsView = ui.Open<RelicView>();
             // 설계 54: 오늘의 일 버튼도 메뉴 줄(유물 아래)
             m_missionView = ui.Open<MissionView>();
+            StoryView storyView = ui.Open<StoryView>();
             ObjectSheetView sheetView = ui.Open<ObjectSheetView>();
             EditModeView editView = ui.Open<EditModeView>();
             ClerkPopupView clerkView = ui.Open<ClerkPopupView>();
@@ -69,6 +75,8 @@ namespace ZooTycoon.Game
             m_topBarPresenter = new TopBarPresenter(topBarView, game.State, game.Bus, game.Tables, game.Mall.Plaza.Merchant, game.Mall);
             m_hudPresenter = new ControlHudPresenter(m_hudView, game.Mall, game.Bus);
             m_sheetPresenter = new ObjectSheetPresenter(sheetView, game.Mall.Bakery, game.Bus, game.Tables);
+            m_storyPresenter = new StoryPresenter(storyView, game.Mall, game.Tables);
+            m_sheetPresenter.StoryRequested += m_storyPresenter.Show;
             m_editPresenter = new EditModePresenter(editView, game.Mall, game.Bus, game.Tables, world.OriginOf);
             m_clerkPresenter = new ClerkPresenter(clerkView, game.Mall, game.Bus, game.Tables);
             m_inventoryPresenter = new InventoryPresenter(inventoryView, game.State, game.Mall.Fishing, game.Bus, game.Tables, game.Settings);
@@ -89,6 +97,7 @@ namespace ZooTycoon.Game
             // 설계 55 · 63: 오른쪽 메뉴 줄(위에서부터 편집 · 점원 · 가방 · 오늘의 일 · 편지). 편집은 행동 단추 위에 두었다가 줄로 되돌리고,
             // 행상은 단추가 아니라 왼쪽 소식 줄(TopBarView)로 옮김(2026-10-12 사용자: 단추와 혼동)
             MenuRail rail = gameObject.AddComponent<MenuRail>();
+            rail.BindTop((RectTransform)topBarView.transform, storyView.NoteAnchor, locationView.Anchor);
             rail.Add(editView.MenuButton);
             rail.Add(clerkView.MenuButton);
             rail.Add(inventoryView.MenuButton);
@@ -111,6 +120,11 @@ namespace ZooTycoon.Game
 #endif
         }
 
+        private void LateUpdate()
+        {
+            m_storyPresenter?.Tick(Time.unscaledDeltaTime);
+        }
+
         private void OnDestroy()
         {
             if (m_hudPresenter != null)
@@ -129,9 +143,11 @@ namespace ZooTycoon.Game
             m_hudPresenter?.Dispose();
             if (m_sheetPresenter != null)
             {
+                m_sheetPresenter.StoryRequested -= m_storyPresenter.Show;
                 m_sheetPresenter.Shown -= Sheet_Shown;
                 m_sheetPresenter.Dispose();
             }
+            m_storyPresenter?.Dispose();
             m_editPresenter?.Dispose();
             m_clerkPresenter?.Dispose();
             m_inventoryPresenter?.Dispose();
@@ -163,6 +179,7 @@ namespace ZooTycoon.Game
 
         private void Edit_EditingChanged(bool editing)
         {
+            m_storyPresenter.SetEditing(editing);
             m_hudView.SetEditing(editing);
             m_clerkPresenter.SetEditing(editing);
             m_inventoryPresenter.SetEditing(editing);

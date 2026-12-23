@@ -4,8 +4,7 @@ using UnityEngine;
 namespace ZooTycoon.World
 {
     // 설계 08 v0.5: 오븐 하나. 굽기 타이머·다 구워 기다리는 개수.
-    // 오븐 연출(2026-09-23, Source~/make_oven_fx.py): 굽는 중 = 아궁이 불빛 + 굴뚝 회색 연기, 다 구움 = 불 끔 + 흰 연기, 빈 오븐 = 둘 다 끔. 빵 아이콘은 없다
-    // 설계 10: 타이머 자리에 빈 오븐 = 오르내리는 아래 화살표(웜뱃의 대상이면 끔), 다 구움 = 빈 원판 + 식빵(Source~/make_oven_idle.py)
+    // 굽는 중에는 아궁이와 회색 연기, 완성되면 실제 구운 빵과 흰 김을 보여 준다.
     public sealed class OvenView : MonoBehaviour
     {
         [SerializeField] private SpriteRenderer m_body;
@@ -46,11 +45,15 @@ namespace ZooTycoon.World
         private bool m_markHidden;
         private Sprite[] m_firePlaying;
         private Sprite[] m_smokePlaying;
+        private SpriteRenderer m_baked;
 
         private Sprite[] FireFrames => m_upgraded ? m_upgradedFire : m_baseFire;
 
         private void Awake()
         {
+            m_baked = new GameObject("Baked").AddComponent<SpriteRenderer>();
+            m_baked.transform.SetParent(transform, false);
+            m_baked.sortingOrder = m_fire.sortingOrder;
             m_timerY = m_timer.transform.localPosition.y;
             m_readyPosition = m_readyText.transform.localPosition;
         }
@@ -97,13 +100,18 @@ namespace ZooTycoon.World
             m_emptyMark.enabled = m_empty && !hidden;
         }
 
-        public void ShowBaking(float progress, int ready)
+        public void ShowBaking(float progress, int ready, Sprite bread)
         {
             bool done = ready > 0;
             m_empty = false;
             m_emptyMark.enabled = false;
             m_timer.enabled = !done;
             m_readyMark.enabled = done;
+            m_baked.sprite = done ? bread : null;
+            if (done)
+            {
+                m_baked.transform.localPosition = Vector3.up * ((m_upgraded ? 0.125f : 0.10f) - bread.bounds.min.y);
+            }
             SetProgress(progress);
             m_readyText.enabled = done;
             m_readyText.text = $"x{ready}";
@@ -115,10 +123,12 @@ namespace ZooTycoon.World
         public void SetProgress(float progress)
         {
             m_timer.sprite = m_timerFrames[Mathf.RoundToInt(Mathf.Clamp01(progress) * (m_timerFrames.Length - 1))];
+            m_fire.color = progress < 0.33f ? new Color32(255, 206, 162, 255) : new Color32(255, 255, 255, 255);
         }
 
         public void ShowEmpty()
         {
+            m_baked.sprite = null;
             m_timer.enabled = false;
             m_readyText.enabled = false;
             m_readyMark.enabled = false;

@@ -90,11 +90,8 @@ namespace ZooTycoon.World
             m_village.SetParent(transform, false);
             float spring = layout.Stream.YMax;
             Place(m_village, m_springHead, 0f, spring - 0.42f);
-            Place(m_village, m_bankBloom, -1.65f, spring + 0.55f);
-            GrowBanks(layout, spring);
-            Place(m_village, m_mossStone, 1.7f, spring + 0.6f, k_BankOrder, true);
+            GrowBanks(layout);
             Place(m_village, m_bankReeds, -0.86f, spring - 0.76f);
-            Place(m_village, m_bankBloom, -2.79f, spring - 1.28f, k_BankOrder, true);
 
             foreach (PlazaDoor door in layout.Doors)
             {
@@ -104,23 +101,11 @@ namespace ZooTycoon.World
                 }
             }
 
-            if (m_plaza.StatueOpen)
-            {
-                var at = layout.StatueBase;
-                Place(m_village, m_mossStone, at.X - 0.81f, at.Y + 0.18f);
-                Place(m_village, m_mossStone, at.X + 0.86f, at.Y + 0.09f, k_BankOrder, true);
-                Place(m_village, m_bankBloom, at.X + 0.67f, at.Y - 0.1f, k_BankOrder + 1);
-                Place(m_village, m_shoreLamp, at.X - 1.36f, at.Y + 0.25f);
-                Place(m_village, m_bankReeds, layout.Stream.XMax + 0.19f, at.Y + 0.55f);
-            }
-
             if (m_plaza.MerchantOpen)
             {
                 var stall = layout.MerchantStall;
                 Landing(stall, "merchant");
                 Place(m_village, m_traderStall, stall.X, stall.Y + 0.17f);
-                Place(m_village, m_shoreLamp, stall.X - 1.22f, stall.Y + 0.25f);
-                Place(m_village, m_bankBloom, stall.X + 1.11f, stall.Y + 0.12f, k_BankOrder + 1);
                 m_merchantBoat = Place(m_village, m_traderBoat, 0f, layout.Stream.YMin + 0.21f, k_BankOrder + 1);
                 m_merchantBoat.transform.localScale = Vector3.one * 0.84f;
                 m_merchantBoat.enabled = m_plaza.Merchant.IsOpen;
@@ -140,34 +125,13 @@ namespace ZooTycoon.World
         }
 
         // 냇물이 자라며 남기는 풍경이다. 편집하거나 플레이어가 따로 꾸민 자리에서는 물러난다.
-        private void GrowBanks(PlazaLayout layout, float spring)
+        private void GrowBanks(PlazaLayout layout)
         {
             int rows = layout.ShaftRows;
             PlazaConfigTable config = m_tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main);
-            int total = config.Rows;
             if (rows <= config.StartRows)
             {
                 return;
-            }
-
-            void Add(Sprite sprite, float x, float y, bool flip = false)
-            {
-                m_greenery.Add(Place(m_village, sprite, x, y, k_BankOrder + 1, flip));
-            }
-
-            Add(m_bankBloom, 1.5f, spring + 0.45f, true);
-            Add(m_bankBloom, -2.27f, spring + 0.42f);
-            Add(m_bankReeds, 0.98f, spring - 0.83f, true);
-            if (rows * 2 >= total)
-            {
-                Add(Resources.Load<Sprite>("Sprites/Decor/bench_log"), 2.24f, spring - 0.68f);
-                Add(Resources.Load<Sprite>("Sprites/Decor/plant_box"), -2.31f, spring - 0.58f);
-            }
-            bool lit = rows >= total - 1;
-            if (lit)
-            {
-                Add(m_shoreLamp, -1.33f, spring + 0.53f);
-                Add(m_shoreLamp, 1.33f, spring + 0.53f, true);
             }
 
             // 나루 맞은편에 젖은 돌과 뿌리가 먼저 드러난다. 낮고 빈 물가도 남겨 둔다.
@@ -179,7 +143,6 @@ namespace ZooTycoon.World
                 if (row % 3 == 1)
                 {
                     Plant("root", side * (edge + 0.31f), y + 0.2f, side > 0f);
-                    Plant("iris", side * (edge + 0.72f), y + 0.03f);
                     Plant("wash", side * (edge + 0.19f), y - 0.38f, side < 0f);
                 }
                 else if (row % 3 == 2)
@@ -189,11 +152,6 @@ namespace ZooTycoon.World
                 else
                 {
                     Plant("rush", side * (edge + 0.13f), y - 0.27f, side > 0f);
-                    Plant("wash", side * (edge + 0.54f), y - 0.36f, true);
-                }
-                if (lit && row % 3 == 2)
-                {
-                    Add(m_shoreLamp, side * 1.65f, y + 0.17f, side > 0f);
                 }
             }
         }
@@ -231,11 +189,7 @@ namespace ZooTycoon.World
                 return;
             }
 
-            Place(m_village, m_shoreLamp, side * 1.58f, y - 0.05f, k_BankOrder + 1);
-            Place(m_village, m_bankBloom, side * 1.91f, y - 0.16f, k_BankOrder + 2, side < 0);
             Signpost(m_village, area, side * 2.4f, y + 0.36f);
-            Place(m_village, m_steppingStones, side * 2.92f, y - 0.52f, k_BankOrder - 1, side < 0);
-            Place(m_village, m_bankBloom, side * 4.02f, y + 0.11f, k_BankOrder, side > 0);
         }
 
         private void CreekLanding(int side, float y, string area)
@@ -257,24 +211,15 @@ namespace ZooTycoon.World
             if (fishing)
             {
                 Plant("rush", side * 1.43f, y + 0.74f, true);
-                Plant("iris", side * 2.13f, y - 0.91f);
-                Plant("root", side * 2.63f, y - 1.09f);
                 Plant("lily", side * 1.11f, y - 0.93f);
                 Plant("duckweed", side * 1.63f, y - 0.82f);
                 Plant("creel", side * 3.32f, y - 0.64f);
-                Plant("wash", side * 3.83f, y - 0.78f);
-                Plant("rush", side * 4.29f, y - 0.82f);
-                Place(m_village, m_steppingStones, side * 4.08f, y - 0.14f, k_BankOrder - 1);
             }
             else
             {
-                Plant("wash", side * 2.15f, y - 0.81f);
                 Plant("net", side * 2.65f, y - 0.86f);
                 Plant("duckweed", side * 1.32f, y - 0.87f, true);
                 Plant("rush", side * 1.92f, y - 1.24f);
-                Plant("wash", side * 3.63f, y - 0.75f);
-                Plant("iris", side * 4.46f, y - 0.98f, true);
-                Place(m_village, m_steppingStones, side * 3.43f, y - 0.28f, k_BankOrder - 1);
             }
         }
 
@@ -299,15 +244,8 @@ namespace ZooTycoon.World
             m_lakeside = new GameObject("Shore").transform;
             m_lakeside.SetParent(m_village, false);
             Place(m_lakeside, m_mossStone, -1.12f, end - 0.34f);
-            Sprite globe = Resources.Load<Sprite>("Sprites/Decor/lamp_globe");
-            foreach (int side in new[] { -1, 1 })
-            {
-                Place(m_lakeside, globe, side * 2.78f, end - 0.64f, k_BankOrder + 1);
-                Place(m_lakeside, m_bankBloom, side * 2.36f, end - 0.69f, k_BankOrder + 2, side < 0);
-            }
             Place(m_lakeside, m_bankReeds, -1.61f, end - 0.28f);
             Place(m_lakeside, m_mossStone, 1.14f, end - 0.32f, k_BankOrder, true);
-            Place(m_lakeside, m_bankBloom, 1.76f, end - 0.4f);
             Plant("lily", -1.24f, end - 1.3f, parent: m_lakeside);
             Plant("duckweed", -0.76f, end - 1.42f, parent: m_lakeside);
             Place(m_lakeside, m_waterLily, 0.83f, end - 1.66f, k_BankOrder, true);
@@ -317,8 +255,6 @@ namespace ZooTycoon.World
 
             var at = layout.Home;
             m_homeDoor = Place(m_lakeside, m_shoreHome, at.X, at.Y, 0).transform;
-            Place(m_lakeside, m_bankBloom, at.X + 1.04f, at.Y - 0.08f, 0);
-            Place(m_lakeside, m_shoreLamp, at.X - 1.27f, at.Y + 0.04f, 0);
             Waymark(m_lakeside, "tasks", at.X, at.Y + 1.15f, 1);
             m_reward = Instantiate(m_tagPrefab, m_lakeside);
             m_reward.transform.localPosition = new Vector3(at.X - 0.38f, at.Y + 2.17f, 0f);
@@ -342,8 +278,6 @@ namespace ZooTycoon.World
                 }
             }
 
-            Place(m_lakeside, m_bankBloom, jetty.X - 0.82f, jetty.Y - 1.1f);
-            Place(m_lakeside, m_steppingStones, -0.53f, at.Y - 0.31f, k_BankOrder - 1);
             Place(m_lakeside, m_bankReeds, jetty.X - 0.81f, jetty.Y + 0.06f);
             if (m_plaza.JettyOpen)
             {

@@ -9,6 +9,14 @@ namespace ZooTycoon.Core
     // 통로 띠에 닿으면 Passed로 곳이 바뀌고(AreaChanged) 다음을 가리킨다. 가리키는 사물이 대상이 되면(곁에 닿음) Arrived — HUD가 행동 단추를 가리킨다
     public sealed class Guide
     {
+        internal const string k_Story = "neighbor_story";
+        internal bool ForStory => Active && m_kind == k_Story;
+
+        internal void StopStory()
+        {
+            if (m_kind == k_Story) Stop();
+        }
+
         private readonly Mall m_mall;
         private readonly EventBus m_bus;
         private string m_area;
@@ -159,6 +167,10 @@ namespace ZooTycoon.Core
         private bool Plan()
         {
             WombatArea here = m_mall.Active;
+            if (ForStory && m_mall.Stories.Tracked is Resident resident && m_mall.Stories.Here(resident))
+            {
+                return false;
+            }
             List<PassageInteractable> route = Route(here, m_area);
 
             if (route == null)
@@ -174,6 +186,8 @@ namespace ZooTycoon.Core
             else
             {
                 Pointed = m_thing == null ? null : Pick(here);
+                if (ForStory && m_mall.Stories.Tracked is Resident guest && m_mall.Stories.Destination(guest) == m_mall.Village.Room)
+                    Pointed = m_mall.Stories.Home(guest);
                 Toward = null;
 
                 if (m_thing != null && Pointed == null)

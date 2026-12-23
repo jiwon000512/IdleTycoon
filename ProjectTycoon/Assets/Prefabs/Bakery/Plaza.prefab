@@ -2525,8 +2525,6 @@ MonoBehaviour:
   m_homePaper: {fileID: 21300000, guid: f2444d4365443d54db08c651d41fcea6, type: 3}
   m_homeStair: {fileID: 21300000, guid: 069ae5a4631377a4aaf358d7d17153c5, type: 3}
   m_homeShadow: {fileID: 21300000, guid: 5ca553988f1db504588f7db38b5bdb21, type: 3}
-  m_cartCrate: {fileID: 21300000, guid: 301dc43ac8a853a4bb5ab177b3be04eb, type: 3}
-  m_cartWheel: {fileID: 21300000, guid: dde7b22cb3758b1438787be4e55b5bdb, type: 3}
   m_leafBoat: {fileID: 21300000, guid: d43772af3cd5385488b1c2f985dfb714, type: 3}
   m_traderBoat: {fileID: 21300000, guid: 8b853d1247a9d694da4766b7f0b986d5, type: 3}
   m_mooring: {fileID: 21300000, guid: 8df335b28a972154ea99af116ebc1be5, type: 3}

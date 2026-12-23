@@ -45,10 +45,15 @@ namespace ZooTycoon.Core
                         Skill = r.Skill,
                         Level = r.Level,
                         WishGranted = r.WishGranted,
+                        Story = r.Story,
                         Furniture = new Dictionary<string, int>(r.Furniture),
                     }).ToList(),
                     Enabled = mall.Village.Enabled,
                     Connected = mall.Village.Connected,
+                    StoriesOpen = mall.Stories.Open,
+                    TrackedStory = mall.Stories.Tracked?.Id,
+                    SupperBread = mall.Stories.Bread,
+                    SupperSeen = mall.Stories.SupperSeen,
                     DeliveryElapsed = mall.Delivery.Elapsed,
                     Shipped = mall.Delivery.Shipped,
                     Revenue = mall.Delivery.Revenue,
@@ -122,6 +127,7 @@ namespace ZooTycoon.Core
             mall.Quests.Restore(data.QuestId, data.QuestIndex, data.QuestProgress, data.QuestRevealed);
             mall.Requests.Restore(data.Requests ?? new List<RequestSave>());
 
+
             // 설계 59: 새 모양 저장이면 있던 곳으로(옛 저장은 빵집에서)
             if (data.Mail != null)
             {
@@ -135,6 +141,7 @@ namespace ZooTycoon.Core
                 mall.Start(locked ? PlazaArea.k_Id : area);
             }
 
+            mall.Stories.Restore(data.Village);
             if (data.Missions != null)
             {
                 mall.Missions.Restore(data.Missions.Day, data.Missions.List.Select(m => (m.Id, m.Progress, m.Claimed)), data.Missions.Points, data.Missions.Opened);
@@ -146,6 +153,7 @@ namespace ZooTycoon.Core
             AreaSave save = new AreaSave
             {
                 Id = area.Id,
+                Restored = area.Restored,
                 LeadResidentId = area.ShiftLead?.ResidentId,
                 LeadWorkSeconds = area.LeadWorkSeconds,
                 Stored = new Dictionary<string, int>(area.Stored),
@@ -256,6 +264,8 @@ namespace ZooTycoon.Core
         // 칸 · 열린 것 → 업그레이드 → 배치(진열대 용량이 업그레이드를 본다) → 사물 상태 → 점원 · 후보
         private static void ApplyArea(AreaSave save, WombatArea area, TableSet tables)
         {
+            // 이 기록이 없는 예전 저장은 이미 연 가게와 농장의 모습을 유지한다.
+            area.Restored = save.Restored ?? (area is BakeryArea oldBakery ? oldBakery.GateOpen : save.Open);
             switch (area)
             {
                 case BakeryArea bakery:

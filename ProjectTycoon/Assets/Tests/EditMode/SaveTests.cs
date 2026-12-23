@@ -70,6 +70,40 @@ namespace ZooTycoon.Tests
 
     public sealed class SaveTests
     {
+        [Test]
+        public void FirstHarvest_RestoresOnlyThatFloorAndSurvivesReload()
+        {
+            TestGame game = new TestGame();
+            FarmArea farm = game.Mall.Farm;
+            PlotInteractable plot = farm.Plots.First(p => p.IsTilled);
+            Assert.That(farm.Restored, Is.False);
+            plot.Plant(farm.UnlockedCrops.First(), false);
+            Assert.That(farm.Restored, Is.False);
+            plot.Harvest(game.State, new SequenceRandom(0.9d));
+            Assert.That(farm.Restored, Is.True);
+
+            TestGame copy = new TestGame();
+            GameSave.Apply(JsonConvert.DeserializeObject<SaveData>(game.Json()), copy.State, copy.Mall, copy.Tables);
+            Assert.That(copy.Mall.Farm.Restored, Is.True);
+            Assert.That(copy.Mall.Farms.Skip(1).Any(f => f.Restored), Is.False);
+            Assert.That(copy.Bakery.Restored, Is.False);
+            Assert.That(copy.Mall.Restaurant.Restored, Is.False);
+        }
+
+        [Test]
+        public void OldSave_KeepsAlreadyOpenedShopFurnishings()
+        {
+            TestGame game = new TestGame();
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            foreach (AreaSave area in save.Areas)
+            {
+                area.Restored = null;
+            }
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            Assert.That(game.Bakery.Restored, Is.True);
+            Assert.That(game.Mall.Restaurant.Restored, Is.False);
+        }
+
         // 저장 모양으로만 만들 수 있는 진행(업그레이드 · 해금 · 유물 · 별 · 축복 · 아래층)을 덮은 게임
         private static TestGame Progressed()
         {

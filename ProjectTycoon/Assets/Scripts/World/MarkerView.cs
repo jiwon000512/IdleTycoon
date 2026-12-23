@@ -21,7 +21,9 @@ namespace ZooTycoon.World
             {
                 m_width = m_width > 0f ? m_width : m_body.size.x;
                 m_text.text = text;
-                m_body.size = new Vector2(Mathf.Max(fit ? 0f : m_width, m_text.GetPreferredValues(text).x + m_body.size.y), m_body.size.y);
+                float width = Mathf.Max(fit ? 0f : m_width, m_text.GetPreferredValues(text).x + m_body.size.y);
+                float halfPixels = m_body.sprite.pixelsPerUnit * 0.5f;
+                m_body.size = new Vector2(Mathf.Ceil(width * halfPixels) / halfPixels, m_body.size.y);
             }
 
             gameObject.SetActive(true);

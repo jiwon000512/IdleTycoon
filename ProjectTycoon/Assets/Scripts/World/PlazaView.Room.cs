@@ -378,7 +378,7 @@ namespace ZooTycoon.World
                 }
             }
 
-            private static (Color32 wall, Color32 rug) Palette(string theme)
+            public static (Color32 wall, Color32 rug) Palette(string theme)
             {
                 switch (theme)
                 {

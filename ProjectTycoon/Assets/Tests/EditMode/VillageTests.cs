@@ -104,6 +104,49 @@ namespace ZooTycoon.Tests
         }
 
         [Test]
+        public void FirstJobAtOven_StillPointsToClerkMenu()
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            Mall mall = game.Mall;
+            Assert.That(mall.Village.TryMoveIn(0, mall.Village.Waiting.First().Id), Is.True);
+            Candidate resident = game.Bakery.Candidates.Single();
+            OvenInteractable oven = game.Bakery.Ovens.First();
+            Assert.That(game.Bakery.TryHire(resident, oven, game.Bakery.WageFor(resident, oven)), Is.True);
+            mall.Tick(0.05d);
+            Assert.That(mall.Quests.NeedsHome, Is.False);
+            Assert.That(mall.Quests.IsDone, Is.False);
+            string menu = null;
+            game.Bus.Subscribe<Events.MenuPointed>(e => menu = e.Menu);
+            Assert.That(mall.Quests.Go(), Is.True);
+            Assert.That(menu, Is.EqualTo(QuestTable.k_MenuClerk));
+        }
+
+        [Test]
+        public void FirstHouse_ChangesGuideToHiringEvenWhileTheHireCountIsZero()
+        {
+            TestGame game = FirstLetter(VillageArea.k_Id);
+            Mall mall = game.Mall;
+            mall.Tick(0.05d);
+            Assert.That(mall.Quests.Go(), Is.True);
+            bool changed = false;
+            string menu = null;
+            game.Bus.Subscribe<Events.QuestChanged>(_ => changed = !mall.Quests.NeedsHome);
+            game.Bus.Subscribe<Events.MenuPointed>(e => menu = e.Menu);
+            Assert.That(mall.Village.TryMoveIn(0, mall.Village.Waiting.First().Id), Is.True);
+            mall.Tick(0.05d);
+            Assert.That(changed, Is.True);
+            Assert.That(mall.Guide.Active, Is.False);
+            Assert.That(mall.Quests.Count, Is.Zero);
+            Assert.That(mall.Quests.Go(), Is.True);
+            Assert.That(menu, Is.EqualTo(QuestTable.k_MenuClerk));
+            Candidate resident = game.Bakery.Candidates.Single();
+            CounterInteractable counter = game.Bakery.Counter;
+            Assert.That(game.Bakery.TryHire(resident, counter, game.Bakery.WageFor(resident, counter)), Is.True);
+            mall.Tick(0.05d);
+            Assert.That(mall.Quests.IsDone, Is.True);
+        }
+
+        [Test]
         public void FirstHouse_IsFreeAndWaitingListPersists()
         {
             TestGame game = FirstLetter(VillageArea.k_Id);
@@ -157,7 +200,11 @@ namespace ZooTycoon.Tests
         }
 
         [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
         [TestCase(4)]
+        [TestCase(5)]
         public void Room_ReloadAndWalkOutToSameDoor(int index)
         {
             TestGame game = Visit(index);
@@ -305,6 +352,37 @@ namespace ZooTycoon.Tests
 
             Assert.That(both.GrantedCount, Is.EqualTo(both.Count));
             Assert.That(both.TryImprove(0), Is.True);
+        }
+
+        [Test]
+        public void Neighborhoods_KeepTheLaneAndAllSixDoorstepsOpen()
+        {
+            Village village = FirstLetter().Mall.Village;
+            foreach (VillageArea street in new[] { village.First, village.Second })
+            {
+                bool hill = street == village.Second;
+                Vector2 end = hill ? street.Spring - Vector2.UnitY * 0.6f : street.Tunnel;
+                Assert.That(street.Nav.FindPath(street.Gate, end), Is.Not.Null);
+                Assert.That(street.Nav.IsLineWalkable(street.Gate, new Vector2(0f, street.Sites[2].Position.Y - 0.55f)), Is.True);
+                foreach (HomeInteractable site in street.Sites.Where(s => s.Index != HomeInteractable.k_Tunnel))
+                {
+                    Vector2 door = site.Position - Vector2.UnitY * 0.55f;
+                    Assert.That(street.Nav.IsWalkable(door), Is.True, "길에서 집이나 도감 앞까지");
+                    Assert.That(street.Nav.IsLineWalkable(new Vector2(0f, door.Y), door), Is.True);
+                    Assert.That(street.Nav.FindPath(door, end), Is.Not.Null);
+                    Assert.That(street.Nav.FindPath(door, street.Gate), Is.Not.Null);
+                    Assert.That(site.DistanceTo(door), Is.LessThan(site.Table.Range));
+                }
+
+                Assert.That(street.Nav.IsWalkable(street.Bench), Is.False);
+                foreach (Vector2 tree in street.Pines)
+                {
+                    Assert.That(street.Nav.IsWalkable(tree), Is.False);
+                }
+            }
+
+            Assert.That(village.Second.Nav.IsWalkable(village.Second.Spring), Is.False);
+            Assert.That(village.First.Sites[0].Position.X * village.Second.Sites[0].Position.X, Is.LessThan(0f));
         }
 
         [Test]

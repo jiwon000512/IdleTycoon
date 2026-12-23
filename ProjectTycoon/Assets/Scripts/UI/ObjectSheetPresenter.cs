@@ -413,6 +413,14 @@ namespace ZooTycoon.UI
                 return;
             }
 
+            if (m_target is HomeInteractable page && m_rows[index].action == k_Story)
+            {
+                string id = m_rows[index].option;
+                Hide();
+                StoryRequested?.Invoke(id == null ? null : page.Village.Roster.First(r => r.Id == id));
+                return;
+            }
+
             if (m_target is HomeInteractable book && book.Index == HomeInteractable.k_Book
                 || m_target is FurnitureInteractable && m_rows[index].option == null)
             {

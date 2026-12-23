@@ -199,6 +199,12 @@ namespace ZooTycoon.World
                 return;
             }
 
+            if (m_interior.Restored != m_shop.Restored)
+            {
+                Repaint();
+                RefreshWear();
+            }
+
             foreach (KeyValuePair<Interactable, ThingArt> pair in m_things)
             {
                 switch (pair.Key)
@@ -293,6 +299,7 @@ namespace ZooTycoon.World
                     art.Mat.transform.position = art.Root.position + new Vector3(-1.09f, 0.59f, 0f);
                 }
             }
+            RefreshWear();
         }
 
         private static Sprite DiningMat()
@@ -355,6 +362,7 @@ namespace ZooTycoon.World
                     {
                         float side = Mathf.Sign((float)table.Kind.Spots[i].Dx);
                         art.Extras[i] = NewRenderer(root, "Plate", null, 1);
+                        art.Extras[i].transform.localScale = Vector3.one * 0.5f;
                         art.Extras[i].transform.localPosition = new Vector3(side * k_PlateSide, k_PlateHeight, 0f);
                     }
 
@@ -611,11 +619,25 @@ namespace ZooTycoon.World
             }
         }
 
+        private void RefreshWear()
+        {
+            Color tint = m_shop.Restored ? Color.white : ShopInterior.Worn;
+            m_arch.GetComponent<SpriteRenderer>().color = tint;
+            foreach (ThingArt art in m_things.Values)
+            {
+                art.Body.color = tint;
+                if (art.Mat != null)
+                {
+                    art.Mat.enabled = m_shop.Restored;
+                }
+            }
+        }
+
         private void Repaint()
         {
             BurrowShape.Result shape = m_shop.Layout.Shape;
             Sprite old = m_burrow.sprite;
-            m_burrow.sprite = m_interior.Paint(shape, m_floorTile, m_wallTile, m_wallFace, m_shop.Wallet.Stars.Count(m_shop.Id));
+            m_burrow.sprite = m_interior.Paint(shape, m_floorTile, m_wallTile, m_wallFace, m_shop.Wallet.Stars.Count(m_shop.Id), m_shop.Restored);
             m_burrow.transform.localPosition = new Vector3(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit, 0f);
 
             if (old != null)

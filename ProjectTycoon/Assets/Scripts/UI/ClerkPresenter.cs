@@ -38,6 +38,15 @@ namespace ZooTycoon.UI
         // 지금 탭의 곳
         private WombatArea m_area;
         private QuestTable m_guidedHire;
+        private float m_hintWait;
+
+        // 집을 짓고 바로 점원 창을 열거나 도중에 다시 접속해도 계산대로 안내한다.
+        private bool GuideCounter => m_mall.Quests.Current?.Kind == GoalCounter.k_Hire
+            && m_mall.Quests.Current.Param == CounterInteractable.k_Id
+            && !m_mall.Quests.Hidden && !m_mall.Quests.IsDone && !m_mall.Quests.NeedsHome;
+        private Clerk CurrentJob => m_mall.Village.Residents.All(r => r.IsWorking)
+            ? m_mall.Payroll.Clerks.FirstOrDefault(c => c.ResidentId != null) : null;
+
         private Interactable m_slot;
         private IReadOnlyList<Candidate> m_candidates;
         private Candidate m_candidate;
@@ -171,6 +180,18 @@ namespace ZooTycoon.UI
             m_asking = false;
             m_slots.Clear();
             m_slots.AddRange(m_area.ClerkSlots);
+            Interactable focus = null;
+            Clerk moving = null;
+            if (GuideCounter && m_area == m_mall.Bakery)
+            {
+                focus = m_slots.FirstOrDefault(slot => slot is CounterInteractable && m_area.ClerkOf(slot) == null);
+                if (focus != null)
+                {
+                    moving = CurrentJob;
+                    m_slots.Remove(focus);
+                    m_slots.Insert(0, focus);
+                }
+            }
             m_rows.Clear();
             bool canAssignLead = m_area.CanAssignLead;
             int wageSum = 0;
@@ -193,9 +214,11 @@ namespace ZooTycoon.UI
                         IconPath = null,
                         Badge = ClerkBadge.Empty,
                         BadgeText = m_tables.Text("clerk_empty"),
-                        Name = slotName,
+                        Name = slot == focus ? m_tables.Text("clerk_counter_first") : slotName,
+                        Suggested = slot == focus,
                         Slot = null,
-                        Button = m_tables.Text(m_area.HiresResidents && m_mall.Village.Residents.Count == 0 ? "clerk_need_home" : "clerk_hire"),
+                        Button = m_tables.Text(slot == focus && moving != null ? "clerk_switch"
+                            : m_area.HiresResidents && m_mall.Village.Residents.Count == 0 ? "clerk_need_home" : "clerk_hire"),
                         Enabled = true,
                     });
                     continue;
@@ -225,7 +248,9 @@ namespace ZooTycoon.UI
                 });
             }
 
-            string title = m_area.ShiftLead != null ? LeadTitle() : m_tables.Text(canAssignLead ? "clerk_lead_pick" : "clerk_title");
+            string title = moving != null ? m_tables.Format("clerk_move_hint", moving.Name)
+                : focus != null ? m_tables.Text("clerk_guide_slot")
+                : m_area.ShiftLead != null ? LeadTitle() : m_tables.Text(canAssignLead ? "clerk_lead_pick" : "clerk_title");
             m_view.ShowList(title, m_tabs, m_shops.IndexOf(m_area),
                 m_tables.Format("clerk_summary_count", m_area.Clerks.Count, m_slots.Count), m_tables.Text("clerk_summary_wage"), Wage(wageSum),
                 m_rows, null, null, null, false);
@@ -317,7 +342,8 @@ namespace ZooTycoon.UI
             {
                 bool empty = m_candidates.Count == 0;
                 m_view.ShowList(empty ? m_tables.Text("clerk_no_residents") : title, null, -1, null, null, null, m_rows,
-                    m_tables.Text(empty ? "clerk_village_hint" : "clerk_first_wage"), null, null, false);
+                    m_tables.Text(empty ? (m_mall.Village.Residents.Any(r => r.IsShopping) ? "clerk_shopping" : "clerk_village_hint") : GuideCounter && m_slot is CounterInteractable
+                        ? "clerk_guide_pick" : "clerk_first_wage"), null, null, false);
 
                 if (m_asking && !m_candidates.Any(c => c.ResidentId == m_candidate.ResidentId))
                 {
@@ -343,8 +369,8 @@ namespace ZooTycoon.UI
             int wage = m_area.WageFor(m_candidate, m_slot);
             m_view.ShowAsk(m_candidate.Look.Sprite, m_tables.Text("clerk_ask"), m_candidate.Name,
                 m_tables.Format("clerk_slot", m_tables.Text("kind_" + m_slot.Table.Id), IndexAmongKind(m_slot)),
-                m_tables.Text("clerk_col_skill"), m_tables.Text("clerk_col_base_wage"), m_area.SkillFor(m_candidate), Wage(wage),
-                m_tables.Text("clerk_hire_plain"), m_tables.Text("clerk_negotiate"), m_tables.Text("clerk_nego_risk"));
+                m_tables.Text("clerk_col_skill"), m_tables.Text("clerk_pay_now"), m_area.SkillFor(m_candidate), Wage(wage),
+                m_tables.Text("clerk_hire_plain"), m_tables.Text("clerk_negotiate"), m_tables.Text("clerk_nego_risk"), hiring: true);
         }
 
         // 주민은 집에서 쉬다가 다시 일을 맡을 수 있다.
@@ -354,6 +380,10 @@ namespace ZooTycoon.UI
             string title = resident ? "clerk_rest_ask" : "clerk_fire_ask";
             string action = "clerk_fire_cancel";
             string hint = m_tables.Text(resident ? "clerk_rest_hint" : "clerk_fire_hint");
+            if (GuideCounter && resident && !m_area.CanAssignLead)
+            {
+                hint = m_tables.Text("clerk_rest_first");
+            }
             if (resident && m_area.CanAssignLead)
             {
                 Clerk lead = m_area.ShiftLead;
@@ -429,7 +459,7 @@ namespace ZooTycoon.UI
         // 할 일에서 가리킨 직후 한 번만 그 일의 빈자리로 연다.
         private Interactable GuidedSlot()
         {
-            QuestTable step = m_guidedHire;
+            QuestTable step = GuideCounter ? m_mall.Quests.Current : m_guidedHire;
             m_guidedHire = null;
             QuestLog tasks = m_mall.Quests;
             if (step?.Kind != GoalCounter.k_Hire || step != tasks.Current || tasks.Hidden || tasks.IsDone || tasks.NeedsHome)
@@ -496,14 +526,30 @@ namespace ZooTycoon.UI
                     return;
                 }
 
+                if (GuideCounter && slot is CounterInteractable && CurrentJob is Clerk current)
+                {
+                    m_area = current.Home;
+                    m_firing = current;
+                    ShowSlots();
+                    return;
+                }
+
                 m_slot = slot;
                 ShowCandidates();
                 m_view.PlayRows();
+                if (GuideCounter && slot is CounterInteractable && m_candidates.Count > 0)
+                {
+                    m_view.PointCandidate();
+                }
                 return;
             }
 
             m_candidate = m_candidates[index];
             ShowAsk();
+            if (GuideCounter && m_slot is CounterInteractable)
+            {
+                m_view.PointHire();
+            }
         }
 
         private void View_TabClicked(int index)
@@ -577,6 +623,12 @@ namespace ZooTycoon.UI
                 m_firing = null;
                 m_view.HideAsk();
                 clerk.Home.Fire(clerk, FireReason.Fired);
+                if (GuideCounter)
+                {
+                    m_area = m_mall.Bakery;
+                    ShowSlots();
+                    m_view.PointSlot(0);
+                }
                 return;
             }
 
@@ -613,6 +665,19 @@ namespace ZooTycoon.UI
 
             if (!m_view.IsVisible)
             {
+                if (!m_editing && GuideCounter)
+                {
+                    m_hintWait -= dt;
+                    if (m_hintWait <= 0f)
+                    {
+                        m_view.PointButton();
+                        m_hintWait = 4f;
+                    }
+                }
+                else
+                {
+                    m_hintWait = 0f;
+                }
                 return;
             }
 

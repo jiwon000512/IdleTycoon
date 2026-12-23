@@ -107,6 +107,7 @@ namespace ZooTycoon.Core
             int count = Yield(wallet, crop) + (basket > 0d && random.NextDouble() < basket ? 1 : 0);
             Crop = null;
             IsFertilized = false;
+            Farm.Restored = true;
             wallet.AddItem(crop.Item, count);
             OnChanged();
             if (!offline)

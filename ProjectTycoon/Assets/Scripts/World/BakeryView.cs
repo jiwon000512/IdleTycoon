@@ -262,6 +262,12 @@ namespace ZooTycoon.World
         // 오븐 진행 막대는 매 프레임 읽는다(오븐 사건은 초가 바뀔 때만 온다). 설계 10: 대상인 오븐 · 점원이 맡은 오븐은 빈 오븐 화살표를 끈다
         private void Update()
         {
+            if (m_interior.Restored != m_shop.Restored)
+            {
+                Repaint();
+                RefreshWear();
+            }
+
             foreach (KeyValuePair<CounterInteractable, CounterView> pair in m_counters)
             {
                 pair.Value.SetProgress((float)pair.Key.Progress, pair.Key.Serving);
@@ -407,11 +413,29 @@ namespace ZooTycoon.World
             }
         }
 
+        private void RefreshWear()
+        {
+            Color tint = m_shop.Restored ? Color.white : ShopInterior.Worn;
+            m_arch.GetComponent<SpriteRenderer>().color = tint;
+            foreach (CounterView counter in m_counters.Values)
+            {
+                counter.Body.color = tint;
+            }
+            foreach (OvenView oven in m_ovens.Values)
+            {
+                oven.Body.color = tint;
+            }
+            foreach (ShelfView shelf in m_shelves.Values)
+            {
+                shelf.Body.color = tint;
+            }
+        }
+
         private void Repaint()
         {
             BurrowShape.Result shape = Layout.Shape;
             Sprite old = m_burrow.sprite;
-            m_burrow.sprite = m_interior.Paint(shape, m_floorTile, m_wallTile, m_wallFace, m_shop.Wallet.Stars.Count(m_shop.Id));
+            m_burrow.sprite = m_interior.Paint(shape, m_floorTile, m_wallTile, m_wallFace, m_shop.Wallet.Stars.Count(m_shop.Id), m_shop.Restored);
             m_burrow.transform.localPosition = new Vector3(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit, 0f);
 
             if (old != null)
@@ -462,6 +486,7 @@ namespace ZooTycoon.World
             {
                 RefreshOven(oven);
             }
+            RefreshWear();
         }
 
         private void Sync<TThing, TView>(Dictionary<TThing, TView> views, IReadOnlyList<TThing> things, TView prefab,
@@ -529,7 +554,7 @@ namespace ZooTycoon.World
                 return;
             }
 
-            view.ShowBaking((float)oven.Progress, oven.Ready);
+            view.ShowBaking((float)oven.Progress, oven.Ready, Icon(oven.Bread));
         }
 
         // 빈 진열대(설계 17)는 null

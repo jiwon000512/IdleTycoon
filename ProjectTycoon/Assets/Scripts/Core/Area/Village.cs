@@ -23,6 +23,7 @@ namespace ZooTycoon.Core
         public string WishSprite { get; }
         public double WishCost { get; }
         public bool WishGranted { get; internal set; }
+        public StoryStage Story { get; internal set; }
         public int Level { get; internal set; }
         public int Bonus => Level * m_village.Config.SkillStep;
         public bool IsShopping { get; internal set; }
@@ -51,6 +52,7 @@ namespace ZooTycoon.Core
         private readonly ZooState m_wallet;
 
         public VillageTable Config { get; }
+        public NeighborStories Stories => m_mall.Stories;
         public VillageArea First { get; }
         public VillageArea Second { get; }
         public RoomArea Room { get; }
@@ -83,7 +85,9 @@ namespace ZooTycoon.Core
 
         public Resident Find(string id)
         {
-            return m_residents.Find(r => r.Id == id);
+            foreach (Resident resident in m_residents)
+                if (resident.Id == id) return resident;
+            return null;
         }
 
         public Clerk Job(string id)
@@ -128,6 +132,7 @@ namespace ZooTycoon.Core
             }
 
             m_residents.Add(resident);
+            m_mall.Stories.MovedIn(resident);
             m_mall.Guide.Stop();
             m_mall.Bakery.Bus.Publish(new Events.QuestChanged(m_mall.Quests));
             return true;
@@ -188,6 +193,7 @@ namespace ZooTycoon.Core
             {
                 resident.Level = 0;
                 resident.WishGranted = false;
+                resident.Story = StoryStage.First;
                 resident.Furniture.Clear();
                 resident.IsShopping = false;
             }
@@ -201,6 +207,7 @@ namespace ZooTycoon.Core
                     {
                         resident.Level = Math.Clamp(home.Level, 0, Config.Improvements.Count);
                         resident.WishGranted = home.WishGranted;
+                        resident.Story = NeighborStories.RestoredStage(resident.Id, home.Story);
                         foreach (FurnitureData piece in Config.Furniture)
                         {
                             if (home.Furniture != null && home.Furniture.TryGetValue(piece.Id, out int spot))

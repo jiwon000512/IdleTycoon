@@ -69,6 +69,11 @@ namespace ZooTycoon.World
         // 작물 줄 수(곳 화면이 줄마다 그림을 준다)
         public int Rows => m_crops.Length;
 
+        public void SetRestored(bool restored)
+        {
+            m_body.color = restored ? Color.white : ShopInterior.Worn;
+        }
+
         private void Awake()
         {
             m_markY = m_emptyMark.transform.localPosition.y;

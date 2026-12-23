@@ -125,6 +125,7 @@ namespace ZooTycoon.Core
             bool doubled = Bakery.Wallet.Relics.CountSale();
             price *= doubled ? 2d : 1d;
             m_till.AddCoins(price);
+            Bakery.Restored = true;
             Bakery.Bus.Publish(new Events.BakeryVisitorPaid(head, price, doubled));
             Tip(head, price);
             Repath();

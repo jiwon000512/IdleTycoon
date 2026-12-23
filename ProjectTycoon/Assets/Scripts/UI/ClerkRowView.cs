@@ -44,6 +44,7 @@ namespace ZooTycoon.UI
         [SerializeField] private Button m_product;
         [SerializeField] private Image m_productIcon;
 
+        private Color? m_nameColor;
         private bool m_leaving;
         private ClerkPopupView.RowData m_nextData;
         private Sprite m_nextIcon;
@@ -107,6 +108,9 @@ namespace ZooTycoon.UI
                 m_badgeText.text = data.BadgeText ?? string.Empty;
             }
             m_name.text = data.Name;
+            // 비활성 템플릿을 복제하면 첫 Show가 Awake보다 먼저 불린다.
+            m_nameColor ??= m_name.color;
+            m_name.color = data.Suggested ? new Color32(62, 122, 76, 255) : m_nameColor.Value;
             m_slotPill.SetActive(data.Slot != null);
             m_slotText.text = data.Slot ?? string.Empty;
 

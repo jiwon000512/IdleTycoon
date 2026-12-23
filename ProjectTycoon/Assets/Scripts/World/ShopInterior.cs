@@ -8,6 +8,17 @@ namespace ZooTycoon.World
     {
         private readonly bool m_bakery;
         private readonly Transform m_parent;
+        private readonly Transform m_props;
+        public bool Restored { get; private set; }
+        public static readonly Color Worn = new Color32(197, 169, 143, 255);
+
+        public static void SetProps(Transform props, int count)
+        {
+            for (int i = 0; i < props.childCount; i++)
+            {
+                props.GetChild(i).gameObject.SetActive(i < count);
+            }
+        }
         private readonly SpriteRenderer m_display;
         private readonly SpriteRenderer m_cloth;
         private readonly SpriteRenderer m_gift;
@@ -17,6 +28,7 @@ namespace ZooTycoon.World
         {
             m_parent = parent;
             m_bakery = bakery;
+            m_props = bakery ? parent.Find("EntranceProps") : null;
             m_cloth = Put(bakery ? "Interiors/bakery_awning" : "Interiors/restaurant_noren", 0f, -0.73f, -1990);
             m_display = Put(bakery ? "Interiors/dough_board" : "Interiors/fishbowl", bakery ? -2.08f : -1.49f, -1.92f);
             m_gift = Put(bakery ? "Interiors/bread_basket" : "Interiors/teapot", bakery ? 1.49f : -2.49f, -1.78f);
@@ -38,13 +50,26 @@ namespace ZooTycoon.World
             return renderer;
         }
 
-        public Sprite Paint(BurrowShape.Result shape, Texture2D floor, Texture2D wall, Texture2D face, int stars)
+        public Sprite Paint(BurrowShape.Result shape, Texture2D floor, Texture2D wall, Texture2D face, int stars, bool restored)
         {
+            Restored = restored;
+            if (!restored)
+            {
+                stars = 0;
+            }
+            if (m_props != null)
+            {
+                SetProps(m_props, restored ? 1 + stars : 0);
+            }
             m_cloth.enabled = stars >= 5;
-            m_display.enabled = !m_bakery || stars >= 1;
+            m_display.enabled = restored && (!m_bakery || stars >= 1);
             m_gift.enabled = stars >= 3;
             m_lights[0].enabled = stars >= 4;
             m_lights[1].enabled = stars >= 4;
+            if (!restored)
+            {
+                return BurrowPainter.Paint(shape, floor, wall, face);
+            }
             Color32[] pixels = BurrowPainter.Pixels(shape, new BurrowPainter.Textures(floor, wall, face));
             for (int y = 0; y < shape.Height; y++)
             {
