@@ -303,11 +303,15 @@ def main():
         sheets(hat_folder, hats)
         sheet([hats['front'][0][0]], os.path.join(SHEETS, hat_folder, hat_folder + '.png'))
         made[place] = hats
-    # 손님
+    # 손님도 한 번에 만든다. make_visitors가 위의 동작 함수를 쓰므로 여기서 불러온다.
+    from make_visitors import build as build_visitors
+    made.update(build_visitors())
+    # 별도 원본을 쓰는 평가사 등은 기존 좌표로 만든다.
     for animal, views in VISITORS.items():
+        if animal in made:
+            continue
         frames = {v: animate(os.path.join(HERE, f'{animal}_{v}.png'), spec, v, animal, issues) for v, spec in views.items()}
         sheets(FOLDERS[animal], frames)
-        # 정지 그림(VisitorTable sprite)은 없는 종만 앞모습 숨쉬기 첫 프레임으로(옛 종의 그림은 그대로)
         still = os.path.join(SHEETS, FOLDERS[animal], FOLDERS[animal] + '.png')
         if not os.path.exists(still):
             sheet([frames['front'][0][0]], still, CELLS.get(FOLDERS[animal], CELL))

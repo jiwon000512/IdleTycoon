@@ -78,7 +78,7 @@ namespace ZooTycoon.World
         private float m_fidgetIn;
         private Sprite[] m_playing;
         private float m_height;
-        private float m_handRatio;
+        private float m_handHeight;
         private float m_shadowAlpha;
         private Vector3 m_shadowAt;
         private bool m_carrying;
@@ -99,7 +99,7 @@ namespace ZooTycoon.World
         // 2026-09-23: 집은 빵은 visitors.carryAt 자리에 든다. 앞발이면 옆모습에서 보는 쪽으로 내민다
         private Vector3 CarryOffset => m_carryOnHead
             ? HeadOffset + Vector3.up * 0.1f
-            : Fx.HandOffset(m_facing, m_height * m_handRatio + m_breadHalf, m_handReach);
+            : Fx.HandOffset(m_facing, m_handHeight, m_handReach);
 
         // 설계 11: 빵집 손님과 광장 손님이 같이 쓴다. origin = 그 곳(빵집·광장)의 원점
         public void Initialize(Visitor walker, FrameCache frames, Transform origin)
@@ -125,7 +125,7 @@ namespace ZooTycoon.World
             m_modelRoot.localScale = Vector3.one * (float)look.Scale;
             m_height = m_frontIdle[0].bounds.size.y * (float)look.Scale;
             m_carryOnHead = look.CarryAt == CarryAt.Head || walker is Clerk clerk && clerk.Thing is CuttingBoardInteractable;
-            m_handRatio = (float)look.HandRatio;
+            m_handHeight = m_height * (float)look.HandRatio + m_breadHalf;
             m_bubble.transform.localPosition = HeadOffset;
             m_say.transform.localPosition = HeadOffset + Vector3.up * Bubbles.SayLift;
             m_bubble.enabled = false;
@@ -209,12 +209,20 @@ namespace ZooTycoon.World
         public void Pick(Sprite bread, Vector3 from, int quantity)
         {
             m_carry.sprite = bread;
+            // 앞발에 빵 윗면을 맞추되 키가 작은 단골도 걸을 때 발끝이 보이게 한다.
+            if (!m_carryOnHead)
+            {
+                const float scale = 0.5f;
+                m_carry.transform.localScale = Vector3.one * scale;
+                float paw = m_height * (float)m_walker.Look.HandRatio;
+                m_handHeight = Mathf.Max(paw - bread.bounds.max.y * scale, 2f * k_Cell - bread.bounds.min.y * scale);
+            }
             // 봉지는 빵 두 개를 포개 보인다. 한 개만 남은 진열대에서는 한 개만 든다.
             if (quantity > 1)
             {
                 m_secondBread = new GameObject("SecondBread").AddComponent<SpriteRenderer>();
                 m_secondBread.transform.SetParent(m_carry.transform, false);
-                m_secondBread.transform.localPosition = new Vector3(-7f, 6f, 0f) * k_Cell;
+                m_secondBread.transform.localPosition = new Vector3(-10f, m_carryOnHead ? 6f : 2f, 0f) * k_Cell;
                 m_secondBread.sharedMaterial = m_carry.sharedMaterial;
                 m_secondBread.sortingLayerID = m_carry.sortingLayerID;
                 m_secondBread.sprite = bread;
