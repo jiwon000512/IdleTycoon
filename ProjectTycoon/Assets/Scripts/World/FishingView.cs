@@ -129,6 +129,7 @@ namespace ZooTycoon.World
         [SerializeField] private Sprite m_bridgeSide;
         [Tooltip("설계 53 · 61: 좌대(seat) · 떠내려온 상자(아트방 crate, 발끝 피벗). 상자 그림이 없으면 잔해(debris_*)의 [0], 그것도 없으면 둑 소품을 빌린다")]
         [SerializeField] private Sprite m_seat;
+        private Sprite m_seatPreview;
         [SerializeField] private Sprite m_crate;
         [SerializeField] private Sprite[] m_debris;
         [Tooltip("물속 물고기(<재료 id>_swim, 오른쪽을 봄, 가운데 피벗). 명물 그림자도 여기서(fish_king_catfish_swim)")]
@@ -231,6 +232,7 @@ namespace ZooTycoon.World
         {
             m_fishing = fishing;
             m_frames = frames;
+            m_seatPreview = frames.Get("Sprites/Riverside/seat_preview")[0];
             m_tables = tables;
             m_square = Fx.NewSquare();
             m_poopViews = new PoopViews(this, fishing, bus, m_poopPrefab, m_poopFrames, m_poopFrameRate, m_popupPrefab, tables, frames, ToWorld);
@@ -746,7 +748,8 @@ namespace ZooTycoon.World
                 {
                     foreach (FishingDecorData decor in island.Decor)
                     {
-                        Sprite prop = m_props.FirstOrDefault(sprite => sprite.name == decor.Sprite);
+                        Sprite prop = m_props.FirstOrDefault(sprite => sprite != null && sprite.name == decor.Sprite)
+                            ?? m_debris?.FirstOrDefault(sprite => sprite != null && sprite.name == decor.Sprite);
 
                         if (prop != null)
                         {
@@ -928,15 +931,17 @@ namespace ZooTycoon.World
 
             foreach (SeatInteractable seat in m_fishing.Seats)
             {
+                // 설치 전에는 다리와 등받이 테두리만 짙게 남긴 그림을 쓴다.
+                Sprite sprite = seat.Placed ? (m_seat != null ? m_seat : Prop("bank_bucket")) : m_seatPreview;
                 if (!m_seatArts.TryGetValue(seat, out SpriteRenderer art))
                 {
-                    art = NewRenderer(transform, "Seat", m_seat != null ? m_seat : Prop("bank_bucket"), Color.white, 0);
+                    art = NewRenderer(transform, "Seat", sprite, Color.white, 0);
                     art.spriteSortPoint = SpriteSortPoint.Pivot;
                     art.transform.localPosition = new Vector3(seat.Position.X, seat.Position.Y, 0f);
                     m_seatArts[seat] = art;
                 }
 
-                art.color = new Color(1f, 1f, 1f, seat.Placed ? 1f : k_GhostAlpha);
+                art.sprite = sprite;
                 // 손님이 올라앉은 좌대는 손님 뒤에(둘 다 발끝 정렬이라 같은 자리면 좌대가 손님을 덮는다, 사용자 2026-10-07)
                 art.sortingOrder = m_fishing.Visitors.Any(visitor => visitor.Seat == seat && visitor.OnSeat) ? -1 : 0;
             }

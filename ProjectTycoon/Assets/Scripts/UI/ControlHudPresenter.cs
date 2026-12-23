@@ -16,6 +16,7 @@ namespace ZooTycoon.UI
         private readonly IDisposable m_area;
         private readonly IDisposable m_guide;
         private readonly IDisposable m_coins;
+        private readonly IDisposable m_run;
 
         public event Action<Interactable> SheetRequested;
 
@@ -31,6 +32,13 @@ namespace ZooTycoon.UI
             m_area = bus.Subscribe<Events.AreaChanged>(Bus_AreaChanged);
             m_guide = bus.Subscribe<Events.GuideChanged>(Bus_GuideChanged);
             m_coins = bus.Subscribe<Events.CoinsChanged>(_ => Refresh());
+            m_run = bus.Subscribe<Events.RunChanged>(e =>
+            {
+                if (m_mall.Active == e.Fishing)
+                {
+                    Refresh();
+                }
+            });
             Refresh();
         }
 
@@ -44,6 +52,7 @@ namespace ZooTycoon.UI
             m_area.Dispose();
             m_guide.Dispose();
             m_coins.Dispose();
+            m_run.Dispose();
         }
 
         // 할 수 있는 행동이 없으면 마지막 아이콘을 흐리게 둔다. 설계 56: 값이 드는 대상이면 단추 아래 값 알약(모자라면 빨강)
@@ -52,7 +61,9 @@ namespace ZooTycoon.UI
             WombatArea area = m_mall.Active;
             ActionTable action = area.TargetAction;
             double cost = area.TargetCost;
-            m_view.SetInteract(action?.Icon, action != null, cost > 0d ? BigNumberFormatter.Format(cost) : null, cost > m_mall.Wombat.Worker.Wallet.Coins);
+            bool release = area is FishingArea fishing && fishing.Phase == FishingPhase.Tug && fishing.Running;
+            m_view.SetInteract(release ? "Sprites/Actions/release" : action?.Icon, action != null,
+                cost > 0d ? BigNumberFormatter.Format(cost) : null, cost > m_mall.Wombat.Worker.Wallet.Coins);
         }
 
         private void View_JoystickMoved(Vector2 value)

@@ -26,6 +26,7 @@
         { "sprite": "bank_pebbles", "x": 0.9, "y": -5.35 },
         { "sprite": "bank_bucket", "x": 1.45, "y": -4.65 },
         { "sprite": "water_lily", "x": -4.6, "y": -7.4 },
+        { "sprite": "debris_log", "x": 4.54, "y": -5.86 },
         { "sprite": "water_rock", "x": 5.4, "y": -6.85 }
       ]
     },
@@ -58,6 +59,7 @@
       "decor": [
         { "sprite": "bank_driftwood", "x": 13.6, "y": -11.35 },
         { "sprite": "bank_reeds", "x": 14.5, "y": -11.35 },
+        { "sprite": "debris_pot", "x": 10.25, "y": -10.9 },
         { "sprite": "water_lily", "x": 16.6, "y": -13.2 }
       ]
     },
