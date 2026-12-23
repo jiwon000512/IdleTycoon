@@ -128,6 +128,11 @@ class ManualChecks(unittest.TestCase):
         code, msg = check()
         self.assertEqual(code, 0, msg)
         for file, old, new in [
+            ("기획/게임-디자인-철학.md", None, None),
+            ("기획/게임-디자인-철학.md", "fixture", " "),
+            ("AGENTS.md", "기획/게임-디자인-철학.md", ""),
+            ("CLAUDE.md", "@기획/게임-디자인-철학.md", "기획/게임-디자인-철학.md"),
+            (".claude/rules/workflow.md", "기획/게임-디자인-철학.md", ""),
             (".codex/agents/balance-room.toml", None, None),
             (".agents/skills/unity-editor/scripts/bake.sh", None, None),
             (".codex/agents/art-room.toml", "developer_instructions", "instructions_typo"),
@@ -174,6 +179,30 @@ class ShellChecks(unittest.TestCase):
                                  'export PATH="$PWD/bin:/usr/bin:/bin"; ROOT="$PWD"; ' + script],
                                 cwd=self.root, env=env, capture_output=True, timeout=15)
         return result.returncode
+
+    def test_design_start_documents_in_index(self):
+        # 실제 저장소의 인덱스는 건드리지 않는다.
+        def git(*args):
+            subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+
+        def pre_commit():
+            hook = ROOT / "Tools/githooks/pre-commit"
+            return subprocess.run([self.bash, str(hook)], cwd=self.root, capture_output=True).returncode
+
+        git("init", "-q")
+        for name in ("AGENTS.md", "CLAUDE.md", ".claude/rules/workflow.md", "기획/진행상황.md"):
+            dest = self.root / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, dest)
+            git("add", "--", name)
+        path = "기획/게임-디자인-철학.md"
+        shutil.copyfile(ROOT / path, self.root / path)
+        self.assertEqual(pre_commit(), 1)
+        git("add", "--", path)
+        (self.root / path).write_bytes(b"x" * 12288)
+        self.assertEqual(pre_commit(), 0)
+        git("add", "--", path)
+        self.assertEqual(pre_commit(), 1)
 
     def test_two_threads_same_role(self):
         prefix = "source Tools/editor_lock.sh || exit 99; "

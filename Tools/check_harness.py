@@ -63,9 +63,15 @@ def check(root, start=False, snapshot=None):
         references(name)
         if name not in guide:
             errors.append(f"AGENTS.md에 규칙 경로 누락 → {name}")
-    for path in ("기획/진행상황.md", ".claude/rules/workflow.md"):
+    philosophy = "기획/게임-디자인-철학.md"
+    shared = (".claude/rules/workflow.md", "기획/진행상황.md", philosophy)
+    for path in shared:
         if path not in guide:
             errors.append(f"AGENTS.md에 시작 문서 누락 → {path}")
+    if f"@{philosophy}" not in read("CLAUDE.md", "시작 문서").splitlines():
+        errors.append(f"CLAUDE.md에 자동 읽기 누락 → {philosophy}")
+    if philosophy not in checked.get(".claude/rules/workflow.md", ""):
+        errors.append(f"공통 작업 절차에 디자인 기준 누락 → {philosophy}")
 
     skills = set(re.findall(r"스킬 `([\w-]+)`", guide))
     if not skills:
@@ -135,7 +141,6 @@ def check(root, start=False, snapshot=None):
     if legacy:
         warnings.append(f"훅 명령 {legacy}개는 $CLAUDE_PROJECT_DIR에 의존합니다. Codex 자동 실행은 확인하지 않았습니다.")
     read("Tools/githooks/pre-commit", "Git")
-    shared = (".claude/rules/workflow.md", "기획/진행상황.md")
     for entry in ("AGENTS.md", "CLAUDE.md"):
         if not read(entry, "시작 문서") or not all(checked.get(p) for p in shared):
             continue
