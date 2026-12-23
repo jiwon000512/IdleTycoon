@@ -222,28 +222,37 @@ def dining_table():
 
 def bread_basket():
     g = Grid(30, 23)
-    g.oval(0, 7, 29, 18, SHADE, INK)
-    # 긴 빵 한 개와 둥근 빵 두 개, 체크 냅킨을 걸친 등나무 바구니
-    g.shape([(2, 4), (2, 2), (4, 0), (7, 0), (17, 10), (16, 14), (12, 15)], OAK)
-    g.line(HONEY, (3, 4), (3, 2), (6, 1), (14, 9))
+    crust, toast, crumb = "#ac5327", "#ea973a", "#ffcd72"
+    wicker, weave = "#744332", "#bf7950"
+    g.oval(0, 7, 29, 18, SEAM, INK)
+    # 바게트의 칼집은 밝은 속살과 구운 껍질을 한 칸씩 맞댄다.
+    g.shape([(2, 4), (2, 2), (4, 0), (7, 0), (17, 10), (16, 14), (12, 15)], crust)
+    g.shape([(3, 4), (3, 2), (5, 1), (6, 1), (15, 10), (12, 13)], toast, None)
+    g.line(crumb, (3, 4), (3, 2), (6, 1), (13, 8))
+    g.line(crumb, (4, 4), (6, 2), (13, 9))
+    g.line(MILK, (4, 2), (5, 1))
     for x, y in ((5, 4), (8, 7), (11, 10)):
-        g.line(SHADE, (x, y), (x+2, y-2))
-        g.line(LIGHT, (x+1, y), (x+2, y-1))
-    g.oval(13, 3, 27, 15, WOOD, INK)
-    g.oval(14, 4, 26, 12, HONEY)
+        g.line(crust, (x, y), (x+2, y-2))
+        g.line(MILK, (x+1, y), (x+2, y-1))
+    g.oval(13, 3, 27, 15, crust, INK)
+    g.oval(14, 4, 26, 10, toast)
+    g.oval(15, 4, 25, 8, crumb)
     for x in (17, 21):
-        g.line(WOOD, (x, 6), (x+2, 8))
-        g.line(CREAM, (x+1, 5), (x+3, 7))
-    g.oval(6, 7, 18, 16, OAK, INK)
-    g.oval(7, 8, 17, 13, HONEY)
-    g.line(LIGHT, (10, 11), (12, 9), (14, 11))
-    g.line(WOOD, (10, 12), (12, 10), (14, 12))
-    g.shape([(0, 12), (29, 12), (27, 19), (24, 22), (5, 22), (2, 19)], SHADE)
+        g.line(crust, (x, 6), (x+2, 8))
+        g.line(MILK, (x+1, 5), (x+3, 7))
+    g.oval(6, 7, 18, 16, crust, INK)
+    g.oval(7, 8, 17, 13, toast)
+    g.oval(9, 8, 15, 11, crumb)
+    g.line(MILK, (10, 11), (12, 9), (14, 11))
+    g.line(crust, (10, 12), (12, 10), (14, 12))
+    # 바구니 안쪽과 밑단은 빵보다 어둡게 둔다.
+    g.shape([(0, 12), (29, 12), (27, 19), (24, 22), (5, 22), (2, 19)], wicker)
     for y in (15, 17, 19):
         for x in range(4 + (y // 2 % 2) * 2, 26, 4):
-            g.line(OAK, (x, y), (x+2, y))
-    g.box(0, 11, 29, 14, WOOD, INK, 1)
-    g.line(HONEY, (2, 12), (27, 12))
+            g.line(weave, (x, y), (x+2, y))
+    g.line(SEAM, (5, 21), (24, 21))
+    g.box(0, 11, 29, 14, SHADE, INK, 1)
+    g.line("#d79460", (2, 12), (27, 12))
     g.box(17, 11, 25, 18, CREAM, SEAM, 1)
     for x in (19, 23):
         g.line(PEACH, (x, 12), (x, 17))

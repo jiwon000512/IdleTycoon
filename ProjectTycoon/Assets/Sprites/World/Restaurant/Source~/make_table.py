@@ -1,6 +1,5 @@
-# 횟집 작은 탁자(2026-10-06 사용자 선택 B 「둥근 통나무 탁자」, 프롬프트 raw/prompt_table.txt).
-#   시안 raw/table_b.png는 한 칸 약 8.2px 정사각으로 그려졌다. 원본 그대로 옮긴다: 원본 픽셀 하나 = 2텍셀, 색 그대로(격자는 snap_codex가 정사각으로 찾음).
-#   바깥 번짐은 make_tank.clear_fringe로 지운다.
+# 횟집 2인 탁자. 원본의 찻잔과 젓가락 받침은 나뭇결보다 촘촘해 띠별로 격자를 잡는다.
+# 접시 밑변은 그림 위에서 26px. 양쪽 찻잔은 그 아래 27번째 줄부터, 가운데 36px은 비운다.
 # 출력: ../table.png(PPU 80, 피벗 밑변 가운데 = 기둥 발끝). 다른 곳에 쓰려면 인자로 경로
 # 사용: python make_table.py [출력.png]
 import os
@@ -14,12 +13,25 @@ sys.path.insert(0, HERE)
 import snap_codex  # noqa: E402
 from make_tank import clear_fringe  # noqa: E402
 
+
+def band(period, start):
+    path = os.path.join(HERE, 'raw', 'table_tea.png')
+    grid = (15, (87 - 1) % 15, period, (start - 1) % period)
+    cells, _ = snap_codex.snap(path, raw=True, fixed=grid, min_hole=40)
+    return clear_fringe(cells)
+
+
+def table():
+    top = band(13.4, 92)[:27]
+    tea = band(12.14, 89.5)[30:45]
+    leg = band(16.75, 89)[-24:]
+    out = np.vstack([top, tea, leg])
+    out[out[..., 3] == 0] = 0
+    assert out.shape == (66, 80, 4)
+    return Image.fromarray(out)
+
+
 if __name__ == '__main__':
     out_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'table.png')
-    tmp = os.path.join(HERE, 'raw', '_table_crop.png')
-    Image.open(os.path.join(HERE, 'raw', 'table_b.png')).convert('RGB').crop((560, 0, 1536, 1024)).save(tmp)   # 웜뱃을 뺀 오른쪽
-    cells, _ = snap_codex.snap(tmp, raw=True, square=True)
-    os.remove(tmp)
-    out = np.repeat(np.repeat(clear_fringe(cells), 2, 0), 2, 1)
-    Image.fromarray(out, 'RGBA').save(out_path)
-    print('table.png %d x %d px, %.3f x %.3f 유닛' % (out.shape[1], out.shape[0], out.shape[1] / 80, out.shape[0] / 80))
+    table().save(out_path)
+    print('table.png 80 x 66 px')

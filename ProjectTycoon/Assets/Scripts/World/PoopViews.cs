@@ -120,11 +120,33 @@ namespace ZooTycoon.World
                 return;
             }
 
-            Vector3 head = m_toWorld(m_area.Wombat.Mover.Position) + Vector3.up * k_PopupHeight;
+            Vector3 feet = m_toWorld(m_area.Wombat.Mover.Position);
+            Vector3 head = feet + Vector3.up * k_PopupHeight;
+            m_host.StartCoroutine(Sweep(feet));
             CoinPopup popup = UnityEngine.Object.Instantiate(m_popupPrefab, head, Quaternion.identity, m_host.transform);
             popup.Show(m_tables.Format(k_GainKey, e.Count), m_icons.Get(m_tables.Get<ItemTable>(e.Item).Icon)[0]);
             m_host.StartCoroutine(Fx.Burst(m_host.transform, White, head, k_GainBits, 0.9f, 2f, 8f, 0.45f, 2, k_Manure, k_BitOrder));
             m_host.StartCoroutine(Fx.Burst(m_host.transform, White, head, k_GainBits, 0.9f, 2f, 8f, 0.45f, 2, k_Gold, k_BitOrder));
+        }
+
+        // 한 번에 여러 개를 치워도 빗자루는 주인공 앞에서 한 번만 쓴다.
+        private IEnumerator Sweep(Vector3 feet)
+        {
+            var broom = new GameObject("Sweep").AddComponent<SpriteRenderer>();
+            broom.transform.SetParent(m_host.transform, false);
+            broom.sprite = m_icons.Get(m_tables.Get<ActionTable>(ActionTable.k_Clean).Icon)[0];
+            broom.sortingOrder = k_BitOrder - 1;
+            broom.transform.localScale = Vector3.one * (broom.sprite.pixelsPerUnit / 80f * 2f);
+            m_host.StartCoroutine(Fx.Burst(m_host.transform, White, feet, k_Bits, 1f, 0.8f, 4f, 0.28f, 2, k_Dirt, k_BitOrder));
+            const float seconds = 0.28f;
+            UnityEngine.Object.Destroy(broom.gameObject, seconds);
+            for (float t = 0f; broom != null && t < seconds; t += Time.deltaTime)
+            {
+                float k = t / seconds;
+                broom.transform.position = feet + new Vector3(0.62f - k, 0.23f - 0.1f * Mathf.Sin(k * Mathf.PI), 0f);
+                broom.transform.localRotation = Quaternion.Euler(0f, 0f, 35f - 65f * k);
+                yield return null;
+            }
         }
 
         private IEnumerator Drop(Transform poop, Vector3 at)

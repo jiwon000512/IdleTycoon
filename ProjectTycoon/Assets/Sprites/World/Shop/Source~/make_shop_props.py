@@ -218,7 +218,10 @@ def counter(stones):
     log_h = 1 + TOP + 1 + 6 + 1
     top = pot.shape[0] - 2                                # 단지가 윗면 뒤쪽에 선다
     H = top + log_h + stones.shape[0] - 1
-    c = Canvas(H, W, pal)
+    # 돌 받침과 단지의 팔레트는 유지하고 상판 · 모서리 · 앞판만 짙은 나무로 분리한다.
+    timber = dict(pal, A=(79, 41, 34), B=(121, 68, 48), C=(152, 87, 54),
+                  D=(146, 77, 48), E=(172, 100, 64), F=(240, 170, 102), G=(223, 156, 93))
+    c = Canvas(H, W, timber)
     sy = H - stones.shape[0]                              # 돌 받침(가운데 맞춤)
     sx = (W - stones.shape[1]) // 2
     c.a[sy:sy + stones.shape[0], sx:sx + stones.shape[1]][stones[..., 3] > 0] = stones[stones[..., 3] > 0]
@@ -248,6 +251,7 @@ def counter(stones):
         c.put(y + 3, x, 'A')
         c.put(y + 3, x + 1, 'O')
         c.put(y + 4, x + 1, 'A')
+        c.put(y + 4, x + 2, 'C')
     c.row(y + 1, x0 + 2, x0 + 30, 'C')                    # 껍질 윗줄 왼쪽에 빛
     c.row(y + 7, x0 + 2, x1 - 2, 'O')                     # 밑(둥근 모서리)
     c.put(y + 6, x0, '.')

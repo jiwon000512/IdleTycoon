@@ -1,21 +1,22 @@
-# -*- coding: utf-8 -*-
-# 오븐 연출(2026-09-23 사용자 선택: 시안 C 불빛 일렁임 + 굴뚝 연기, 빵 아이콘 없음). AI 없이 칸 단위(1칸 = 2px)로 그린다.
-# 입력: ../oven.png·../oven_2.png(몸통, 2026-09-29부터 make_shop_props.py가 만든다. 아궁이 = 상자 안 외곽선 색 칸). 출력(../):
-#   oven_fire_0~3·oven_2_fire_0~3  굽는 중 아궁이 불빛 + 불똥, 몸통과 같은 캔버스(몸통 위에 겹침), 8fps
-#   smoke_gray_00~11           굽는 중 굴뚝 회색 연기, 40×28칸, 피벗 하단 가운데 = 굴뚝 입구, 먼저 오른쪽으로 빠져 타이머를 비켜 오름, 8fps
-#   smoke_white_00~11          다 구움 굴뚝 흰 연기(불은 꺼짐), 같은 캔버스, 더 크고 많음, 8fps
-import math, os, random
+"""화덕 불꽃 4프레임(8fps)과 굴뚝 연기 12프레임. 한 칸 2px, 피벗은 아래 중앙.
+몸체는 make_bakery_set.py에서 생성한다. 불꽃은 몸체와 같은 캔버스에 그린다.
+"""
+import math
+from pathlib import Path
+
 import numpy as np
 from PIL import Image
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
-R, O, Y, W = (0xB8, 0x40, 0x28), (0xF0, 0x84, 0x38), (0xF8, 0xC8, 0x50), (0xFF, 0xEC, 0xA8)
-GLOW = (0x6C, 0x30, 0x24)
+SHOP = Path(__file__).resolve().parents[1]
+# 기존 불꽃의 투명 여백을 유지한다. 화구 한 칸 테두리까지 포함한 범위.
+OVENS = {'oven': (22, 34, 44, 50), 'oven_2': (21, 43, 47, 60)}
 GRAY, GRAY_D, GRAY_LINE = (0xB8, 0xB0, 0xAC), (0x98, 0x90, 0x8C), (0x70, 0x66, 0x62)
 WHITE, WHITE_D, WHITE_LINE = (0xF8, 0xF2, 0xEA), (0xDC, 0xD2, 0xC8), (0x9C, 0x8C, 0x84)
-# 이름, 아궁이 상자(x0,x1,y0,y1 칸). 아궁이 안 = 외곽선 색
-OVENS = [('oven', (21, 45, 34, 50)), ('oven_2', (20, 48, 43, 60))]   # 2026-09-30 오븐을 원본 격자로 다시 옮기며 아궁이 자리도 다시 잼
-DARK = (48, 24, 24)
+GLOW = (107, 43, 34)
+RED = (194, 61, 36)
+ORANGE = (246, 115, 38)
+GOLD = (255, 189, 55)
+LIGHT = (255, 240, 160)
 
 
 def up(a):
@@ -23,35 +24,50 @@ def up(a):
 
 
 def mouth(name, box):
-    a = np.asarray(Image.open(f'../{name}.png').convert('RGBA'))[::2, ::2]
-    x0, x1, y0, y1 = box
-    reg = np.zeros(a.shape[:2], bool)
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            reg[y, x] = a[y, x, 3] > 0 and tuple(int(v) for v in a[y, x, :3]) == DARK
-    fill = reg.copy()    # 가장자리 1칸은 아궁이 외곽선으로 남긴다
-    fill[1:] &= reg[:-1]; fill[:-1] &= reg[1:]; fill[:, 1:] &= reg[:, :-1]; fill[:, :-1] &= reg[:, 1:]
-    return fill
+    with Image.open(SHOP / f'{name}.png') as body:
+        rgb = np.array(body.convert('RGB'))[::2, ::2]
+    x0, y0, x1, y1 = box
+    mask = np.zeros(rgb.shape[:2], bool)
+    mask[y0:y1+1, x0:x1+1] = rgb[y0:y1+1, x0:x1+1].mean(2) < 60
+    # 테두리 한 칸을 남겨 밝은 면이 문틀과 붙지 않게 한다.
+    return mask & np.roll(mask, 1, 0) & np.roll(mask, -1, 0) & np.roll(mask, 1, 1) & np.roll(mask, -1, 1)
 
 
-def fire(fill, t):
-    # 아래가 뜨겁고 위로 식는 띠가 열마다 출렁인다 + 불똥 3개가 올라감
-    L = np.zeros(fill.shape + (4,), np.uint8)
-    ys, xs = np.nonzero(fill)
-    floor, top, xl, xr = ys.max(), ys.min(), xs.min(), xs.max()
-    h = floor - top + 1
+def fire(mask, t):
+    out = np.zeros(mask.shape + (4,), np.uint8)
+    ys, xs = np.nonzero(mask)
+    floor, height = ys.max(), ys.max() - ys.min() + 1
+    mid = (xs.min() + xs.max()) / 2
+    width = xs.max() - xs.min() + 1
+    # 왼쪽 · 가운데 · 오른쪽이 번갈아 솟고 끝이 가늘게 휜다.
+    tips = ((.57, .85, .48), (.45, .93, .64), (.55, .74, .70), (.68, .80, .58))
+    wind = (1, 0, -1, 0)
     for y, x in zip(ys, xs):
-        lvl = 1 - ((floor - y) / h + 0.12 * math.sin(x * .9 + t * math.pi / 2))
-        col = Y if lvl > .8 else O if lvl > .55 else R if lvl > .3 else GLOW if lvl > .05 else None
-        if col:
-            L[y, x] = col + (255,)
-    rnd = random.Random(3)
-    for i in range(3):
-        x = rnd.randint(xl + 2, xr - 2)
-        y = floor - 3 - ((t * 2 + i * 3) % 9)
-        if fill[y, x]:
-            L[y, x] = W + (255,)
-    return L
+        h = floor - y
+        heat = .24 - h / height - .12 * abs(x - mid) / width
+        for i, peak in enumerate(tips[t]):
+            u = h / (peak * height)
+            bend = wind[(t + i) % 4] * 2 * u + math.sin(u * 6 + i + t * math.pi / 2)
+            center = mid + (i - 1) * width * .31 + bend
+            radius = (.20 if i == 1 else .16) * width
+            heat = max(heat, 1 - u - (abs(x - center) / radius) ** 1.55)
+        if heat > -.43:
+            color = (LIGHT if heat > .76 else GOLD if heat > .43 else
+                     ORANGE if heat > .12 else RED if heat > -.15 else GLOW)
+            out[y, x] = color + (255,)
+    for side, phase in ((-1, t), (1, (t + 2) % 4)):
+        x = round(mid + side * (width * .31 - phase))
+        y = floor - round(height * .67) - phase
+        if mask[y, x]:
+            out[y, x] = (GOLD if phase < 2 else ORANGE) + (255,)
+    return out
+
+
+def make_fire():
+    for name, box in OVENS.items():
+        mask = mouth(name, box)
+        for t in range(4):
+            up(fire(mask, t)).save(SHOP / f'{name}_fire_{t}.png')
 
 
 def smoke(t, count, rmax, col, col_d, line, early=1.0):
@@ -72,11 +88,9 @@ def smoke(t, count, rmax, col, col_d, line, early=1.0):
     return L
 
 
-for name, box in OVENS:
-    fill = mouth(name, box)
-    for t in range(4):
-        up(fire(fill, t)).save(f'../{name}_fire_{t}.png')
-for t in range(12):
-    # 회색은 타이머(굴뚝 위 3~23칸, 좌우 10칸)를 비켜 가도록 먼저 옆으로 빠진다
-    up(smoke(t, 2, 3.5, GRAY, GRAY_D, GRAY_LINE, .45)).save(f'../smoke_gray_{t:02d}.png')
-    up(smoke(t, 3, 4.5, WHITE, WHITE_D, WHITE_LINE)).save(f'../smoke_white_{t:02d}.png')
+if __name__ == '__main__':
+    make_fire()
+    for t in range(12):
+        # 회색은 타이머를 비켜 가도록 먼저 옆으로 빠진다.
+        up(smoke(t, 2, 3.5, GRAY, GRAY_D, GRAY_LINE, .45)).save(SHOP / f'smoke_gray_{t:02d}.png')
+        up(smoke(t, 3, 4.5, WHITE, WHITE_D, WHITE_LINE)).save(SHOP / f'smoke_white_{t:02d}.png')

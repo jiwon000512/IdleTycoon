@@ -1,54 +1,19 @@
-# 설계 24 웜뱃 똥: 앞쪽 위에서 내려다본 네모 똥 한 덩이 + 위로 오르는 냄새 김 2프레임. 한 칸 2px · PPU 80, 피벗 아래 가운데(BakeryBaker).
-# 2026-10-01 사용자 선택 A(한 덩이): Codex 시안 shop_raw/poop_a~c.png(프롬프트 shop_raw/poop_prompt.txt, 거름 아이콘과 같은 결)을
-#   원본 격자 그대로 옮긴다(World/Source~/snap_codex.py, 정사각형 격자). 15×14칸. 김은 칸 무늬로 그려 물체 위 가운데에 얹는다.
-# 출력 ../poop_0.png · ../poop_1.png(김만 다르다). 실행: Windows Python(Pillow · numpy) make_poop.py
-import os
-import sys
-import numpy as np
-from PIL import Image
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..')
-RAW = os.path.join(HERE, 'shop_raw', 'poop_a.png')
-PX = 2
-STINK_COLOR = (150, 164, 112)
-STINK = [
-    [
-        "...g....g...",
-        "..g....g....",
-        "...g....g...",
-        "..g....g....",
-        "............",
-    ],
-    [
-        "..g....g....",
-        "...g....g...",
-        "..g....g....",
-        "...g....g...",
-        "............",
-    ],
-]
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'Source~'))
-import snap_codex  # noqa: E402
+"""웜뱃의 네모난 똥 · 냄새 김 두 프레임. 15×19칸, 아래 중앙 피벗."""
 
 
-def with_stink(cells, stink):
-    sh, sw = len(stink), len(stink[0])
-    h, w = cells.shape[:2]
-    width = max(w, sw)
-    out = np.zeros((sh + h, width, 4), np.uint8)
-    out[sh:, (width - w) // 2:(width - w) // 2 + w] = cells
-    left = (width - sw) // 2
-    for y, row in enumerate(stink):
-        for x, ch in enumerate(row):
-            if ch == 'g':
-                out[y, left + x] = STINK_COLOR + (255,)
-    return out
+def frames(body):
+    # 원본 시트와 같이 올리브색 두 가닥이 서로 엇갈려 위로 흐른다.
+    for phase in range(2):
+        out = body.copy()
+        for i, start in enumerate((3, 9)):
+            for y in range(4):
+                x = start + (y + phase + i + 1) % 2
+                out[2*y:2*y+2, 2*x:2*x+2] = (136, 157, 69, 255)
+        yield out
 
 
 if __name__ == '__main__':
-    cells, _ = snap_codex.snap(RAW, square=True, raw=True)
-    for i, stink in enumerate(STINK):
-        a = with_stink(cells, stink)
-        Image.fromarray(np.repeat(np.repeat(a, PX, 0), PX, 1)).save(os.path.join(OUT, 'poop_%d.png' % i))
-        print('poop_%d' % i, 'cells', a.shape[1], 'x', a.shape[0])
+    from make_bakery_set import SHOP, assemble, save
+
+    for index, pixels in enumerate(frames(assemble(SHOP / 'poop_0'))):
+        save(SHOP / f'poop_{index}', pixels)
