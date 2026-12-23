@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace ZooTycoon.Core
@@ -12,6 +13,7 @@ namespace ZooTycoon.Core
         private readonly BtNode<BakeryVisitor> m_brain;
         private readonly HashSet<string> m_tried = new HashSet<string>();
         private double m_patience;
+        private Vector2 m_shelfPosition;
         // 똥 둘레에 길이 막혀 이번 걸음을 못 간다(걷던 잎이 실패해 포기 가지로 넘어간다)
         private bool m_blocked;
 
@@ -41,6 +43,17 @@ namespace ZooTycoon.Core
         // 배치가 바뀌었다: 걷는 중이면 같은 목적지로 새 길을 찾는다(줄에 선·서러 가는 손님은 계산대가 옮긴다)
         internal void Repath()
         {
+            // 보관하거나 옮긴 진열대의 옛 자리에서는 빵을 집지 않는다.
+            if ((Phase == VisitorPhase.Walking || Phase == VisitorPhase.Looking) && Shelf != null
+                && (Shelf.Position != m_shelfPosition || !Bakery.Shelves.Contains(Shelf)))
+            {
+                Mover.Place(Position);
+                HasSpot = false;
+                Shelf = null;
+                Bubble.Clear();
+                return;
+            }
+
             if (Moving && Phase != VisitorPhase.ToQueue && Phase != VisitorPhase.Queued)
             {
                 WalkTo(Mover.Destination, Mover.ArriveFacing);
@@ -96,7 +109,7 @@ namespace ZooTycoon.Core
             return new BtSelector<BakeryVisitor>(
                 new BtSequence<BakeryVisitor>(
                     new BtAction<BakeryVisitor>(v => v.StartEnter(), (v, dt) => v.TickHopStatus(dt)),
-                    new BtRepeat<BakeryVisitor>(v => v.m_patience > 0d, findOnce),
+                    new BtRepeat<BakeryVisitor>(v => v.m_patience > 0d && v.Bakery.Shelves.Count > 0, findOnce),
                     new BtAction<BakeryVisitor>(v => v.StartToQueue(), (v, dt) => v.TickToQueue()),
                     new BtAction<BakeryVisitor>(null, (v, dt) => v.TickWaitCheckout()),
                     new BtAction<BakeryVisitor>(v => v.StartLeave(), (v, dt) => v.TickWalk()),
@@ -131,6 +144,11 @@ namespace ZooTycoon.Core
         // 설계 17: 진열대는 그 빵 재고가 있는 가장 가까운 곳, 없으면 가장 가까운 진열대(거기서 기다린다)
         private BtStatus ChooseBread()
         {
+            if (Shelf == null && Bread != null)
+            {
+                return Choose(Bread);
+            }
+
             int weightSum = 0;
 
             foreach (BreadTable bread in Bakery.UnlockedBreads)
@@ -194,6 +212,7 @@ namespace ZooTycoon.Core
         private bool StartWalkToShelf()
         {
             Phase = VisitorPhase.Walking;
+            m_shelfPosition = Shelf.Position;
 
             if (HasSpot && IsShelfSpot(Shelf, Spot))
             {
@@ -209,7 +228,7 @@ namespace ZooTycoon.Core
 
         private BtStatus TickWalk()
         {
-            if (m_blocked)
+            if (m_blocked || Phase == VisitorPhase.Walking && Shelf == null)
             {
                 return BtStatus.Failure;
             }
@@ -266,6 +285,11 @@ namespace ZooTycoon.Core
 
         private BtStatus TickLook(double dt)
         {
+            if (Shelf == null)
+            {
+                return BtStatus.Failure;
+            }
+
             if (Shelf.Bread == Bread && Shelf.Stock > 0)
             {
                 Bubble.Clear();

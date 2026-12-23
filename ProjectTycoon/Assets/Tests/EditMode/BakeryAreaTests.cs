@@ -337,6 +337,44 @@ namespace ZooTycoon.Tests
             Assert.That(paidAt - queuedAt, Is.EqualTo(m_config.CheckoutSeconds).Within(k_Tolerance));
         }
 
+        [TestCase(VisitorPhase.Walking)]
+        [TestCase(VisitorPhase.Looking)]
+        public void Customer_StoredShelfCannotGiveBread(VisitorPhase phase)
+        {
+            BakeryArea shop = Create(c => m_arrivalSeconds = 1000d);
+            BakeryVisitor customer = null;
+            int picked = 0;
+            m_bus.Subscribe<Events.BakeryVisitorArrived>(e => customer = e.Visitor);
+            m_bus.Subscribe<Events.BakeryVisitorPicked>(_ => picked++);
+            RunUntil(shop, () => customer != null && customer.Phase == phase);
+            ShelfInteractable shelf = customer.Shelf;
+            shelf.Put(customer.Bread, 2);
+            Assert.That(shop.TryStore(shelf), Is.True);
+            RunUntil(shop, () => customer.Angry, 3d);
+            Assert.That(customer.HasSpot, Is.False);
+            Assert.That(picked, Is.Zero);
+            Assert.That(shelf.Stock, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Customer_FindsReplacementWhenShelfStored()
+        {
+            BakeryArea shop = Create(c => m_arrivalSeconds = 1000d);
+            BakeryVisitor customer = null;
+            m_bus.Subscribe<Events.BakeryVisitorArrived>(e => customer = e.Visitor);
+            RunUntil(shop, () => customer != null && customer.Phase == VisitorPhase.Looking);
+            ShelfInteractable shelf = customer.Shelf;
+            shelf.Put(customer.Bread, 2);
+            Assert.That(shop.TryStore(shelf), Is.True);
+            Assert.That(shop.TryPlaceStored("shelf", shelf.Position), Is.True);
+            ShelfInteractable replacement = shop.Shelves[0];
+            replacement.Put(customer.Bread, 2);
+            RunUntil(shop, () => customer.Phase == VisitorPhase.Picking);
+            Assert.That(customer.Shelf, Is.SameAs(replacement));
+            Assert.That(replacement.Stock, Is.EqualTo(1));
+            Assert.That(shelf.Stock, Is.EqualTo(2));
+        }
+
         // 원하는 빵(식빵)이 어디에도 없으면 가장 가까운 진열대(크루아상) 앞에서 2초 두리번 → 크루아상으로 바꿔 집는다(설계 17: 진열대는 빵에 묶이지 않는다)
         [Test]
         public void Customer_WantedBreadNowhere_LooksAtNearestShelfThenTakesNextBread()
