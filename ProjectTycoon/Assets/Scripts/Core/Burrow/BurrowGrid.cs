@@ -56,6 +56,28 @@ namespace ZooTycoon.Core
             }
         }
 
+        // 시작 8칸 중 끝줄을 좌우로 옮긴다. 입구와 아래쪽 계산 공간은 그대로 둔다.
+        internal static IEnumerable<Cell> Shop(bool wide)
+        {
+            foreach (Cell cell in Columns(2, wide ? 3 : 4))
+            {
+                yield return cell;
+            }
+
+            if (wide)
+            {
+                yield return new Cell(-2, 1);
+                yield return new Cell(1, 1);
+            }
+        }
+
+        // 저장한 가게는 시작 모양까지 포함한다. 복원 직후 RestorePlacement에서 길과 파기 대상을 다시 만든다.
+        internal void RestoreShop(IEnumerable<Cell> cells)
+        {
+            m_cells.Clear();
+            m_cells.UnionWith(cells);
+        }
+
         public bool Contains(Cell cell)
         {
             return m_cells.Contains(cell);

@@ -28,6 +28,21 @@ namespace ZooTycoon.Tests
             mall.Tick(1d / 60d);
         }
 
+        [Test]
+        public void WideLane_EachDoorConnectsToStairsAndReturnPoint()
+        {
+            Village village = new TestGame(wide: true).Mall.Village;
+            foreach (VillageArea street in new[] { village.First, village.Second })
+            {
+                foreach (HomeInteractable door in street.Sites.Take(VillageArea.k_Lots))
+                {
+                    Vector2 outside = door.Position - new Vector2(0f, 0.55f);
+                    Assert.That(street.Nav.IsWalkable(outside), Is.True);
+                    Assert.That(street.Nav.FindPath(street.Gate, outside), Is.Not.Null.And.Not.Empty);
+                }
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void Stairs_UnlockWithQueueAndReturnWithoutLoop(bool stream)

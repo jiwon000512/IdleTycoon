@@ -269,7 +269,7 @@ namespace ZooTycoon.Core
             switch (area)
             {
                 case BakeryArea bakery:
-                    DigCells(bakery.Grid, save.Cells);
+                    bakery.Grid.RestoreShop(save.Cells.Select(c => new Cell(c[0], c[1])));
 
                     foreach (BreadTable bread in tables.GetAll<BreadTable>())
                     {
@@ -318,7 +318,7 @@ namespace ZooTycoon.Core
                         restaurant.RestoreOpen();
                     }
 
-                    DigCells(restaurant.Grid, save.Cells);
+                    restaurant.Grid.RestoreShop(save.Cells.Select(c => new Cell(c[0], c[1])));
                     break;
                 case FishingArea fishing when save.Fishing != null:
                     fishing.Restore(save.Fishing.Log.Where(pair => Find<FishTable>(tables, pair.Key) != null).ToDictionary(pair => pair.Key, pair => pair.Value));

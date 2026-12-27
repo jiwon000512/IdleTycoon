@@ -17,6 +17,11 @@ namespace ZooTycoon.UI
         private RectTransform m_topBar;
         private RectTransform m_note;
         private RectTransform m_location;
+#if UNITY_STANDALONE
+        private RectTransform m_goal;
+        private Vector2 m_locationRest;
+#endif
+        private bool m_horizontal;
         private Rect m_safeArea;
         private Vector2Int m_screen;
 
@@ -25,6 +30,12 @@ namespace ZooTycoon.UI
             m_topBar = topBar;
             m_note = note;
             m_location = location;
+#if UNITY_STANDALONE
+            m_locationRest = location.anchoredPosition;
+            m_goal = (RectTransform)topBar.GetComponent<TopBarView>().Quest.transform;
+#else
+            m_horizontal = false;
+#endif
             FitTop();
         }
 
@@ -77,7 +88,23 @@ namespace ZooTycoon.UI
         private void LateUpdate()
         {
             FitTop();
-            float y = -k_Margin;
+#if UNITY_STANDALONE
+            // 아주 좁은 창에서는 원래 세로 줄로 돌려 목표 카드 자리를 비운다.
+            float width = m_topBar.rect.width;
+            bool horizontal = width >= 2160f;
+            // 가운데는 출입구와 평가 간판이 보이도록 비워 둔다.
+            float goalX = width >= 2800f ? Mathf.Max(0.32f, (760f + m_goal.rect.width * 0.5f) / width) : 0.5f;
+            if (!Mathf.Approximately(m_goal.anchorMin.x, goalX))
+            {
+                m_goal.anchorMin = m_goal.anchorMax = new Vector2(goalX, 1f);
+            }
+            if (horizontal != m_horizontal)
+            {
+                m_horizontal = horizontal;
+                m_location.anchoredPosition = horizontal ? new Vector2(400f, -k_Margin) : m_locationRest;
+            }
+#endif
+            float offset = -k_Margin;
 
             for (int i = 0; i < m_items.Count; i++)
             {
@@ -88,13 +115,13 @@ namespace ZooTycoon.UI
                     continue;
                 }
 
-                float scale = k_Size / item.rect.width;
+                float scale = m_horizontal ? 1f : k_Size / item.rect.width;
                 RectTransform slot = m_slots[i];
                 // 우편은 이미 내려간 상단 바의 자식이다.
                 slot.anchorMin = slot.anchorMax = slot.parent == m_topBar ? Vector2.one : m_topBar.anchorMax;
                 slot.localScale = new Vector3(scale, scale, 1f);
-                slot.anchoredPosition = new Vector2(-k_Margin, y);
-                y -= item.rect.height * scale + k_Gap;
+                slot.anchoredPosition = m_horizontal ? new Vector2(offset, -k_Margin) : new Vector2(-k_Margin, offset);
+                offset -= (m_horizontal ? item.rect.width : item.rect.height * scale) + k_Gap;
             }
         }
     }

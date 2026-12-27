@@ -35,13 +35,28 @@ namespace ZooTycoon.Core
             Village = village;
             m_hill = hill;
             // 굴길까지 한 줄 더 둬서 앞집의 선물과 다음 집 이름표 사이에 마당을 낸다.
-            Ground = new CellMetrics(Tables).Build(BurrowGrid.Columns(2, 6).ToList());
+            var metrics = new CellMetrics(Tables);
+            List<Cell> lane = BurrowGrid.Columns(2, 6).ToList();
+            if (bakery.WideLayout)
+            {
+                // 계단과 굴길은 그대로 두고, 집이 놓이는 구간만 좌우로 넓힌다.
+                for (int row = 1; row <= 4; row++)
+                {
+                    lane.Add(new Cell(-2, row));
+                    lane.Add(new Cell(1, row));
+                }
+            }
+            Ground = metrics.Build(lane);
             List<NavRect> walls = new List<NavRect>();
             List<HomeInteractable> sites = new List<HomeInteractable>();
             InteractableTable table = Tables.Get<InteractableTable>(HomeInteractable.k_Id);
             for (int i = 0; i < k_Lots; i++)
             {
                 float x = (i == 1 ? 1.69f : -1.58f) * (hill ? -1f : 1f);
+                if (bakery.WideLayout)
+                {
+                    x += Math.Sign(x) * metrics.CellWidth;
+                }
                 float y = -4.42f - 2.94f * i - (hill && i == 1 ? 0.25f : 0f);
                 sites.Add(new HomeInteractable(table, this, new Vector2(x, y), hill ? i + k_Lots : i));
                 walls.Add(new NavRect(x - 0.97f, y + 0.12f, x + 0.97f, y + 0.81f));

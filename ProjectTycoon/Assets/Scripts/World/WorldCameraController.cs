@@ -40,12 +40,15 @@ namespace ZooTycoon.World
         private float m_spotLeft;
         private float m_spotZoomNow = 1f;
         private bool m_wide;
+#if UNITY_STANDALONE
+        private bool m_workshop;
+#endif
 
         private void Awake()
         {
             m_camera = GetComponent<Camera>();
 #if UNITY_STANDALONE
-            m_rightInset = 0.045f;
+            m_rightInset = 0f;
 #endif
             m_size = m_camera.orthographicSize;
         }
@@ -62,14 +65,14 @@ namespace ZooTycoon.World
             }
         }
 
-        public void Follow(Transform target, Rect bounds, Func<Vector2, Vector2> framing = null)
+        public void Follow(Transform target, Rect bounds, Func<Vector2, Vector2> framing = null, bool workshop = false)
         {
             m_target = target;
             m_framing = framing;
             m_bounds = bounds;
 #if UNITY_STANDALONE
-            // 작은 굴과 주거 골목은 가까이 본다. 1080p에서 도트 한 칸을 4px 또는 3px로 그린다.
-            m_size = bounds.width <= 10f ? 3.375f : 4.5f;
+            m_workshop = workshop;
+            m_size = DesktopSize();
             m_camera.orthographicSize = m_size;
             m_sizeVelocity = 0f;
 #endif
@@ -81,7 +84,23 @@ namespace ZooTycoon.World
         public void SetBounds(Rect bounds)
         {
             m_bounds = bounds;
+#if UNITY_STANDALONE
+            m_size = DesktopSize();
+#endif
         }
+
+#if UNITY_STANDALONE
+        private float DesktopSize()
+        {
+            // 가게 경계에는 좌우 한 칸씩 아직 파지 않은 흙이 포함된다.
+            if (m_workshop && m_bounds.width <= 14f && m_bounds.height <= 7f)
+            {
+                return 2.7f;
+            }
+            bool small = m_workshop ? m_bounds.width <= 14f : m_bounds.width <= 10f;
+            return small ? 3.375f : 4.5f;
+        }
+#endif
 
         // 편집 모드: 멈춰 서서 팬만 받는다. 다시 따라갈 때는 제자리에서 부드럽게 붙는다
         public void SetFollowing(bool following)
@@ -89,6 +108,16 @@ namespace ZooTycoon.World
             m_following = following;
             m_velocity = Vector2.zero;
             m_spotLeft = 0f;
+#if UNITY_STANDALONE
+            if (!following)
+            {
+                // 아래 작업대를 제외한 70%에 파기 표식까지 맞춘다. 큰 굴은 기존처럼 끌어서 본다.
+                float half = Mathf.Max(m_bounds.height / 1.4f, m_bounds.width / (2f * m_camera.aspect));
+                m_camera.orthographicSize = Mathf.Clamp(half, m_size, m_size * 1.5f);
+                m_sizeVelocity = 0f;
+                Apply(Clamp(m_focus + Vector2.down * m_camera.orthographicSize * 0.3f));
+            }
+#endif
         }
 
         public void Pan(Vector2 delta)
@@ -112,6 +141,7 @@ namespace ZooTycoon.World
             float wideSize = m_size * k_WideZoom;
 #if UNITY_STANDALONE
             wideSize = Mathf.Max(wideSize, m_bounds.height * 0.5f, m_bounds.width * 0.5f / m_camera.aspect);
+            if (!m_following && !m_wide) return;
 #endif
             float goal = spot ? m_size / m_spotZoomNow : m_wide ? wideSize : m_size;
             m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, goal, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
@@ -152,8 +182,23 @@ namespace ZooTycoon.World
         {
             float hh = m_camera.orthographicSize;
             float hw = hh * m_camera.aspect;
-            return new Vector2(ClampAxis(focus.x, m_bounds.xMin + hw, m_bounds.xMax - hw + 2f * hw * m_rightInset),
-                ClampAxis(focus.y, m_bounds.yMin + hh, m_bounds.yMax - hh + 2f * hh * m_topInset));
+            Rect frame = m_bounds;
+#if UNITY_STANDALONE
+            if (!m_following)
+            {
+                // 맨 아래 파기 표식도 작업대 위까지 끌어올릴 수 있어야 한다.
+                frame.yMin -= 0.62f * hh;
+            }
+            else if (m_workshop && m_spotLeft <= 0f)
+            {
+                // 평소에는 파기 여백을 줄이고 입구와 양쪽 작업대를 함께 비춘다.
+                frame.xMin += 0.44f * hh;
+                frame.xMax -= 0.44f * hh;
+                frame.yMin += 0.42f * hh;
+            }
+#endif
+            return new Vector2(ClampAxis(focus.x, frame.xMin + hw, frame.xMax - hw + 2f * hw * m_rightInset),
+                ClampAxis(focus.y, frame.yMin + hh, frame.yMax - hh + 2f * hh * m_topInset));
         }
 
         // 경계가 화면보다 좁으면 가운데

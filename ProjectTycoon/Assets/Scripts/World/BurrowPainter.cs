@@ -166,7 +166,26 @@ namespace ZooTycoon.World
 
                     if (ledge[x, y] > 0)
                     {
-                        color = k_Ledge[ledge[x, y] - 1];
+                        int step = ledge[x, y];
+                        color = k_Ledge[step - 1];
+                        if (step > 1 && step < k_Ledge.Length)
+                        {
+                            // 윗단에 빛이 닿고 아래 단은 어두워지는 끊긴 점토 층.
+                            bool lower = y >= step && mask[x, y - step];
+                            bool upper = y + step < h && mask[x, y + step];
+                            bool side = !lower && !upper;
+                            int along = side ? shape.OriginY + y : shape.OriginX + x;
+                            int join = Mod(along + (side ? 5 : 0), 23);
+                            int depth = lower ? step : k_Ledge.Length + 1 - step;
+                            if (join == 0 && depth >= 3 || depth == 5)
+                            {
+                                color = new Color32(114, 71, 59, 255);
+                            }
+                            else if (depth == 2 || (join == 1 && depth == 3))
+                            {
+                                color = new Color32(211, 158, 113, 255);
+                            }
+                        }
                     }
                     else if (mask[x, y] && row > 0)
                     {
@@ -178,6 +197,10 @@ namespace ZooTycoon.World
                         if (y >= 2 && shape.WallRow[x, y - 2] > 0)
                         {
                             color = Color32.Lerp(color, k_Ledge[0], shape.WallRow[x, y - 1] > 0 ? 0.28f : 0.16f);
+                        }
+                        else if (y >= 6 && shape.WallRow[x, y - 6] > 0)
+                        {
+                            color = Color32.Lerp(color, k_Ledge[0], 0.10f);
                         }
                         else if ((x > 1 && !mask[x - 2, y]) || (x + 2 < w && !mask[x + 2, y]))
                         {

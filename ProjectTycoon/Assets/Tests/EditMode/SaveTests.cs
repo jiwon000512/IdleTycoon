@@ -35,14 +35,14 @@ namespace ZooTycoon.Tests
         public BakeryArea Bakery => Mall.Bakery;
 
         // clock: 설계 54 오늘의 일 시계(없으면 기기 시각)
-        public TestGame(TableSet tables = null, int seed = 1, Func<DateTime> clock = null, bool openPlaza = true)
+        public TestGame(TableSet tables = null, int seed = 1, Func<DateTime> clock = null, bool openPlaza = true, bool wide = false)
         {
             Tables = tables ?? TestTables.Load();
             Bus = new EventBus();
             State = ZooState.CreateNew(Tables, Bus);
             SeededRandom random = new SeededRandom(seed);
             Wombat wombat = new Wombat(Tables, State);
-            BakeryArea bakery = new BakeryArea(State, Tables, random, wombat, Bus);
+            BakeryArea bakery = new BakeryArea(State, Tables, random, wombat, Bus, wide);
             Mall = new Mall(bakery, new PlazaArea(Tables, bakery, random, wombat, Bus), new FarmArea(Tables, random, wombat, Bus), Bus, clock: clock);
 
             // 설계 64: 광장 모양과 상관없는 테스트는 굴길 · 주머니를 다 파 둔다
@@ -70,6 +70,45 @@ namespace ZooTycoon.Tests
 
     public sealed class SaveTests
     {
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void ShopLayout_ReloadKeepsDugCellsAndPrice(bool source, bool destination)
+        {
+            var game = new TestGame(wide: source);
+            var copy = new TestGame(wide: destination);
+            BakeryArea bakery = game.Bakery;
+            RestaurantArea restaurant = game.Mall.Restaurant;
+            Assert.That(bakery.Grid.Cells.Count, Is.EqualTo(8));
+            Assert.That(bakery.Grid.Contains(new Cell(-2, 1)), Is.EqualTo(source));
+            Assert.That(restaurant.Grid.Cells, Is.EquivalentTo(bakery.Grid.Cells));
+            Assert.That(bakery.Grid.DigCost, Is.EqualTo(copy.Bakery.Grid.DigCost));
+            bakery.Grid.Dig(bakery.Grid.Frontier().First());
+            GameSave.Apply(JsonConvert.DeserializeObject<SaveData>(game.Json()), copy.State, copy.Mall, copy.Tables);
+            Assert.That(copy.Bakery.Grid.Cells, Is.EquivalentTo(bakery.Grid.Cells));
+            Assert.That(copy.Bakery.Grid.DigCost, Is.EqualTo(bakery.Grid.DigCost));
+            Assert.That(copy.Mall.Restaurant.Grid.Cells, Is.EquivalentTo(restaurant.Grid.Cells));
+            Assert.That(copy.Bakery.Ovens[0].Position, Is.EqualTo(bakery.Ovens[0].Position));
+            Assert.That(copy.Mall.Restaurant.DiningTables[0].Position, Is.EqualTo(restaurant.DiningTables[0].Position));
+        }
+
+        [Test]
+        public void ShopLayout_WideWorkplacesAreReachable()
+        {
+            var game = new TestGame(wide: true);
+            BakeryArea bakery = game.Bakery;
+            RestaurantArea restaurant = game.Mall.Restaurant;
+            Assert.That(bakery.CanMove(bakery.Counter, bakery.Counter.Position), Is.EqualTo(PlacementCheck.Ok));
+            Assert.That(bakery.CanMove(bakery.Ovens[0], bakery.Ovens[0].Position), Is.EqualTo(PlacementCheck.Ok));
+            Assert.That(bakery.CanMove(bakery.Shelves[0], bakery.Shelves[0].Position), Is.EqualTo(PlacementCheck.Ok));
+            Assert.That(restaurant.CanMove(restaurant.Boards[0], restaurant.Boards[0].Position), Is.EqualTo(PlacementCheck.Ok));
+            Assert.That(restaurant.CanMove(restaurant.Tanks[0], restaurant.Tanks[0].Position), Is.EqualTo(PlacementCheck.Ok));
+            foreach (DiningTableInteractable table in restaurant.DiningTables)
+            {
+                Assert.That(restaurant.CanMove(table, table.Position), Is.EqualTo(PlacementCheck.Ok));
+            }
+        }
+
         [Test]
         public void FirstHarvest_RestoresOnlyThatFloorAndSurvivesReload()
         {

@@ -167,9 +167,14 @@ namespace ZooTycoon.Game
             State = ZooState.CreateNew(Tables, Bus);
             SystemRandom random = new SystemRandom();
             Wombat wombat = new Wombat(Tables, State);
-            BakeryArea bakery = new BakeryArea(State, Tables, random, wombat, Bus);
+#if UNITY_STANDALONE
+            const bool wide = true;
+#else
+            const bool wide = false;
+#endif
+            BakeryArea bakery = new BakeryArea(State, Tables, random, wombat, Bus, wide);
             Mall = new Mall(bakery, new PlazaArea(Tables, bakery, random, wombat, Bus), new FarmArea(Tables, random, wombat, Bus), Bus, new FishingArea(Tables, random, wombat, Bus),
-                new RestaurantArea(State, Tables, random, wombat, Bus), () => DateTime.Now + m_clockShift);
+                new RestaurantArea(State, Tables, random, wombat, Bus, wide), () => DateTime.Now + m_clockShift);
             // 설계 59: 새 게임은 광장에서, 빵집 문은 닫힌 채
             Mall.StartNew();
         }

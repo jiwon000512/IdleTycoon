@@ -85,11 +85,14 @@ namespace ZooTycoon.Core
         }
 
         // 첫 손님은 광장에서 온다. 웜뱃은 계산대 뒤에서 시작한다
-        public BakeryArea(ZooState state, TableSet tables, IRandom random, Wombat wombat, EventBus bus) : base(tables, random, wombat, bus)
+        internal bool WideLayout { get; }
+
+        public BakeryArea(ZooState state, TableSet tables, IRandom random, Wombat wombat, EventBus bus, bool wide = false) : base(tables, random, wombat, bus)
         {
+            WideLayout = wide;
             m_config = tables.Get<BakeryConfigTable>(BakeryConfigTable.k_Bakery);
             m_state = state;
-            Grid = new BurrowGrid(BurrowGrid.Columns(2, 4), m_config.DigBaseCost, m_config.DigCostGrowth, CellBounds.None, bus);
+            Grid = new BurrowGrid(BurrowGrid.Shop(wide), m_config.DigBaseCost, m_config.DigCostGrowth, CellBounds.None, bus);
             bus.Subscribe<Events.Dug>(Bus_Dug);
             Layout = new BakeryLayout(tables);
             m_digs = new DigSet(Row(DigInteractable.k_Id), Grid, Layout.Cells.CellRect, this);
@@ -106,9 +109,13 @@ namespace ZooTycoon.Core
 
             // 시작 배치는 표(오븐 입구 왼쪽 · 진열대 오른쪽 위 · 계산대 가운데 아래). 첫 빵은 해금된 채 시작(설계 17)
             m_unlocked.Add(tables.GetAll<BreadTable>()[0]);
-            Create(Row(ShelfInteractable.k_Id), new Vector2((float)m_config.ShelfX, (float)m_config.ShelfY));
-            Create(Row(OvenInteractable.k_Id), new Vector2((float)m_config.OvenX, (float)m_config.OvenY));
-            Create(Row(CounterInteractable.k_Id), new Vector2((float)m_config.CounterX, (float)m_config.CounterY));
+            // 양옆으로 반 칸씩 물려 중앙에 손님 줄을 낸다. 배치 격자에 맞춘다.
+            float offset = wide ? Snap(new Vector2(Layout.CellWidth * 0.5f, 0f)).X : 0f;
+            float workY = Snap(Layout.Cells.CellCenter(new Cell(0, 1))).Y;
+            float counterY = Snap(Layout.Cells.CellCenter(new Cell(0, 2))).Y;
+            Create(Row(ShelfInteractable.k_Id), new Vector2((float)m_config.ShelfX + offset, wide ? workY : (float)m_config.ShelfY));
+            Create(Row(OvenInteractable.k_Id), new Vector2((float)m_config.OvenX - offset, wide ? workY : (float)m_config.OvenY));
+            Create(Row(CounterInteractable.k_Id), new Vector2((float)m_config.CounterX, wide ? counterY : (float)m_config.CounterY));
             RebuildLayout();
             EnterAt(Layout.WombatHome);
         }

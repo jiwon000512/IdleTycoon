@@ -33,6 +33,21 @@ namespace ZooTycoon.UI
             }
         }
 
+        // 가로 가방은 탭도 그리드의 양 끝에 맞춘다. 유물 창이 쓰는 같은 탭은 그대로 둔다.
+        internal void FitGrid(float width)
+        {
+            RectTransform first = (RectTransform)m_tabs[0].transform;
+            RectTransform second = (RectTransform)m_tabs[1].transform;
+            float gap = second.anchoredPosition.x - first.anchoredPosition.x - first.rect.width;
+            float stride = (width + gap) / m_tabs.Length;
+            for (int i = 0; i < m_tabs.Length; i++)
+            {
+                RectTransform tab = (RectTransform)m_tabs[i].transform;
+                tab.anchoredPosition = new Vector2(i * stride, tab.anchoredPosition.y);
+                tab.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, stride - gap);
+            }
+        }
+
         public void Show(int selected, string[] labels)
         {
             m_current = selected;

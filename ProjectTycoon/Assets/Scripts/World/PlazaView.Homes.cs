@@ -188,8 +188,11 @@ namespace ZooTycoon.World
                 float unit = BurrowShape.k_PixelsPerUnit;
                 float x = shape.OriginX / unit;
                 float y = -shape.OriginY / unit;
-                Bounds = new Rect(origin.x + x, origin.y + y - shape.Height / unit,
-                    shape.Width / unit, shape.Height / unit - 1.08f);
+                float height = shape.Height / unit;
+#if !UNITY_STANDALONE
+                height -= 1.08f;
+#endif
+                Bounds = new Rect(origin.x + x, origin.y + y - shape.Height / unit, shape.Width / unit, height);
                 m_ground = BurrowPainter.PaintLane(area, new BurrowPainter.Textures(art.m_floorTile, art.m_wallTile, art.m_wallFace));
                 art.Place(m_root, m_ground, x, y, -2000);
                 bool hill = area.Id == VillageArea.k_Hill;

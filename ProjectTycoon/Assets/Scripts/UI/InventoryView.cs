@@ -127,6 +127,13 @@ namespace ZooTycoon.UI
 
         private void Awake()
         {
+#if UNITY_STANDALONE
+            var grid = m_grid.GetComponent<GridLayoutGroup>();
+            float stride = grid.cellSize.x + grid.spacing.x;
+            m_panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, m_panel.sizeDelta.x + 2f * stride);
+            grid.constraintCount += 2;
+            m_bagTabs.FitGrid(m_panel.rect.width - m_panel.GetComponent<VerticalLayoutGroup>().padding.horizontal);
+#endif
             m_openButton.onClick.AddListener(() => OpenClicked?.Invoke());
             m_upgradeRod.onClick.AddListener(() =>
             {

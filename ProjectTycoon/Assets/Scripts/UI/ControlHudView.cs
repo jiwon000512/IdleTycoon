@@ -132,7 +132,7 @@ namespace ZooTycoon.UI
             m_desktop = true;
             m_joystick.gameObject.SetActive(false);
             m_interactBreath.anchorMin = m_interactBreath.anchorMax = Vector2.right;
-            m_interactBreath.anchoredPosition = new Vector2(-208f, 208f);
+            m_interactBreath.anchoredPosition = new Vector2(-152f, 172f);
             key.SetParent(m_interactBreath, false);
         }
 

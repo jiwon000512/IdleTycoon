@@ -194,11 +194,14 @@ namespace ZooTycoon.World
         {
             IAreaView view = m_views[m_mall.Active];
             Func<Vector2, Vector2> framing = view is PlazaView plaza ? plaza.FrameShore : null;
+#if !UNITY_STANDALONE
             if (m_mall.Active is VillageArea || m_mall.Active is RoomArea)
             {
                 framing = at => new Vector2(view.Origin.x, at.y);
             }
-            m_camera.Follow(view.Wombat, view.Bounds, framing);
+#endif
+            m_camera.Follow(view.Wombat, view.Bounds, framing,
+                m_mall.Active is BakeryArea || m_mall.Active is RestaurantArea || m_mall.Active is FarmArea);
         }
 
         // 굴을 팠다(빵집 · 농장 층): 웜뱃이 있는 곳의 카메라 경계를 다시 잰다

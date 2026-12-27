@@ -65,7 +65,8 @@ namespace ZooTycoon.UI
 
             var scaler = GetComponentInParent<Canvas>().rootCanvas.GetComponent<CanvasScaler>();
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            // 가로 화면의 하단 편집기와 큰 팝업도 한 화면에 들어오도록 세로 기준을 둔다.
+            scaler.referenceResolution = new Vector2(1560f, 1920f);
             hud.UseDesktop(m_key);
             m_edit.FitDesktop();
             // 팝업은 UiFx가 여는 순서로 앞에 놓는다. 시트만 별도 루트 없이 Dim을 둔다.
@@ -193,6 +194,7 @@ namespace ZooTycoon.UI
         {
             if (m_direction == direction) return;
             m_direction = direction;
+            if (direction != Vector2.zero) m_move.transform.parent.gameObject.SetActive(false);
             m_hud.Move(direction);
         }
 

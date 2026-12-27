@@ -76,13 +76,13 @@ namespace ZooTycoon.Core
             }
         }
 
-        public RestaurantArea(ZooState state, TableSet tables, IRandom random, Wombat wombat, EventBus bus) : base(tables, random, wombat, bus)
+        public RestaurantArea(ZooState state, TableSet tables, IRandom random, Wombat wombat, EventBus bus, bool wide = false) : base(tables, random, wombat, bus)
         {
             Config = tables.Get<RestaurantConfigTable>(RestaurantConfigTable.k_Main);
             Wallet = state;
             Evaluation = new Evaluation(this, state.Stars, bus);
             m_board = new BoardInteractable(Row(BoardInteractable.k_Id), this, Evaluation);
-            Grid = new BurrowGrid(BurrowGrid.Columns(2, 4), Config.DigBaseCost, Config.DigCostGrowth, CellBounds.None, bus);
+            Grid = new BurrowGrid(BurrowGrid.Shop(wide), Config.DigBaseCost, Config.DigCostGrowth, CellBounds.None, bus);
             bus.Subscribe<Events.Dug>(Bus_Dug);
             Layout = new RestaurantLayout(tables);
             m_digs = new DigSet(Row(DigInteractable.k_Id), Grid, Layout.Cells.CellRect, this);
@@ -95,7 +95,14 @@ namespace ZooTycoon.Core
 
             foreach (StartThingData start in Config.Start)
             {
-                Create(Row(start.Kind), new Vector2((float)start.X, (float)start.Y));
+                Vector2 at = new Vector2((float)start.X, (float)start.Y);
+                if (wide && start.Kind == DiningTableInteractable.k_Id)
+                {
+                    // 끝줄 식탁 둘은 새로 펼친 양쪽 날개 가운데로 옮긴다.
+                    at = Snap(Layout.Cells.CellCenter(new Cell(start.X < 0 ? -2 : 1, 1)));
+                }
+
+                Create(Row(start.Kind), at);
             }
 
             RebuildLayout();

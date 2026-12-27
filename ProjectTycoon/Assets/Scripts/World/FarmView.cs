@@ -275,7 +275,9 @@ namespace ZooTycoon.World
         {
             m_restored = m_farm.Restored;
             m_arch.GetComponent<SpriteRenderer>().color = m_restored ? Color.white : ShopInterior.Worn;
+            // 굴의 바깥 여백도 같은 흙이다. 낡은 색을 배경까지 이어 사각 경계를 없앤다.
             m_burrow.color = m_restored ? Color.white : new Color32(218, 198, 178, 255);
+            m_backdrop.color = m_burrow.color;
             int tilled = 0;
             foreach (var pair in m_plots)
             {
