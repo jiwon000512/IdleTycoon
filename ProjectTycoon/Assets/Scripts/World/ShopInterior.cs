@@ -3,12 +3,13 @@ using ZooTycoon.Core;
 
 namespace ZooTycoon.World
 {
-    // 빈 땅과 파낼 벽은 원래 색을 유지한다. 가게 안쪽에만 바닥을 깔고 기존 입구 여백에 소품을 둔다.
+    // 가게 안쪽에만 바닥을 깔고 기존 입구 여백에 소품을 둔다.
     internal sealed class ShopInterior
     {
         private readonly bool m_bakery;
         private readonly Transform m_parent;
         private readonly Transform m_props;
+        private readonly OakEntrance m_oak;
         public bool Restored { get; private set; }
         public static readonly Color Worn = new Color32(197, 169, 143, 255);
 
@@ -29,6 +30,10 @@ namespace ZooTycoon.World
             m_parent = parent;
             m_bakery = bakery;
             m_props = bakery ? parent.Find("EntranceProps") : null;
+            if (bakery)
+            {
+                m_oak = new OakEntrance(parent, 0f);
+            }
             m_cloth = Put(bakery ? "Interiors/bakery_awning" : "Interiors/restaurant_noren", 0f, -0.73f, -1990);
             m_display = Put(bakery ? "Interiors/dough_board" : "Interiors/fishbowl", bakery ? -2.08f : -1.49f, -1.92f);
             m_gift = Put(bakery ? "Interiors/bread_basket" : "Interiors/teapot", bakery ? 1.49f : -2.49f, -1.78f);
@@ -53,6 +58,12 @@ namespace ZooTycoon.World
         public Sprite Paint(BurrowShape.Result shape, Texture2D floor, Texture2D wall, Texture2D face, int stars, bool restored)
         {
             Restored = restored;
+            if (m_bakery)
+            {
+                floor = m_oak.Floor;
+                wall = m_oak.Earth;
+                m_oak.Light(restored, stars >= 1);
+            }
             if (!restored)
             {
                 stars = 0;
@@ -123,16 +134,33 @@ namespace ZooTycoon.World
             {
                 return light;
             }
-            int variation = ((row + (u + 3000 - x) / width) & 1) * 6;
             if (m_bakery)
             {
-                int grain = (x + row * 17) % width;
-                if ((y == 5 && grain >= 8 && grain <= 17) || (y == 10 && grain >= 35 && grain <= 49))
+                int board = (u + width * 100 + row * 23) / width;
+                int seed = (board * 17 + row * 13) % 41;
+                int tone = seed % 11 - 5;
+                int grain = (x + seed) % width;
+                if (y == height - 1 || x == 1)
                 {
-                    variation -= 10;
+                    tone -= 13;
                 }
-                return new Color32((byte)(216 + variation), (byte)(160 + variation), (byte)(112 + variation), 255);
+                else if ((y == 4 && grain < 14) || (y == 9 && grain >= 24 && grain <= 45))
+                {
+                    tone -= 9;
+                }
+                else if (y == 5 && grain < 19 || y == 10 && grain >= 27 && grain <= 39)
+                {
+                    tone += 7;
+                }
+                int knot = Mathf.Abs(x - 9 - seed) + 2 * Mathf.Abs(y - 7);
+                if (seed % 3 == 0 && (knot <= 1 || knot == 5))
+                {
+                    tone -= 15;
+                }
+                tone -= v < 3 ? 19 : v < 6 ? 9 : 0;
+                return new Color32((byte)(207 + tone), (byte)(147 + tone), (byte)(96 + tone), 255);
             }
+            int variation = ((row + (u + 3000 - x) / width) & 1) * 6;
             if (Mathf.Min(x, width - x) + Mathf.Min(y, height - y) <= 5)
             {
                 return seam;

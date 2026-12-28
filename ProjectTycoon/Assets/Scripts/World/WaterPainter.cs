@@ -140,6 +140,10 @@ namespace ZooTycoon.World
                     int y = h - 1 - index / w;
                     Color32 wave = tile[(tileSize - 1 - Mod(shape.OriginY + y, tileSize)) * tileSize + Mod(shape.OriginX + x, tileSize)];
                     Color32 shore = pixels[index];
+                    if (shoreDetails != null)
+                    {
+                        wave = CreekLight(wave, shape.OriginX + x, shape.OriginY + y, i, shore.a);
+                    }
                     if (shore.a == 0)
                     {
                         frame[index] = wave;
@@ -156,6 +160,31 @@ namespace ZooTycoon.World
             }
 
             return frames;
+        }
+
+        // 냇가의 물 마스크 안에서만 반사광을 그린다. 네 장의 물결을 따라 짧은 띠가 갈라졌다 이어진다.
+        private static Color32 CreekLight(Color32 wave, int x, int y, int frame, byte bank)
+        {
+            int band = Mod(y, 17);
+            int row = (y - band) / 17;
+            int drift = frame == 3 ? 1 : frame;
+            int u = Mod(x + 37 * row + 11 * (row & 3) + drift * 2, 83);
+            int v = band - 6 - (u >> 4);
+            int width = 5 + ((row + frame) & 3);
+            Color32 water = Color32.Lerp(wave, new Color32(0, 151, 154, 255), 0.38f);
+            if (bank > 0)
+            {
+                water = Color32.Lerp(water, new Color32(91, 212, 193, 255), 0.48f);
+            }
+            if ((v == 0 && Mathf.Abs(u - 28) <= width) || (v == 2 && Mathf.Abs(u - 18) <= 2))
+            {
+                return Color32.Lerp(water, new Color32(206, 251, 222, 255), (row + frame) % 3 == 0 ? 0.82f : 0.46f);
+            }
+            if (Mathf.Abs(v) <= 2 && Mathf.Abs(u - 28) < width + 4)
+            {
+                return Color32.Lerp(water, new Color32(75, 203, 188, 255), 0.46f);
+            }
+            return water;
         }
 
         private static bool OnLand(NavRect[] lands, System.Numerics.Vector2 p)

@@ -54,6 +54,7 @@ namespace ZooTycoon.World
         [SerializeField] private float m_digSeconds = 0.6f;
         [Tooltip("지상 계단. 원점 = 띠 밑변 가운데")]
         [SerializeField] private Transform m_stairs;
+        private OakEntrance m_oak;
         [SerializeField] private WombatView m_wombat;
         [Tooltip("설계 29: 웜뱃 석상(자리는 Core 석상 기준점)")]
         [SerializeField] private Transform m_statue;
@@ -140,6 +141,7 @@ namespace ZooTycoon.World
             if (plaza.Layout.StreamVillage)
             {
                 m_shoreDetails = Resources.Load<Texture2D>("Sprites/Riverside/shore_details").GetPixels32();
+                m_oak = new OakEntrance(transform, plaza.Layout.StairsFloor.X);
             }
             m_missions = missions;
             m_tables = tables;
@@ -223,7 +225,7 @@ namespace ZooTycoon.World
         {
             BurrowShape.Result shape = m_plaza.Layout.Shape;
             Sprite old = m_burrow.sprite;
-            m_burrow.sprite = BurrowPainter.Paint(shape, m_floorTile, m_wallTile, m_wallFace);
+            m_burrow.sprite = BurrowPainter.Paint(shape, m_oak?.Floor ?? m_floorTile, m_oak?.Earth ?? m_wallTile, m_wallFace);
             m_burrow.transform.localPosition = new Vector3(shape.OriginX / BurrowShape.k_PixelsPerUnit, -shape.OriginY / BurrowShape.k_PixelsPerUnit, 0f);
 
             if (old != null)

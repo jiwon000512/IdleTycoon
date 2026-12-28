@@ -46,6 +46,7 @@ namespace ZooTycoon.World
         private Sprite[] m_firePlaying;
         private Sprite[] m_smokePlaying;
         private SpriteRenderer m_baked;
+        private SpriteRenderer m_embers;
 
         private Sprite[] FireFrames => m_upgraded ? m_upgradedFire : m_baseFire;
 
@@ -54,6 +55,8 @@ namespace ZooTycoon.World
             m_baked = new GameObject("Baked").AddComponent<SpriteRenderer>();
             m_baked.transform.SetParent(transform, false);
             m_baked.sortingOrder = m_fire.sortingOrder;
+            m_embers = OakEntrance.Put(transform, "ember", 0f, -0.045f, m_body.sortingOrder - 1);
+            m_embers.enabled = false;
             m_timerY = m_timer.transform.localPosition.y;
             m_readyPosition = m_readyText.transform.localPosition;
         }
@@ -116,6 +119,7 @@ namespace ZooTycoon.World
             m_readyText.enabled = done;
             m_readyText.text = $"x{ready}";
             Play(m_fire, m_fireAnimator, done ? null : FireFrames, ref m_firePlaying);
+            m_embers.enabled = !done;
             Play(m_smoke, m_smokeAnimator, done ? m_whiteSmoke : m_graySmoke, ref m_smokePlaying);
         }
 
@@ -124,10 +128,13 @@ namespace ZooTycoon.World
         {
             m_timer.sprite = m_timerFrames[Mathf.RoundToInt(Mathf.Clamp01(progress) * (m_timerFrames.Length - 1))];
             m_fire.color = progress < 0.33f ? new Color32(255, 206, 162, 255) : new Color32(255, 255, 255, 255);
+            float pulse = Mathf.Sin(Mathf.Floor(Time.time * m_fxFrameRate) * 2.4f);
+            m_embers.color = new Color(1f, 1f, 1f, 0.72f + 0.16f * progress + 0.09f * pulse);
         }
 
         public void ShowEmpty()
         {
+            m_embers.enabled = false;
             m_baked.sprite = null;
             m_timer.enabled = false;
             m_readyText.enabled = false;
