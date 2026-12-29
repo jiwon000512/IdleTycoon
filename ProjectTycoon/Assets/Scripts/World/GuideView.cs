@@ -62,9 +62,9 @@ namespace ZooTycoon.World
         private void LateUpdate()
         {
             var scene = m_mall?.Scene;
-            if (scene != null && (scene.Dining || scene.Outside))
+            if (scene != null && (scene.Dining || scene.Outside || scene.AtSupper || scene.Helping))
             {
-                bool walk = scene.Beat == StoryBeat.Chair || scene.Beat == StoryBeat.Sign || scene.Beat == StoryBeat.Waiting;
+                bool walk = scene.Beat == StoryBeat.Bench || scene.Beat == StoryBeat.Chair || scene.Beat == StoryBeat.Sign || scene.Beat == StoryBeat.Waiting;
                 if (!walk || scene.Action != StoryAction.None) { Hide(); return; }
                 var point = scene.Target;
                 PointTo(m_origin(m_mall.Active) + new Vector3(point.X, point.Y, 0f), true);

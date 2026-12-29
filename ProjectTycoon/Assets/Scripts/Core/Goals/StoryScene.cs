@@ -27,11 +27,11 @@ namespace ZooTycoon.Core
         internal void Step(double dt) => Mover.Advance(WalkSpeed * dt);
     }
 
-    public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Guest, Sign, Chair, Knock, Reply, Join, Shared }
-    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock }
+    public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Request, Response, Gathering, Bench, Bag, Bite, Cheers, Guest, Sign, Chair, Knock, Reply, Join, Shared }
+    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat }
 
     // 화면에 잠깐 있는 동선과 대사만 맡는다. 초대와 식사의 기억은 기존 저장에 남긴다.
-    public sealed class StoryScene
+    public sealed partial class StoryScene
     {
         private readonly Mall m_mall;
         private NeighborStories Stories => m_mall.Stories;
@@ -72,6 +72,9 @@ namespace ZooTycoon.Core
             get
             {
                 if (m_editing) return StoryAction.None;
+                if (Helping || AtSupper) return NeighborAction();
+                if ((Beat == StoryBeat.None || Beat == StoryBeat.Waiting) && Stories.SupperReady && !Stories.SupperSeen && Stories.AtTable)
+                    return StoryAction.Gather;
                 if (m_mall.Active == m_mall.Bakery && Stories.Tracked == Stories.Cloud && Stories.CanAct(Stories.Cloud))
                     return Stories.Cloud.Story == StoryStage.First ? StoryAction.Unfold : StoryAction.Stamp;
                 switch (Beat)
@@ -87,7 +90,9 @@ namespace ZooTycoon.Core
 
         public bool RightStamp => Player.X > Stories.Point(Stories.Cloud).X;
         public Vector2 Stamp(bool right) => Stories.Point(Stories.Cloud) + new Vector2(right ? 0.62f : -0.62f, 0.43f);
-        public Vector2 Target => Action == StoryAction.Stamp ? Stamp(RightStamp)
+        public Vector2 Target => Helping ? RequestPoint
+            : AtSupper || Action == StoryAction.Gather ? SupperPoint
+            : Action == StoryAction.Stamp ? Stamp(RightStamp)
             : Action == StoryAction.Unfold ? Stories.Point(Stories.Cloud) + Vector2.UnitY
             : Beat == StoryBeat.Waiting ? Dew.Position + Vector2.UnitY * 0.55f
             : Beat == StoryBeat.Sign ? Sign + new Vector2(-0.36f, 1.46f)
@@ -111,6 +116,7 @@ namespace ZooTycoon.Core
         public void Clear()
         {
             if (Dining) Shop.EndMeal();
+            ClearNeighbors();
             if (Cloud != null) Stories.Cloud.OnStage = false;
             if (Dew != null) Stories.Dew.OnStage = false;
             Change(StoryBeat.None);
@@ -142,6 +148,7 @@ namespace ZooTycoon.Core
         {
             if (m_editing) return;
             if (Dining && !Shop.Closing) Clear();
+            if (Beat == StoryBeat.None || Beat == StoryBeat.Waiting) MeetNeighbor();
             if (Beat == StoryBeat.None && Stories.InvitationPending && m_mall.Active == m_mall.Plaza)
             {
                 Vector2 door = m_mall.Plaza.BakeryDoor.Floor;
@@ -162,12 +169,19 @@ namespace ZooTycoon.Core
                 if (Elapsed >= LineTime * 2) Clear();
             }
             else if (Outside) TickInvitation();
+            else if (Helping) TickRequest(dt);
+            else if (AtSupper) TickSupper(dt);
             else TickMeal();
         }
 
         public bool TryTap(Vector2 point)
         {
             if (Action == StoryAction.None) return false;
+            if (ChoosingLight && Vector2.Distance(point, Reflection) < 0.51f)
+            {
+                Neighbor.Line = "s_retry";
+                return true;
+            }
             if (Action == StoryAction.Stamp)
             {
                 bool right = point.X > Stories.Point(Stories.Cloud).X;
@@ -188,6 +202,11 @@ namespace ZooTycoon.Core
             if (expected == StoryAction.None || expected != Action) return false;
             switch (expected)
             {
+                case StoryAction.Help: return HelpNeighbor();
+                case StoryAction.Gather: return BeginSupper();
+                case StoryAction.SitTogether:
+                case StoryAction.Unwrap:
+                case StoryAction.Eat: return SupperAction(expected);
                 case StoryAction.Unfold:
                     if (!Stories.TryAct(Stories.Cloud, StoryStage.First)) return false;
                     Stories.Track(Stories.Cloud);
@@ -262,7 +281,7 @@ namespace ZooTycoon.Core
 
         public bool BeginMeal()
         {
-            if (m_editing || Dining || !Shop.TryBeginMeal()) return false;
+            if (m_editing || Beat != StoryBeat.None || !Shop.TryBeginMeal()) return false;
             m_resuming = Shop.Meal == MealMemory.Answered;
             ChooseTable();
             m_walkLimit = Vector2.Distance(Sign, Player) + Config.StoryRange;

@@ -37,7 +37,7 @@ namespace ZooTycoon.Core
         public bool SupperSeen { get; private set; }
         public int Finished => m_village.Residents.Count(r => r.Story == StoryStage.Done);
         public bool SupperReady => m_village.WishesOpen && Finished == m_village.Count;
-        public Vector2 Table => m_mall.Plaza.Layout.StairsFloor + new Vector2(-2.45f, -0.82f);
+        public Vector2 Table => m_mall.Plaza.Layout.StairsFloor + new Vector2(-2.01f, -0.95f);
         public Vector2 Lantern => m_mall.Plaza.Layout.BankExit(-1) - new Vector2(0f, 1.22f);
         public bool AtTable => m_mall.Active == m_mall.Plaza && Near(Table);
         public event Action<Resident> Welcomed;
@@ -233,7 +233,7 @@ namespace ZooTycoon.Core
 
         public int Actions(Resident r)
         {
-            if (r.Id == k_Dew) return m_village.Config.Knocks;
+            if (r.Id == k_Dew && r.Story == StoryStage.Second) return 2;
             if (r.Id == k_Acorn && r.Story == StoryStage.First) return m_village.Config.GrainCount;
             return 1;
         }
@@ -253,7 +253,7 @@ namespace ZooTycoon.Core
                 if (bread != "b01" && bread != "b02") return false;
                 Bread = bread;
             }
-            if (r.Id == k_Cloud || r.Id == k_Pebble)
+            if (r.Id == k_Cloud || r.Id == k_Pebble || r.Id == k_Dew && m_mall.Restaurant.Restored)
             {
                 r.Story = StoryStage.Done;
                 Stop();
@@ -304,6 +304,13 @@ namespace ZooTycoon.Core
             Completed?.Invoke(owner);
         }
 
+        public void GuideToSupper()
+        {
+            Stop();
+            if (m_mall.Active != m_mall.Plaza)
+                m_mall.Guide.TryStart(PlazaArea.k_Id, null, Guide.k_Story, null);
+        }
+
         public bool TryFinishSupper()
         {
             if (!SupperReady || SupperSeen || !AtTable) return false;
@@ -333,6 +340,8 @@ namespace ZooTycoon.Core
                 if (data?.SupperBread == "b01" || data?.SupperBread == "b02") Bread = data.SupperBread;
                 else Cloud.Story = StoryStage.Second;
             }
+            // 이미 서빙한 옛 저장에 남아 있는 대기만 정리한다. 다시 보상이나 완료 이벤트를 발생시키지 않는다.
+            if (Dew.Story == StoryStage.Waiting && m_mall.Restaurant.Restored) Dew.Story = StoryStage.Done;
             Resident tracked = data?.TrackedStory == k_Cloud ? Cloud : m_village.Find(data?.TrackedStory);
             if (Unlocked(tracked) && tracked.Story != StoryStage.Done) Track(tracked);
             SupperSeen = SupperReady && data?.SupperSeen == true;

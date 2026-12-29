@@ -121,6 +121,89 @@ namespace ZooTycoon.World
         private int m_lastKnock;
         private int m_lastReply;
 
+        private readonly CastMember m_neighbor = new CastMember();
+        private readonly List<CastMember> m_guests = new List<CastMember>();
+        private int m_dinnerTaps;
+
+        private void Neighbors(StoryScene scene)
+        {
+            m_neighbor.Sync(this, scene.Neighbor);
+            while (m_guests.Count < scene.Guests.Count) m_guests.Add(new CastMember());
+            for (int i = 0; i < m_guests.Count; i++)
+                m_guests[i].Sync(this, i < scene.Guests.Count ? scene.Guests[i] : null);
+            if (scene.Helping) ShowRequest(scene);
+            if (scene.AtSupper) ShowSupper(scene);
+            else m_dinnerTaps = 0;
+        }
+
+        private void ShowRequest(StoryScene scene)
+        {
+            var friend = scene.Neighbor.Resident;
+            Point at = scene.RequestPoint;
+            bool first = scene.RequestStage == StoryStage.First;
+            float bounce = Mathf.Sin(Mathf.PI * Mathf.Clamp01((float)scene.SinceTap * 4f));
+            switch (friend.Id)
+            {
+                case k_Acorn:
+                    int count = first ? m_stories.Actions(friend) - scene.Progress : 1;
+                    for (int i = 0; i < count; i++)
+                        Draw("Sprites/Items/wheat", at + new Point((i - (count - 1) * 0.5f) * 0.31f, Bob), 0.29f, 4100);
+                    if (first && scene.Progress > 0) Draw(k_Bird, at + new Point(-0.54f, 0.17f + Bob), 0.36f, 4101);
+                    break;
+                case k_Dew:
+                    Draw("Sprites/Stories/bowl", at + new Point(-0.23f, 0f), 0.26f, 4100, first || scene.Progress > 0 ? 1f : 0.5f);
+                    Draw("Sprites/Stories/bowl", at + new Point(0.23f, 0.13f * bounce), 0.26f, 4100, scene.Beat == StoryBeat.Response ? 1f : 0.5f);
+                    break;
+                case k_Moss:
+                    Draw("Sprites/Decor/plant_pot", at, 0.49f, 4100);
+                    if (first) Draw("Sprites/Interiors/watering_can", at + new Point(0.36f, 0.25f + Bob), 0.41f, 4101);
+                    break;
+                case k_Mist:
+                    if (scene.ChoosingLight) Draw(k_Ripple, scene.Reflection, 0.3f + Bob, 4100);
+                    Draw(k_Lamp, at + Point.UnitY * Bob, 0.51f, 4100);
+                    break;
+                case k_Pebble:
+                    Draw(k_Plank, at + Point.UnitY * Bob, 0.25f, 4100);
+                    break;
+            }
+        }
+
+        private void ShowSupper(StoryScene scene)
+        {
+            Point table = m_stories.Table;
+            StoryBeat beat = scene.Beat;
+            foreach (StoryActor guest in scene.Guests)
+            {
+                if (!guest.Moving) continue;
+                Point item = guest.Position + new Point(guest.Position.X < table.X ? 0.32f : -0.32f, 0.38f + Bob);
+                Draw(guest.Resident.Id == k_Dew ? "Sprites/Stories/bowl" : Prop(guest.Resident), item, 0.32f, 4100);
+            }
+            Draw("Sprites/Interiors/dining_table", table + Point.UnitY * 0.66f, 0.88f, 5);
+            if (beat == StoryBeat.Gathering && scene.Progress == 0) return;
+            if (beat == StoryBeat.Gathering)
+            {
+                int tap = 1 + (int)(scene.Elapsed / m_mall.Village.Config.KnockGap);
+                if (tap > m_dinnerTaps && tap <= m_mall.Village.Config.Knocks)
+                {
+                    SoundManager.Instance.Play(tap == 1 ? SoundTable.k_DrawTap0 : SoundTable.k_DrawTap1);
+                    m_dinnerTaps = tap;
+                }
+            }
+            Draw("Sprites/Stories/bowl", table + new Point(-0.35f, 0.78f + Bob), 0.22f, 4100);
+            Draw(k_Lamp, table + new Point(0.35f, 0.86f), 0.45f, 4100);
+            if (beat == StoryBeat.Gathering) return;
+            float push = beat == StoryBeat.Bench ? Mathf.SmoothStep(0.74f, 0f, (float)scene.Elapsed * 1.7f) : 0f;
+            Draw("Sprites/Stories/stool", scene.SupperSeat - Point.UnitX * push, 0.36f, -1);
+            Draw(k_Bird, scene.SupperSeat + new Point(0.67f, -0.28f + Bob), 0.31f, 4100);
+            if (beat == StoryBeat.Bench) return;
+            float pass = beat == StoryBeat.Bag ? Mathf.SmoothStep(-0.67f, 0f, (float)scene.Elapsed * 1.8f) : 0f;
+            Point itemAt = scene.SupperPoint + Point.UnitX * pass;
+            if (beat == StoryBeat.Bag) Draw(k_Bag, itemAt, 0.46f, 4100);
+            if (beat != StoryBeat.Cheers)
+                Draw("Sprites/Shop/Breads/" + m_stories.Bread, itemAt, beat == StoryBeat.Bag ? 0.22f : 0.4f, 4101);
+            if (beat == StoryBeat.Bite) Draw("Sprites/Items/strawberry", itemAt + new Point(0.08f, 0.18f + Bob), 0.2f, 4102);
+        }
+
         private void Perform()
         {
             StoryScene scene = m_mall.Scene;
@@ -135,6 +218,7 @@ namespace ZooTycoon.World
             m_cloud.Sync(this, scene.Cloud);
             m_dew.Sync(this, scene.Dew);
             m_guest.Sync(this, scene.Guest);
+            Neighbors(scene);
 
             if (beat != m_lastBeat)
             {
@@ -208,7 +292,7 @@ namespace ZooTycoon.World
                 else if (area == m_mall.Bakery) Bakery();
                 else if (area == m_mall.Plaza) Plaza();
                 Resident tracked = m_stories.Tracked;
-                if (tracked != null && tracked != m_stories.Cloud && m_stories.Here(tracked) && !m_stories.NeedsShelf(tracked) && tracked.Story != StoryStage.Waiting
+                if (!m_mall.Scene.Helping && tracked != null && tracked != m_stories.Cloud && m_stories.Here(tracked) && !m_stories.NeedsShelf(tracked) && tracked.Story != StoryStage.Waiting
                     && (area != m_mall.Fishing || m_mall.Fishing.Phase == FishingPhase.Idle))
                     Draw(k_Note, m_stories.Point(tracked) + new Point(0, 1.38f + Bob), 0.43f, 4300);
                 if (area == m_mall.Fishing && (tracked?.Id == k_Mist || Done(k_Mist)))
@@ -299,6 +383,7 @@ namespace ZooTycoon.World
 
         private void Plaza()
         {
+            if (m_mall.Scene.AtSupper) return;
             if (m_stories.DewInvited && !m_mall.Scene.Outside)
             {
                 // 장을 보거나 쉬러 나온 두 친구가 빵집 앞을 지날 때 같은 봉투로 인사한다.
@@ -312,10 +397,10 @@ namespace ZooTycoon.World
                     Draw(k_Bag, guest.Position + new Point(0.38f, 1.3f + Bob), 0.36f, 4300);
                 }
             }
-            if (m_stories.SupperReady && !m_stories.SupperSeen)
+            if (m_stories.SupperReady)
             {
-                Draw("Sprites/Interiors/dining_table", m_stories.Table, 0.95f, 10);
-                Draw(k_Note, m_stories.Table + new Point(0f, 1.05f + Bob), 0.43f, 4300);
+                Draw("Sprites/Interiors/dining_table", m_stories.Table + Point.UnitY * 0.66f, 0.88f, 5);
+                if (!m_stories.SupperSeen) Draw(k_Note, m_stories.Table + new Point(0f, 1.38f + Bob), 0.43f, 4300);
             }
             Resident acorn = m_mall.Village.Find(k_Acorn);
             if (acorn?.Story == StoryStage.Waiting)

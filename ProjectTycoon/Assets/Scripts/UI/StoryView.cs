@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using GameKit.UI;
-using GameKit.Audio;
 using ZooTycoon.Core;
 using TMPro;
 using UnityEngine;
@@ -29,7 +28,6 @@ namespace ZooTycoon.UI
         private TMP_Text m_footer;
         private Button m_main;
         private Button m_other;
-        private Coroutine m_knocks;
         private Vector2 m_rest;
         private Coroutine m_motion;
         private string m_lastNote;
@@ -122,50 +120,17 @@ namespace ZooTycoon.UI
 
         public void Album(string[] faces, bool[] finished)
         {
-            Supper(-1, null, faces);
-            for (int i = 0; i < faces.Length; i++)
-                m_supper.Find("Seat" + i).GetComponent<Image>().color = finished[i] ? Color.white : new Color(0.31f, 0.27f, 0.32f, 0.6f);
-        }
-
-        public void Supper(int page, string bread, string[] faces)
-        {
             m_supper.gameObject.SetActive(true);
             m_picture.gameObject.SetActive(false);
             for (int i = 0; i < faces.Length; i++)
             {
                 Image face = m_supper.Find("Seat" + i).GetComponent<Image>();
                 Put(face, faces[i]);
-                face.color = Color.white;
+                face.color = finished[i] ? Color.white : new Color(0.31f, 0.27f, 0.32f, 0.6f);
             }
-            m_supper.Find("Hero").gameObject.SetActive(page >= 2);
-            m_supper.Find("Crumbs").gameObject.SetActive(page >= 2);
-            m_supper.Find("Bird").gameObject.SetActive(page >= 1);
-            m_supper.Find("Friend").gameObject.SetActive(page >= 2);
-            if (page == 0) m_knocks = StartCoroutine(SupperKnocks());
-            m_supper.Find("Berry").gameObject.SetActive(page >= 3);
-            Image loaf = m_supper.Find("Bread").GetComponent<Image>();
-            Put(loaf, page < 0 ? null : page >= 3 ? bread : "Sprites/Stories/bread_bag");
-            if (page >= 0) m_root.transform.Find("Dim").GetComponent<Image>().color = new Color32(86, 44, 34, 180);
-            loaf.rectTransform.anchoredPosition = new Vector2(0, page == 4 ? -92 : 5);
-            if (page == 4) loaf.rectTransform.sizeDelta *= 0.64f;
-            Pulse((RectTransform)m_supper.Find(page == 0 ? "Lamp" : page == 1 ? "Stool" : "Bread"));
-        }
-
-        private IEnumerator SupperKnocks()
-        {
-            for (int beat = 0; beat < 2; beat++)
-            {
-                yield return new WaitForSecondsRealtime(0.27f);
-                SoundManager.Instance.Play(beat == 0 ? SoundTable.k_DrawTap0 : SoundTable.k_DrawTap1);
-                Pulse((RectTransform)m_supper.Find(beat == 0 ? "Plate" : "Cup"));
-            }
-            m_knocks = null;
-        }
-
-        public void Knock(int beat)
-        {
-            SoundManager.Instance.Play(beat == 0 ? SoundTable.k_DrawTap0 : SoundTable.k_DrawTap1);
-            Pulse(m_item.rectTransform);
+            foreach (string name in new[] { "Hero", "Crumbs", "Bird", "Friend", "Berry" })
+                m_supper.Find(name).gameObject.SetActive(false);
+            Put(m_supper.Find("Bread").GetComponent<Image>(), null);
         }
 
         private void Pulse(RectTransform art)
@@ -205,8 +170,6 @@ namespace ZooTycoon.UI
             if (m_motion != null) StopCoroutine(m_motion);
             m_root.gameObject.SetActive(false);
             m_page.anchoredPosition = m_rest;
-            if (m_knocks != null) StopCoroutine(m_knocks);
-            m_knocks = null;
             Closed?.Invoke();
         }
     }

@@ -239,6 +239,137 @@ namespace ZooTycoon.Tests
             Assert.That(Reload(game).Mall.Stories.DewInvited, Is.True);
         }
 
+        private static void StartHelp(TestGame game, string id)
+        {
+            var mall = game.Mall;
+            var r = mall.Village.Find(id);
+            Assert.That(mall.Stories.Track(r), Is.True);
+            if (mall.Stories.Destination(r) == mall.Village.Room)
+            {
+                var data = GameSave.Capture(game.State, mall);
+                data.Area = RoomArea.k_Id;
+                data.Village.Visiting = id;
+                GameSave.Apply(data, game.State, mall, game.Tables);
+                r = mall.Village.Find(id);
+            }
+            else mall.Start(mall.Stories.Destination(r).Id);
+            mall.Wombat.Mover.Place(mall.Stories.Point(r) - Vector2.UnitY * 0.5f);
+            for (int i = 0; i < 180 && mall.Scene.Action != StoryAction.Help; i++) mall.Tick(0.04d);
+            Assert.That(mall.Scene.Action, Is.EqualTo(StoryAction.Help));
+            Assert.That(mall.Scene.Neighbor.Resident, Is.SameAs(r));
+        }
+
+        [TestCase(k_Moss)]
+        [TestCase(k_Acorn)]
+        [TestCase(k_Mist)]
+        [TestCase(k_Pebble)]
+        [TestCase(k_Dew)]
+        public void NeighborScene_HelpUsesRealObjectAndStillNeedsTheActualJob(string id)
+        {
+            var game = Village();
+            var mall = game.Mall;
+            var scene = mall.Scene;
+            StartHelp(game, id);
+            var r = mall.Village.Find(id);
+            if (id == k_Mist)
+            {
+                Assert.That(scene.TryTap(scene.Reflection), Is.True);
+                Assert.That(scene.Neighbor.Line, Is.EqualTo("s_retry"));
+                Assert.That(r.Story, Is.EqualTo(StoryStage.First));
+            }
+            int count = mall.Stories.Actions(r);
+            for (int i = 0; i < count; i++)
+            {
+                Assert.That(scene.TryTap(scene.Target), Is.True);
+                Assert.That(scene.TryAction(StoryAction.Help), Is.False);
+                mall.Tick(0.45d);
+            }
+            Assert.That(r.Story, Is.EqualTo(StoryStage.Second));
+            Assert.That(scene.Beat, Is.EqualTo(StoryBeat.Response));
+            StartHelp(game, id);
+            Assert.That(scene.TryAction(StoryAction.Help), Is.True);
+            if (id == k_Dew)
+            {
+                Assert.That(r.Story, Is.EqualTo(StoryStage.Second));
+                mall.Tick(0.45d);
+                Assert.That(scene.TryTap(scene.Target), Is.True);
+            }
+            Assert.That(r.Story, Is.EqualTo(id == k_Pebble ? StoryStage.Done : StoryStage.Waiting));
+            mall.Start(mall.Active == mall.Bakery ? mall.Plaza.Id : mall.Bakery.Id);
+            Assert.That(scene.Neighbor, Is.Null);
+            Assert.That(r.OnStage, Is.False);
+        }
+
+        [Test]
+        public void NeighborScene_AlreadyServedNeedsOnlyTwoBowls()
+        {
+            var game = Village();
+            Visit(game, k_Dew, StoryStage.First);
+            var save = GameSave.Capture(game.State, game.Mall);
+            save.Areas.Single(a => a.Id == RestaurantArea.k_Id).Restored = true;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            StartHelp(game, k_Dew);
+            var scene = game.Mall.Scene;
+            Assert.That(scene.TryAction(StoryAction.Help), Is.True);
+            game.Mall.Tick(0.45d);
+            Assert.That(scene.TryAction(StoryAction.Help), Is.True);
+            Assert.That(game.Mall.Stories.Dew.Story, Is.EqualTo(StoryStage.Done));
+            save.Village.Homes.Single(h => h.ResidentId == k_Dew).Story = StoryStage.Waiting;
+            save.Village.TrackedStory = k_Dew;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            Assert.That(game.Mall.Stories.Dew.Story, Is.EqualTo(StoryStage.Done));
+            Assert.That(game.Mall.Stories.Tracked, Is.Null);
+        }
+
+        [Test]
+        public void NeighborScene_TableWaitsForPlayerAndCommitsOnlyOnBite()
+        {
+            var game = Village();
+            var mall = game.Mall;
+            var scene = mall.Scene;
+            Assert.That(scene.BeginSupper(), Is.False);
+            var data = GameSave.Capture(game.State, mall);
+            foreach (var home in data.Village.Homes) home.Story = StoryStage.Done;
+            data.Village.SupperBread = "b02";
+            data.Village.DewInvited = true;
+            GameSave.Apply(data, game.State, mall, game.Tables);
+            mall.Start(mall.Bakery.Id);
+            mall.Stories.GuideToSupper();
+            Assert.That(mall.Guide.Active, Is.True);
+            mall.Start(mall.Plaza.Id);
+            mall.Wombat.Mover.Place(scene.SupperSeat);
+            Assert.That(scene.TryAction(StoryAction.Gather), Is.True);
+            Assert.That(mall.Guide.Active, Is.False);
+            Assert.That(scene.Guests.Select(g => g.Resident.Id), Is.EquivalentTo(Ids));
+            Until(mall, StoryBeat.Bench);
+            Assert.That(mall.Plaza.Layout.WombatNav.IsWalkable(scene.SupperSeat), Is.True);
+            Assert.That(scene.Guests.All(g => mall.Plaza.Layout.WombatNav.IsWalkable(g.Position)), Is.True);
+            Assert.That(scene.TryTap(scene.Target), Is.True);
+            Assert.That(scene.TryAction(StoryAction.Unwrap), Is.False);
+            mall.Tick(0.5);
+            Assert.That(scene.TryAction(StoryAction.Unwrap), Is.True);
+            Assert.That(Reload(game).Mall.Stories.SupperSeen, Is.False);
+            mall.Wombat.Mover.Place(mall.Stories.Table + Vector2.UnitX * 3);
+            mall.Tick(0.03);
+            Assert.That(scene.Guests, Is.Empty);
+            Assert.That(mall.Village.Residents.Any(r => r.OnStage), Is.False);
+            for (int repeat = 0; repeat < 2; repeat++)
+            {
+                mall.Wombat.Mover.Place(scene.SupperSeat);
+                Assert.That(scene.BeginSupper(), Is.True);
+                Until(mall, StoryBeat.Bench);
+                Assert.That(scene.TryAction(StoryAction.SitTogether), Is.True);
+                mall.Tick(0.5);
+                Assert.That(scene.TryAction(StoryAction.Unwrap), Is.True);
+                mall.Tick(0.5);
+                Assert.That(scene.TryAction(StoryAction.Eat), Is.True);
+                Assert.That(scene.TryAction(StoryAction.Eat), Is.False);
+                Until(mall, StoryBeat.None);
+                Assert.That(Reload(game).Mall.Stories.SupperSeen, Is.True);
+                Assert.That(mall.Stories.Bread, Is.EqualTo("b02"));
+            }
+        }
+
         private static void SitAtClosing(Mall mall)
         {
             var scene = mall.Scene;

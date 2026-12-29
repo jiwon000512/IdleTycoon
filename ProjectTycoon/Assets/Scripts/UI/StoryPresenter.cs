@@ -8,7 +8,7 @@ namespace ZooTycoon.UI
 {
     public sealed class StoryPresenter : IDisposable
     {
-        private enum Page { Arrival, Task, Reply, After, Invitation, Supper, Album }
+        private enum Page { Arrival, Task, After, Invitation, Album }
         private readonly StoryView m_view;
         private readonly Mall m_mall;
         private readonly TableSet m_tables;
@@ -20,9 +20,6 @@ namespace ZooTycoon.UI
         private Resident m_note;
         private Page m_page;
         private StoryStage m_stage;
-        private int m_taps;
-        private int m_dinner;
-        private bool m_retry;
         private bool m_editing;
         private string m_noteKey;
         private Resident m_labelOwner;
@@ -92,6 +89,25 @@ namespace ZooTycoon.UI
             }
 
             StoryScene scene = m_mall.Scene;
+            if (scene.Helping)
+            {
+                Resident friend = scene.Neighbor.Resident;
+                string label = scene.Beat == StoryBeat.Request ? friend.Id + (scene.RequestStage == StoryStage.First ? "_act1" : "_act2") : null;
+                Note(friend, label);
+                return;
+            }
+            if (scene.AtSupper)
+            {
+                string label = scene.Beat switch
+                {
+                    StoryBeat.Bench => "s_chair",
+                    StoryBeat.Bag => "s_envelope",
+                    StoryBeat.Bite => "s_take",
+                    _ => null
+                };
+                Note(null, label);
+                return;
+            }
             if (scene.Dining || scene.Outside && scene.Beat != StoryBeat.Waiting)
             {
                 string key = scene.Beat == StoryBeat.Sign ? "s_flip" : scene.Beat == StoryBeat.Chair ? "s_sit_dew"
@@ -129,9 +145,9 @@ namespace ZooTycoon.UI
                 return;
             }
             m_notice = null;
-            if (m_stories.AtTable && m_stories.SupperReady && !m_stories.SupperSeen)
+            if (m_stories.AtTable && m_stories.SupperReady)
             {
-                Note(null, "s_invite");
+                Note(null, m_stories.SupperSeen ? "s_watch" : "s_invite");
                 return;
             }
             Resident r = m_stories.Tracked;
@@ -171,8 +187,14 @@ namespace ZooTycoon.UI
 
         private void View_NotePressed()
         {
+            var scene = m_mall.Scene;
+            if (scene.Helping || scene.AtSupper)
+            {
+                if (m_noteKey != null) scene.TryAction(scene.Action);
+                return;
+            }
             if (m_noteKey == "s_close_shop") m_mall.Scene.BeginMeal();
-            else if (m_noteKey == "s_invite") Show(null);
+            else if (m_noteKey == "s_invite" || m_noteKey == "s_watch") Show(null);
             else if (m_noteKey == "s_trade" || m_noteKey == "s_sold")
                 m_mall.Scene.Teach(m_noteKey == "s_trade" ? CheckoutLesson.FirstSale : CheckoutLesson.Hire);
             else if (m_noteKey == "s_call") m_mall.Scene.TryAction(StoryAction.Wave);
@@ -210,10 +232,9 @@ namespace ZooTycoon.UI
                     m_view.Show(Text("s_supper"), Progress, Text("s_album"), Text("s_soon"), Text("s_exit"), null);
                     return;
                 }
-                if (m_stories.SupperSeen || m_stories.AtTable)
+                if (m_mall.Scene.BeginSupper())
                 {
-                    m_dinner = 0;
-                    Supper();
+                    m_view.Close();
                     return;
                 }
                 m_page = Page.Invitation;
@@ -272,8 +293,6 @@ namespace ZooTycoon.UI
 
         private void Task()
         {
-            m_taps = 0;
-            m_retry = false;
             m_page = Page.Task;
             m_stage = m_owner.Story;
             RenderTask();
@@ -290,7 +309,6 @@ namespace ZooTycoon.UI
             string act = Text("s_go");
             string other = Text(m_stories.Tracked == r ? "s_stop" : "s_later");
             string item = Prop(r);
-            string extra = null;
             if (wait)
             {
                 words = Text(r.Id == k_Moss ? "s_cup" : r.Id == k_Dew ? "s_meal" : r.Id == k_Acorn ? "s_walk" : "s_cast");
@@ -312,29 +330,8 @@ namespace ZooTycoon.UI
             else if (here)
             {
                 act = Own(first ? "_act1" : "_act2");
-                int count = m_stories.Actions(r);
-                if (count > 1) act = m_tables.Format("s_tap", act, m_taps, count);
-                if (r.Id == k_Cloud && !first)
-                {
-                    item = "Sprites/Shop/Breads/b01";
-                    extra = "Sprites/Shop/Breads/b02";
-                    act = Text("s_b01");
-                    other = Text("s_b02");
-                }
-                if (r.Id == k_Mist && first)
-                {
-                    item = "Sprites/Decor/lamp_globe";
-                    extra = "Sprites/Landings/ripple";
-                    act = Text("s_right");
-                    other = Text("s_left");
-                    if (m_retry) words = Text("s_retry");
-                }
-                if (r.Id == k_Acorn) extra = first ? "Sprites/Items/wheat" : "Sprites/Stories/sparrow";
-                if (r.Id == k_Dew) extra = "Sprites/Interiors/dining_table";
-                if (r.Id == k_Moss) extra = first ? "Sprites/Interiors/watering_can" : "Sprites/Items/strawberry";
-                if (r.Id == k_Pebble && !first) extra = "Sprites/Shop/Breads/b03";
             }
-            m_view.Picture(r.Look.Sprite, item, extra);
+            m_view.Picture(r.Look.Sprite, item);
             m_view.Show(Own("_title"), Title, words, hint, act, other);
         }
 
@@ -368,80 +365,27 @@ namespace ZooTycoon.UI
                 case Page.Task:
                     if (m_owner.Story == StoryStage.Done) After();
                     else if (m_stories.NeedsShelf(m_owner)) m_view.Close();
-                    else if (m_stories.CanAct(m_owner)) Act("b01");
                     else
                     {
                         m_stories.Track(m_owner);
                         m_view.Close();
                     }
                     break;
-                case Page.Reply:
-                    Task();
-                    break;
                 case Page.After:
                     if (m_stories.SupperReady) Show(null);
                     else m_view.Close();
                     break;
                 case Page.Invitation:
-                    m_stories.Stop();
-                    m_mall.Guide.TryStart(PlazaArea.k_Id, null, null, null);
+                    m_stories.GuideToSupper();
                     m_view.Close();
-                    break;
-                case Page.Supper:
-                    if (++m_dinner > 4) m_view.Close();
-                    else Supper();
                     break;
             }
         }
 
         private void View_OtherPressed()
         {
-            if (m_page == Page.Task && m_stories.CanAct(m_owner))
-            {
-                if (m_owner.Id == k_Cloud && m_stage == StoryStage.Second)
-                {
-                    Act("b02");
-                    return;
-                }
-                if (m_owner.Id == k_Mist && m_stage == StoryStage.First)
-                {
-                    m_retry = true;
-                    RenderTask();
-                    return;
-                }
-            }
             if (m_page == Page.Task && m_owner != null && m_stories.Tracked == m_owner) m_stories.Stop();
             m_view.Close();
-        }
-
-        private void Act(string bread)
-        {
-            if (m_owner.Id == k_Dew) m_view.Knock(m_taps);
-            if (++m_taps < m_stories.Actions(m_owner))
-            {
-                RenderTask();
-                return;
-            }
-            if (!m_stories.TryAct(m_owner, m_stage, bread)) return;
-            if (m_owner.Story == StoryStage.Done) After();
-            else if (m_owner.Story == StoryStage.Waiting) Task();
-            else
-            {
-                m_page = Page.Reply;
-                bool empty = m_owner.Id == k_Dew && !m_mall.Village.Room.IsResting;
-                m_view.Picture(m_owner.Look.Sprite, Prop(m_owner));
-                m_view.Show(Own("_title"), Title, empty ? Text("s_guest") : Own("_reply"), Progress, Text("s_next"), Text("s_later"));
-            }
-        }
-
-        private void Supper()
-        {
-            m_page = Page.Supper;
-            if (m_dinner == 4) m_stories.TryFinishSupper();
-            string action = m_dinner switch { 0 => "s_next", 1 => "s_chair", 2 => "s_envelope", 3 => "s_take", _ => "s_rest" };
-            m_view.Supper(m_dinner, "Sprites/Shop/Breads/" + m_stories.Bread, m_faces);
-            m_view.Show(Text("s_sit"), Text("s_supper"), Text(m_dinner == 4 ? "s_done" : "s_dinner" + m_dinner),
-                Progress, Text(action), null);
         }
     }
 }

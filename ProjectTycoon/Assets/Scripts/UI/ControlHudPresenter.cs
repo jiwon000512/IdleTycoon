@@ -73,7 +73,7 @@ namespace ZooTycoon.UI
             m_action = scene.Action;
             m_beat = scene.Beat;
             m_right = m_action == StoryAction.Stamp && scene.RightStamp;
-            if (m_action != StoryAction.None || scene.Dining || scene.Outside && m_beat != StoryBeat.Waiting)
+            if (m_action != StoryAction.None || scene.Dining || scene.AtSupper || scene.Helping || scene.Outside && m_beat != StoryBeat.Waiting)
             {
                 string icon = m_action switch
                 {
@@ -83,9 +83,22 @@ namespace ZooTycoon.UI
                     StoryAction.Flip => "Sprites/Waymarks/restaurant",
                     StoryAction.Sit => "Sprites/Stories/stool",
                     StoryAction.Knock => "Sprites/Stories/bowl",
+                    StoryAction.Help => scene.Neighbor.Resident.Id switch
+                    {
+                        NeighborStories.k_Moss => scene.RequestStage == StoryStage.First ? "Sprites/Interiors/watering_can" : "Sprites/Decor/plant_pot",
+                        NeighborStories.k_Pebble => "Sprites/Stories/plank",
+                        NeighborStories.k_Dew => "Sprites/Stories/bowl",
+                        NeighborStories.k_Acorn => "Sprites/Items/wheat",
+                        _ => "Sprites/Decor/lamp_globe"
+                    },
+                    StoryAction.Gather => "Sprites/Interiors/dining_table",
+                    StoryAction.SitTogether => "Sprites/Stories/stool",
+                    StoryAction.Unwrap => "Sprites/Stories/bread_bag",
+                    StoryAction.Eat => "Sprites/Shop/Breads/" + m_mall.Stories.Bread,
                     _ => null
                 };
-                bool prop = m_action == StoryAction.Sit || m_action == StoryAction.Knock || m_action == StoryAction.Flip;
+                bool prop = m_action == StoryAction.Sit || m_action == StoryAction.Knock || m_action == StoryAction.Flip
+                    || scene.Helping || scene.AtSupper || m_action == StoryAction.Gather;
                 m_view.SetInteract(icon, icon != null, null, false, prop);
                 return;
             }
@@ -106,7 +119,7 @@ namespace ZooTycoon.UI
         private void View_InteractClicked()
         {
             StoryScene scene = m_mall.Scene;
-            if (m_action != StoryAction.None || scene.Dining || scene.Action != StoryAction.None
+            if (m_action != StoryAction.None || scene.Dining || scene.Helping || scene.AtSupper || scene.Action != StoryAction.None
                 || scene.Outside && scene.Beat != StoryBeat.Waiting)
             {
                 scene.TryAction(m_action);
@@ -123,7 +136,7 @@ namespace ZooTycoon.UI
 
         private bool View_InteractPressed()
         {
-            return m_mall.Active is FishingArea fishing && fishing.TryPressLine();
+            return !m_mall.Scene.Helping && m_mall.Active is FishingArea fishing && fishing.TryPressLine();
         }
 
         private void View_InteractReleased()

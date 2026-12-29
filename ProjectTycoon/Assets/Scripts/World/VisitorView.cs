@@ -276,7 +276,13 @@ namespace ZooTycoon.World
         internal void BindStory(Mall mall, StoryActor actor)
         {
             m_storyMall = mall;
-            SayWhile(() => actor.Line == null ? null : mall.Active.Tables.Text(actor.Line));
+            SayWhile(() =>
+            {
+                if (actor.Line == null) return null;
+                string text = mall.Active.Tables.Text(actor.Line);
+                int end = text.IndexOf('\n');
+                return end < 0 ? text : text.Substring(0, end);
+            });
         }
 
         private void LateUpdate()
@@ -286,6 +292,13 @@ namespace ZooTycoon.World
             if (camera == null) return;
             float extent = camera.orthographicSize * camera.aspect - m_say.size.x * 0.5f - 0.12f;
             float center = camera.transform.position.x - transform.position.x;
+            if (m_storyMall.Scene.AtSupper)
+            {
+                // 위쪽으로 올라간 대사는 오른쪽 메뉴 줄을 피한다.
+                float inset = camera.orthographicSize * camera.aspect * 0.14f;
+                center -= inset;
+                extent -= inset;
+            }
             float limit = Mathf.Max(0f, m_say.size.x * 0.5f - 0.19f);
             float shift = Mathf.Clamp(extent > 0f ? Mathf.Clamp(0f, center - extent, center + extent) : center, -limit, limit);
             // 세로 화면에서 안쪽으로 밀린 말풍선이 앞뒤 사람의 얼굴에 겹치면 함께 올린다.
@@ -301,6 +314,12 @@ namespace ZooTycoon.World
             Avoid(m_storyMall.Wombat.Mover.Position);
             if (scene.Cloud != null && scene.Cloud != m_walker) Avoid(scene.Cloud.Position);
             if (scene.Dew != null && scene.Dew != m_walker) Avoid(scene.Dew.Position);
+            for (int i = 0; i < scene.Guests.Count; i++)
+            {
+                var guest = scene.Guests[i];
+                if (guest != m_walker && Mathf.Abs(guest.Position.X - m_walker.Position.X - shift) < m_say.size.x * 0.5f + 0.44f)
+                    bottom = Mathf.Max(bottom, guest.Position.Y - m_walker.Position.Y + 1.22f);
+            }
             m_say.transform.localPosition = new Vector3(shift, bottom, 0f);
             Transform tail = m_sayTail.transform;
             tail.position = new Vector3(transform.position.x, tail.position.y, tail.position.z);

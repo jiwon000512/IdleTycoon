@@ -197,6 +197,13 @@ namespace ZooTycoon.World
                     }
                 }
 
+                if (owner.OnStage)
+                {
+                    m_host.enabled = m_shadow.enabled = m_can.enabled = false;
+                    m_name.Show(null, false);
+                    m_wasHome = false;
+                    return;
+                }
                 bool resting = m_area.IsResting;
                 m_host.enabled = m_shadow.enabled = resting;
                 if (resting)

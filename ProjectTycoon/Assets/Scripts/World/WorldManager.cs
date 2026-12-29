@@ -61,6 +61,7 @@ namespace ZooTycoon.World
         public void Initialize(TableSet tables, Mall mall, EventBus bus)
         {
             m_mall = mall;
+            m_camera.Story = mall.Scene;
             m_shopView = Instantiate(m_shopPrefab, Vector3.zero, Quaternion.identity, transform);
             m_shopView.Bind(mall.Bakery, bus, Frames, tables);
             m_shopView.GetComponent<BakeryVisitorSpawner>().Initialize(mall.Bakery, m_shopView, bus, tables, Frames);

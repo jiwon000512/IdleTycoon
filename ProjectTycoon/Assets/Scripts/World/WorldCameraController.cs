@@ -26,6 +26,7 @@ namespace ZooTycoon.World
         [Tooltip("위쪽 카드 띠(할 일 · 평가 카드)가 덮는 화면 높이 비율. 카메라가 경계 위로 그만큼 더 가서 위쪽 벽 사물이 카드 밑에서 나온다")]
         [SerializeField] private float m_topInset = 0.09f;
 
+        internal ZooTycoon.Core.StoryScene Story { private get; set; }
         private Camera m_camera;
         private Transform m_target;
         private Func<Vector2, Vector2> m_framing;
@@ -144,6 +145,9 @@ namespace ZooTycoon.World
             if (!m_following && !m_wide) return;
 #endif
             float goal = spot ? m_size / m_spotZoomNow : m_wide ? wideSize : m_size;
+            // 좁은 밭에서 얼굴과 대사를 담을 너비를 남긴다. 추적 대상은 계속 주인공이다.
+            bool neighbors = Story != null && (Story.Helping || Story.AtSupper);
+            if (neighbors) goal = Mathf.Max(goal, 2.15f / m_camera.aspect);
             m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, goal, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
                 Time.unscaledDeltaTime);
 
@@ -189,7 +193,7 @@ namespace ZooTycoon.World
                 // 맨 아래 파기 표식도 작업대 위까지 끌어올릴 수 있어야 한다.
                 frame.yMin -= 0.62f * hh;
             }
-            else if (m_workshop && m_spotLeft <= 0f)
+            else if (m_workshop && m_spotLeft <= 0f && Story?.Helping != true)
             {
                 // 평소에는 파기 여백을 줄이고 입구와 양쪽 작업대를 함께 비춘다.
                 frame.xMin += 0.44f * hh;
