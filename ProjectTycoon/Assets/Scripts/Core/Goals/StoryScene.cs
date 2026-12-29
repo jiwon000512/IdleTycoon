@@ -29,7 +29,7 @@ namespace ZooTycoon.Core
     }
 
     public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Request, Response, Gathering, Bench, Bag, Bite, Cheers, Trail, Knots, Branch, Roof, Sunlit, Homeward, Picking, Carried, Grafting, Fruit, Arrival, Ordering, Handover, Departure, Map, Meet, Present, Receive, ReturnHome, Thanks, AskSeat, Sketch, Rain, Leaving, Shelter, Keepsake, Guest, Sign, Chair, Knock, Reply, Join, Shared }
-    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat, BrookKnot, PineKnot, OpenRoof, TakeBranch, GraftBrook, GraftPine, AddApple, AddBerry, Taste, GiveFruit, GiveSapling, PlaceChair, CarryChair, KeepSeat }
+    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat, BrookKnot, PineKnot, OpenRoof, TakeBranch, GraftBrook, GraftPine, AddApple, AddBerry, Taste, GiveFruit, GiveSapling, PlaceChair, CarryChair, KeepSeat, Errand }
 
     // 화면에 잠깐 있는 동선과 대사만 맡는다. 초대와 식사의 기억은 기존 저장에 남긴다.
     public sealed partial class StoryScene
@@ -73,6 +73,7 @@ namespace ZooTycoon.Core
             get
             {
                 if (m_editing) return StoryAction.None;
+                if ((Beat == StoryBeat.None || Beat == StoryBeat.Lesson && Dew != null) && m_mall.Chapter.Ready) return StoryAction.Errand;
                 if (AtCafe) return SeatAction();
                 if (Sharing) return GiftAction();
                 if (AtStand) return StandAction();
@@ -95,7 +96,7 @@ namespace ZooTycoon.Core
 
         public bool RightStamp => Player.X > Stories.Point(Stories.Cloud).X;
         public Vector2 Stamp(bool right) => Stories.Point(Stories.Cloud) + new Vector2(right ? 0.62f : -0.62f, 0.43f);
-        public Vector2 Target => AtCafe ? ChairPoint
+        public Vector2 Target => Action == StoryAction.Errand ? m_mall.Chapter.Point : AtCafe ? ChairPoint
             : Sharing ? GiftTarget
             : AtStand ? OrderPoint
             : InOrchard ? OrchardPoint
@@ -181,7 +182,7 @@ namespace ZooTycoon.Core
             Guest?.Step(dt);
             if (Beat == StoryBeat.Lesson)
             {
-                if (!Cloud.Moving) Cloud.Mover.Face(Player);
+                if (!Cloud.Moving) Cloud.Mover.Face(Dew?.Position ?? Player);
                 if (Elapsed >= LineTime * 2) Clear();
             }
             else if (Outside) TickInvitation();
@@ -196,7 +197,15 @@ namespace ZooTycoon.Core
 
         public bool TryTap(Vector2 point)
         {
+            var chapter = m_mall.Chapter;
+            if (m_editing) return false;
+            if (chapter.TryRestPlank(point)) return true;
+            if (chapter.CanRevisit && Vector2.Distance(point, chapter.Hatch) < 0.85f && chapter.TryRevisit()) return true;
+            if (chapter.Wind && Vector2.Distance(point, chapter.Porch) < 0.87f && chapter.TryPaper()) return true;
+            if (chapter.Packed > 0 && Vector2.Distance(point, chapter.Bench + Vector2.UnitY) < 0.55f && chapter.TryUnpack()) return true;
             if (Action == StoryAction.None) return false;
+            if (Action == StoryAction.Errand && Vector2.Distance(point, chapter.Point) <= Config.StoryRange)
+                return WorkAtMill(chapter.Task == BakeryTask.Cart && point.X > chapter.Point.X || chapter.Task == BakeryTask.Sift && point.X < chapter.Point.X);
             if (AtCafe) return (Vector2.Distance(point, ChairPoint) < 0.72f
                 || Beat == StoryBeat.AskSeat && Vector2.Distance(point, Brook.FruitTree + Vector2.UnitY * 0.83f) < 0.97f)
                 && TryAction(Action);
@@ -216,6 +225,26 @@ namespace ZooTycoon.Core
             return Vector2.Distance(point, Target) < 0.72f && TryAction(Action);
         }
 
+        // 덧문 너머로 물길을 돌보는 이슬이 지나간다. 따라가거나 하던 일을 계속해도 된다.
+        private bool WorkAtMill(bool carry)
+        {
+            var chapter = m_mall.Chapter;
+            bool opening = chapter.Task == BakeryTask.Window && !chapter.SideStory;
+            if (!chapter.Act(carry)) return false;
+            if (opening)
+            {
+                var plaza = m_mall.Plaza;
+                var door = plaza.BakeryDoor.Floor;
+                Cloud = Cast(Stories.Cloud, door + new Vector2(-0.55f, -0.56f));
+                Dew = Cast(Stories.Dew, chapter.Hatch + new Vector2(0.83f, -0.67f));
+                Dew.Go(plaza.Layout.WombatNav, chapter.Axle, Facing.Right);
+                Change(StoryBeat.Lesson);
+                Cloud.Line = "mill_fold";
+                Cloud.Mover.Face(Dew.Position);
+            }
+            return true;
+        }
+
         private bool StampBread(bool right)
         {
             if (!Stories.TryAct(Stories.Cloud, StoryStage.Second, right ? "b02" : "b01")) return false;
@@ -226,6 +255,7 @@ namespace ZooTycoon.Core
         public bool TryAction(StoryAction expected)
         {
             if (expected == StoryAction.None || expected != Action) return false;
+            if (expected == StoryAction.Errand) return WorkAtMill(false);
             switch (expected)
             {
                 case StoryAction.PlaceChair:
@@ -248,8 +278,20 @@ namespace ZooTycoon.Core
                 case StoryAction.Unwrap:
                 case StoryAction.Eat: return SupperAction(expected);
                 case StoryAction.Unfold:
+                    Vector2 shelf = Stories.Point(Stories.Cloud);
                     if (!Stories.TryAct(Stories.Cloud, StoryStage.First)) return false;
                     Stories.Track(Stories.Cloud);
+                    if (m_mall.Chapter.Stage == 8)
+                    {
+                        Clear();
+                        var nav = m_mall.Bakery.Layout.WombatNav;
+                        Vector2 start = m_mall.Bakery.Layout.HoleFloor;
+                        Cloud = Cast(Stories.Cloud, start);
+                        if (nav.TryNearestFree(shelf + Vector2.UnitX, p => Close(p, 0.8f), Config.StoryRange, out Vector2 free))
+                            Cloud.Go(nav, free, Facing.Left);
+                        Change(StoryBeat.Lesson);
+                        Cloud.Line = "mill_one";
+                    }
                     return true;
                 case StoryAction.Stamp:
                     return StampBread(RightStamp);
@@ -321,7 +363,7 @@ namespace ZooTycoon.Core
 
         public bool BeginMeal()
         {
-            if (m_editing || Beat != StoryBeat.None || !Shop.TryBeginMeal()) return false;
+            if (m_editing || Beat != StoryBeat.None || m_mall.Chapter.WaitingForInvitation || !Shop.TryBeginMeal()) return false;
             m_resuming = Shop.Meal == MealMemory.Answered;
             ChooseTable();
             m_walkLimit = Vector2.Distance(Sign, Player) + Config.StoryRange;

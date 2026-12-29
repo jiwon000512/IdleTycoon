@@ -127,7 +127,7 @@ namespace ZooTycoon.UI
             {
                 Masthead = m_tables.Text("letter_masthead"),
                 Title = clerk != null ? clerk.Name : m_tables.Text("sender_" + row.From),
-                Picture = k_StampDir + (clerk != null ? k_StampRing : row.From),
+                Picture = row.Id == LetterTable.k_MillOrder ? "Sprites/Waymarks/merchant" : k_StampDir + (clerk != null ? k_StampRing : row.From),
                 Overlay = clerk?.Look.IdleSheet ?? clerk?.Look.Sprite,
                 Line = string.Join("\n", row.Lines.Select(id => clerk != null ? m_tables.Format(id, clerk.Name, m_tables.Text("kind_" + clerk.Thing.Table.Id)) : m_tables.Text(id))),
                 BoxLabel = gifts.Count > 0 ? m_tables.Text(read ? "quest_done" : "letter_box") : null,

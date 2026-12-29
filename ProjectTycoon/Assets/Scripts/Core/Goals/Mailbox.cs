@@ -93,6 +93,12 @@ namespace ZooTycoon.Core
         }
 
         // 지금 걸음의 시작 · 끝 편지
+        internal void OpenWindow()
+        {
+            Arrive("story", "window");
+            if (!m_mall.Chapter.SideStory) Arrive(LetterTable.k_WhenStart, "q07");
+        }
+
         private void Check()
         {
             QuestTable step = m_mall.Quests.Current;
@@ -103,7 +109,8 @@ namespace ZooTycoon.Core
                 return;
             }
 
-            Arrive(LetterTable.k_WhenStart, step.Id);
+            if (step.Id != "q07" || m_mall.Chapter?.Sealed != true || m_mall.Chapter.Window)
+                Arrive(LetterTable.k_WhenStart, step.Id);
 
             if (m_mall.Quests.IsDone)
             {

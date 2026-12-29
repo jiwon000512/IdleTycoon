@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
     // 규칙 예외: Newtonsoft 역직렬화에 setter가 필요하다.
     public sealed class LetterTable : Table<string>
     {
+        public const string k_MillOrder = "mill_order";
         public const string k_WhenStart = "start";
         public const string k_WhenDone = "done";
         public const string k_WhenArea = "area";

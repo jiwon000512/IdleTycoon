@@ -116,7 +116,7 @@ namespace ZooTycoon.World
 
         public void TapStory(Vector2 screen)
         {
-            if (m_mall.Scene.Action != StoryAction.None) m_mall.Scene.TryTap(StoryPoint(screen));
+            m_mall.Scene.TryTap(StoryPoint(screen));
         }
 
         public bool DragStory(Vector2 screen, UnityEngine.TouchPhase phase)

@@ -19,6 +19,7 @@ namespace ZooTycoon.Tests
                 .Select(r => new HomeSave { ResidentId = r.Id, Skill = r.Skill }).ToList();
             save.Village.Connected = true;
             save.Village.StoriesOpen = null;
+            save.Village.BakeryChapter = null; // 1장 확장 전의 마을
             save.Area = PlazaArea.k_Id;
             save.Areas.Single(a => a.Id == BakeryArea.k_Id).Open = true;
             if (unlocked)
@@ -89,6 +90,7 @@ namespace ZooTycoon.Tests
             SaveData save = GameSave.Capture(game.State, mall);
             save.QuestId = "q31";
             save.QuestRevealed = true;
+            save.Village.BakeryChapter = null; // 예전 계산대 고용 직후의 저장
             var bakery = save.Areas.Single(a => a.Id == BakeryArea.k_Id);
             bakery.Open = true;
             bakery.Unlocked.Add("b02");

@@ -43,7 +43,7 @@ namespace ZooTycoon.UI
         {
             QuestTable step = m_quests.Current;
 
-            if (step == null)
+            if (step == null || m_quests.StoryHidden)
             {
                 m_card.Hide();
                 return;

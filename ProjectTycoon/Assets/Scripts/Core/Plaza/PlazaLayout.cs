@@ -38,6 +38,7 @@ namespace ZooTycoon.Core
         // 설계 65 냇물 마을: 굴길 칸이 다 파인 줄 수(입구 줄부터 이어서) · 굴길 가운데 냇물(샘 ~ 그 줄들의 끝). 얕아서 걷는 땅 그대로다
         public int ShaftRows { get; private set; }
         public NavRect Stream { get; private set; }
+        public Vector2? Crossing { get; internal set; }
         public bool StreamVillage => m_config.StreamVillage;
         public bool LakeOpen => StreamVillage && ShaftRows == m_config.Rows;
         public NavRect Shore { get; private set; }
@@ -61,6 +62,8 @@ namespace ZooTycoon.Core
 
         public bool InWater(Vector2 p)
         {
+            if (Crossing.HasValue && System.Math.Abs(p.Y - Crossing.Value.Y) <= 0.57f && System.Math.Abs(p.X) < Stream.XMax + 0.53f)
+                return false;
             if (Stream.Contains(p, 0f))
             {
                 return true;

@@ -12,9 +12,9 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 7)]
+        [TestCase("VillageTable", 8)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 87)]
+        [TestCase("StringTable", 88)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -43,7 +43,7 @@ namespace ZooTycoon.Tests
         [TestCase("DishTable", 2)]
         [TestCase("RestaurantConfigTable", 2)]
         [TestCase("QuestTable", 9)]
-        [TestCase("LetterTable", 5)]
+        [TestCase("LetterTable", 6)]
         [TestCase("TraitTable", 1)]
         [TestCase("MissionTable", 1)]
         [TestCase("MissionChestTable", 1)]
@@ -68,6 +68,21 @@ namespace ZooTycoon.Tests
             {
                 Assert.That(errors.Any(e => e.Contains("VillageTable " + field)), Is.True, field);
             }
+        }
+
+        [Test]
+        public void MillOrder_RequiresDistinctVisitorsEvenPortionsAndStoryLetter()
+        {
+            TableSet tables = TestTables.Load();
+            MillOrderData order = tables.Get<VillageTable>(VillageTable.k_Main).MillOrder;
+            order.Guests[0] = order.Guests[1];
+            Assert.That(TableValidator.Validate(tables).Any(e => e.Contains("millOrder")), Is.True);
+            tables = TestTables.Load();
+            tables.Get<VillageTable>(VillageTable.k_Main).MillOrder.RollLoad++;
+            tables.Get<LetterTable>(LetterTable.k_MillOrder).When = "start:q27";
+            IReadOnlyList<string> errors = TableValidator.Validate(tables);
+            Assert.That(errors.Any(e => e.Contains("millOrder")), Is.True);
+            Assert.That(errors.Any(e => e.Contains("mill_order")), Is.True);
         }
 
         [Test]

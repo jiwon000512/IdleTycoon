@@ -268,7 +268,7 @@ namespace ZooTycoon.Core
             }
             else
             {
-                Cooldown = Config.Cooldown;
+                Cooldown = m_shop is BakeryArea bakery && bakery.Chapter?.Active == true && m_stars.Count(Shop) == 0 ? 0d : Config.Cooldown;
             }
 
             m_bus.Publish(new Events.EvaluationEnded(this, passed));

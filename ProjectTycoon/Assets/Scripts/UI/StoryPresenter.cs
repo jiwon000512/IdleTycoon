@@ -151,7 +151,7 @@ namespace ZooTycoon.UI
                 Note(m_stories.Cloud, scene.Action == StoryAction.Unfold ? "neighbor_cloud_act1" : scene.RightStamp ? "s_b02" : "s_b01");
                 return;
             }
-            if (m_mall.Restaurant.CanBeginMeal && (m_stories.Tracked == null || !m_stories.Here(m_stories.Tracked)))
+            if (!m_mall.Chapter.WaitingForInvitation && m_mall.Restaurant.CanBeginMeal && (m_stories.Tracked == null || !m_stories.Here(m_stories.Tracked)))
             {
                 Note(m_stories.Dew, "s_close_shop");
                 return;
@@ -173,6 +173,7 @@ namespace ZooTycoon.UI
                 Note(m_stories.Moss, village.Connected ? "loc_hill" : village.Count < VillageArea.k_Lots ? "v_tunnel_hint" : "v_tunnel");
                 return;
             }
+            if (m_mall.Chapter.Stage < 8 && m_stories.Tracked == null && !m_stories.AtTable && MillNote()) return;
             if (!m_stories.Open)
             {
                 CheckoutLesson lesson = m_stories.Lesson;
@@ -223,6 +224,107 @@ namespace ZooTycoon.UI
             Note(null, null);
         }
 
+        internal static string ErrandIcon(BakeryTask task) => task switch
+        {
+            BakeryTask.Hinge => "Sprites/Stories/bank_bucket",
+            BakeryTask.Repair => "Sprites/Waymarks/farm",
+            BakeryTask.Grain => "Sprites/Items/wheat",
+            BakeryTask.Sift => "Sprites/Stories/farm_prop_sack",
+            BakeryTask.Plank or BakeryTask.Bridge => "Sprites/Stories/plank",
+            BakeryTask.Window => "Sprites/Waymarks/bakery",
+            BakeryTask.Accept => "Sprites/Stories/paper",
+            BakeryTask.Dispatch or BakeryTask.Cart or BakeryTask.Mill => "Sprites/Interiors/cart",
+            BakeryTask.Awning or BakeryTask.Wheel => "Sprites/Shop/Breads/b02",
+            BakeryTask.Call => "Sprites/Actions/talk",
+            _ => "Sprites/Stories/bread_bag"
+        };
+
+        private bool MillNote()
+        {
+            BakeryChapter chapter = m_mall.Chapter;
+            BakeryTask task = chapter.Task;
+            string key;
+            string icon;
+            int value = -1;
+            if (task != BakeryTask.None)
+            {
+                key = task switch
+                {
+                    BakeryTask.Hinge => "mill_hinge",
+                    BakeryTask.Repair => "mill_repair",
+                    BakeryTask.Grain => "mill_grain",
+                    BakeryTask.Sift => !chapter.Here ? "mill_sift" : m_mall.Wombat.Mover.Position.X < chapter.Axle.X ? "mill_rough" : "mill_fine",
+                    BakeryTask.Plank => "mill_plank",
+                    BakeryTask.Window => "mill_window",
+                    BakeryTask.Wrap => chapter.WrapPaid ? "mill_wrap" : "mill_loaf",
+                    BakeryTask.Accept => "mill_accept",
+                    BakeryTask.Pack => chapter.Reserving ? "mill_count" : "mill_pack",
+                    BakeryTask.Dispatch => "mill_dispatch",
+                    BakeryTask.Bridge => "mill_bridge",
+                    BakeryTask.Mill => "mill_mill",
+                    BakeryTask.Wheel => "mill_wheel",
+                    BakeryTask.Awning => "mill_awning",
+                    BakeryTask.Cart => "mill_cart",
+                    _ => "mill_call"
+                };
+                icon = ErrandIcon(task);
+                if (task == BakeryTask.Pack)
+                {
+                    icon = "Sprites/Shop/Breads/" + chapter.Product;
+                    value = chapter.Need - chapter.Packed;
+                }
+                if (task == BakeryTask.Call && chapter.Guest != 0)
+                {
+                    icon = chapter.Look(chapter.Guest).Sprite;
+                    if (!chapter.Ready) key = chapter.Favorite(chapter.Guest) == "b02" ? "mill_roll" : "mill_loaf";
+                }
+            }
+            else if (chapter.Stage == 1 && chapter.Sold > 0 && !chapter.QueueSeen)
+            {
+                key = "mill_loaves";
+                value = chapter.FirstTarget - chapter.Loaves;
+                icon = "Sprites/Shop/Breads/b01";
+            }
+            else if (chapter.Stage == 2 && m_stories.Open)
+            {
+                key = "mill_clerk";
+                icon = m_stories.Cloud.Look.Sprite;
+            }
+            else if (chapter.Stage == 3)
+            {
+                if (chapter.Sold < chapter.SaleTarget)
+                {
+                    key = "mill_sales";
+                    value = chapter.SaleTarget - chapter.Sold;
+                }
+                else key = "mill_star";
+                icon = "Sprites/Waymarks/bakery";
+            }
+            else if (chapter.Stage == 5)
+            {
+                icon = "Sprites/Waymarks/bakery";
+                if (chapter.Farmland < chapter.Plots)
+                {
+                    key = "mill_plots";
+                    value = chapter.Plots;
+                    icon = "Sprites/Waymarks/farm";
+                }
+                else if (m_mall.Bakery.Ovens.Count < chapter.Ovens) { key = "mill_ovens"; value = chapter.Ovens; }
+                else if (m_mall.Bakery.Shelves.Count < chapter.Shelves) { key = "mill_shelves"; value = chapter.Shelves; }
+                else
+                {
+                    icon = "Sprites/Shop/Breads/b02";
+                    key = !chapter.BothDisplayed ? "mill_display" : "mill_shop";
+                }
+            }
+            else return false;
+
+            m_noteKey = key;
+            m_labelOwner = m_note = null;
+            m_view.Note(value < 0 ? Text(key) : m_tables.Format(key, value), icon);
+            return true;
+        }
+
         private void Note(Resident r, string key)
         {
             if (m_noteKey == key && m_labelOwner == r) return;
@@ -236,6 +338,12 @@ namespace ZooTycoon.UI
         private void View_NotePressed()
         {
             var scene = m_mall.Scene;
+            if (m_noteKey != null && m_noteKey.StartsWith("mill_"))
+            {
+                if (scene.Action == StoryAction.Errand) scene.TryAction(scene.Action);
+                else m_mall.Chapter.Guide();
+                return;
+            }
             if (m_noteKey == "s_cafe_shade" || m_noteKey == "s_cafe_pier" || m_noteKey == "s_cafe_dam")
             {
                 m_mall.Guide.TryGuideCafe();

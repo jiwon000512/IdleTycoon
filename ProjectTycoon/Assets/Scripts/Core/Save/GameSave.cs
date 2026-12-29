@@ -62,6 +62,7 @@ namespace ZooTycoon.Core
                     BrookOrder = mall.Village.First.Order,
                     PineOrder = mall.Village.Second.Order,
                     Cafe = mall.Village.Cafe,
+                    BakeryChapter = mall.Chapter.Capture(),
                     TrackedStory = mall.Stories.Tracked?.Id,
                     SupperBread = mall.Stories.Bread,
                     SupperSeen = mall.Stories.SupperSeen,
@@ -142,6 +143,7 @@ namespace ZooTycoon.Core
             mall.Village.RestoreOrchard(data.Village);
             // 걸음 변경이 편지를 보내기 전에 읽은 편지부터 복원한다.
             mall.Mailbox.Restore(data.Mail?.Arrived ?? new List<string>(), data.Mail?.Read ?? new List<string>());
+            mall.Chapter.Restore(data.Village?.BakeryChapter);
             mall.Quests.Restore(data.QuestId, data.QuestIndex, data.QuestProgress, data.QuestRevealed);
             mall.Requests.Restore(data.Requests ?? new List<RequestSave>());
 

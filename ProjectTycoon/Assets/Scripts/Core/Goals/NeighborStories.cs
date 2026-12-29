@@ -109,12 +109,13 @@ namespace ZooTycoon.Core
         {
             if (!CanInviteDew) return false;
             DewInvited = true;
+            m_mall.Chapter.Checkpoint();
             return true;
         }
 
         public bool Unlocked(Resident r)
         {
-            if (!Available(r)) return false;
+            if (!Available(r) || r == Cloud && m_mall.Chapter.Sealed) return false;
             if (r.Story != StoryStage.Second) return true;
             switch (r.Id)
             {
@@ -247,6 +248,7 @@ namespace ZooTycoon.Core
             if (expected == StoryStage.First)
             {
                 r.Story = StoryStage.Second;
+                if (r == Cloud) m_mall.Chapter.Checkpoint();
                 Stop();
                 return true;
             }
@@ -254,6 +256,7 @@ namespace ZooTycoon.Core
             {
                 if (bread != "b01" && bread != "b02") return false;
                 Bread = bread;
+                m_mall.Chapter.Checkpoint();
             }
             if (r.Id == k_Cloud || r.Id == k_Pebble || r.Id == k_Dew && m_mall.Restaurant.Restored)
             {

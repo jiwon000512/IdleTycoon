@@ -79,6 +79,12 @@ namespace ZooTycoon.World
 
             VisitorView unit = Instantiate(m_prefab, transform);
             unit.Initialize(e.Visitor, m_frames, m_view.transform);
+            if (e.Visitor.Customer != 0)
+            {
+                string name = m_tables.Text(e.Visitor.Customer == 1 ? "mill_rabbit" :
+                    e.Visitor.Customer == 2 ? "mill_hedgehog" : "mill_penguin");
+                unit.SayWhile(() => e.Visitor.Paid || e.Visitor.Angry ? null : name);
+            }
             unit.MarkWhile(() => m_shop.Evaluation.IsJudge(e.Visitor));
             m_units[e.Visitor] = unit;
         }

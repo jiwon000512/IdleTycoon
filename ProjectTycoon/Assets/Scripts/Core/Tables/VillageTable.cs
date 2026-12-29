@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
     {
         public const string k_Main = "main";
         public List<NeighborData> Neighbors { get; set; }
+        public MillOrderData MillOrder { get; set; }
         public double FirstFruitPrice { get; set; }
         public float StoryRange { get; set; }
         public float StepBack { get; set; }
@@ -38,6 +39,20 @@ namespace ZooTycoon.Core
         public double QualityStep { get; set; }
         public int BatchStep { get; set; }
         public int HarvestStep { get; set; }
+    }
+
+    public sealed class MillOrderData
+    {
+        public int First { get; set; }
+        public int Sales { get; set; }
+        public int Plots { get; set; }
+        public int Ovens { get; set; }
+        public int Shelves { get; set; }
+        public int LoafLoad { get; set; }
+        public int RollLoad { get; set; }
+        public int Visits { get; set; }
+        public double Bonus { get; set; }
+        public List<string> Guests { get; set; }
     }
 
     public sealed class FurnitureData

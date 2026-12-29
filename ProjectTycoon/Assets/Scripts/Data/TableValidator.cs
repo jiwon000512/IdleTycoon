@@ -77,6 +77,7 @@ namespace ZooTycoon.Data
 
         private static void ValidateVillage(TableSet tables, List<string> errors)
         {
+            CheckRequired<LetterTable>(tables, new[] { LetterTable.k_MillOrder }, errors);
             CheckRequired<VillageTable>(tables, new[] { VillageTable.k_Main }, errors);
             HashSet<string> looks = new HashSet<string>(tables.GetAll<VisitorTable>().Where(v => v.Role == VisitorRole.Clerk).Select(v => v.Id));
             HashSet<string> foods = Ids<BreadTable>(tables);
@@ -85,6 +86,13 @@ namespace ZooTycoon.Data
             HashSet<string> labels = Ids<StringTable>(tables);
             foreach (VillageTable row in tables.GetAll<VillageTable>())
             {
+                MillOrderData order = row.MillOrder;
+                if (order == null || order.First <= 0 || order.Sales < order.First || order.Plots < 1
+                    || order.Ovens < 1 || order.Shelves < 2 || order.LoafLoad < 1 || order.RollLoad < 2
+                    || order.RollLoad % 2 != 0 || order.Visits != 3 || !(order.Bonus >= 0) || double.IsInfinity(order.Bonus)
+                    || order.Guests?.Count != 3 || order.Guests.Distinct().Count() != 3
+                    || order.Guests.Any(id => !tables.GetAll<VisitorTable>().Any(v => v.Id == id && v.Role == VisitorRole.Customer)))
+                    errors.Add("VillageTable millOrder 판매량·설비·빵 상자·단골과 보너스를 확인하세요.");
                 if (row.DecorPoints <= 0 || row.RouteStep <= 0 || row.PointsPerTip <= 0 || row.TipStep <= 0d || row.TipStep > 1d
                     || row.RouteThresholds == null || row.RouteThresholds.Count == 0
                     || row.RouteThresholds.Any(n => n <= 0d || n > 1d)
@@ -1479,7 +1487,7 @@ namespace ZooTycoon.Data
                 string[] when = (letter.When ?? "").Split(':');
                 bool clerk = letter.When == LetterTable.k_WhenClerk;
                 int stepIndex = when.Length == 2 ? steps.IndexOf(when[1]) : -1;
-                bool whenOk = clerk || when.Length == 2 && (when[0] == LetterTable.k_WhenStart || when[0] == LetterTable.k_WhenDone ? stepIndex >= 0 : when[0] == LetterTable.k_WhenArea && areas.Contains(when[1]));
+                bool whenOk = letter.Id == LetterTable.k_MillOrder ? letter.When == "story:window" && letter.Coins == 0 && letter.Item == null : clerk || when.Length == 2 && (when[0] == LetterTable.k_WhenStart || when[0] == LetterTable.k_WhenDone ? stepIndex >= 0 : when[0] == LetterTable.k_WhenArea && areas.Contains(when[1]));
 
                 if (letter.EarlyStep != null)
                 {

@@ -18,6 +18,7 @@ namespace ZooTycoon.Core
         private bool m_blocked;
 
         public BakeryArea Bakery { get; }
+        public int Customer { get; internal set; }
         protected override WombatArea Area => Bakery;
         // 지금 찾는 빵과 그 진열대
         public BreadTable Bread { get; private set; }
@@ -158,7 +159,7 @@ namespace ZooTycoon.Core
                     continue;
                 }
 
-                if (Resident != null && bread.Id == Resident.Favorite)
+                if (Customer != 0 && bread.Id == Bakery.Chapter.Favorite(Customer) || Resident != null && bread.Id == Resident.Favorite)
                 {
                     return Choose(bread);
                 }

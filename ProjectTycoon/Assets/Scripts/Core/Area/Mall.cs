@@ -26,6 +26,7 @@ namespace ZooTycoon.Core
         public Payroll Payroll { get; }
         public Village Village { get; }
         public NeighborStories Stories { get; }
+        public BakeryChapter Chapter { get; }
         public StoryScene Scene { get; }
         public Delivery Delivery { get; }
         // 짧게 여러 번 접속해도 다음 주문까지 쌓인 비율을 잃지 않는다.
@@ -92,6 +93,7 @@ namespace ZooTycoon.Core
             Mailbox = new Mailbox(this, bakery.Tables, bus);
             Requests = new ClerkRequests(this, bakery.Tables, bus);
             Stories = new NeighborStories(this, bus);
+            Chapter = new BakeryChapter(this, bus);
             Scene = new StoryScene(this);
             bus.Subscribe<Events.AreaChanged>(_ => Scene.Clear());
             // 숨는 걸음은 보일 때부터 소문(리뷰: 줄이 길기 전에 「줄이 너무 길어」가 나왔다)
@@ -102,6 +104,7 @@ namespace ZooTycoon.Core
         public void StartNew()
         {
             Village.Enabled = true;
+            Chapter.Restore(new BakeryChapterSave());
             Bakery.CloseGate();
             SyncDigging();
             Start(PlazaArea.k_Id);
@@ -153,6 +156,7 @@ namespace ZooTycoon.Core
             Delivery.Tick(dt);
             Wombat.Worker.Wallet.Blessing.Tick(dt);
             Requests.Tick(dt);
+            Chapter.Tick(dt);
             Quests.Tick();
             // 마지막 밭을 갈았으면 길잡이가 다음 흙을 찾기 전에 안내를 끝낸다.
             Guide.Tick();

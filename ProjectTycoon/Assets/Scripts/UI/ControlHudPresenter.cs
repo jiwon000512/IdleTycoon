@@ -57,13 +57,14 @@ namespace ZooTycoon.UI
 
         // 할 수 있는 행동이 없으면 마지막 아이콘을 흐리게 둔다. 설계 56: 값이 드는 대상이면 단추 아래 값 알약(모자라면 빨강)
         private StoryAction m_action;
+        private BakeryTask m_errand;
         private StoryBeat m_beat;
         private bool m_right;
 
         public void Tick()
         {
             StoryScene scene = m_mall.Scene;
-            if (m_action != scene.Action || m_beat != scene.Beat || m_action == StoryAction.Stamp && m_right != scene.RightStamp)
+            if (m_action != scene.Action || m_errand != m_mall.Chapter.Task || m_beat != scene.Beat || m_action == StoryAction.Stamp && m_right != scene.RightStamp)
                 Refresh();
         }
 
@@ -71,12 +72,14 @@ namespace ZooTycoon.UI
         {
             StoryScene scene = m_mall.Scene;
             m_action = scene.Action;
+            m_errand = m_mall.Chapter.Task;
             m_beat = scene.Beat;
             m_right = m_action == StoryAction.Stamp && scene.RightStamp;
             if (m_action != StoryAction.None || scene.AtStand || scene.Sharing || scene.BlockingCafeAction || scene.Dining || scene.AtSupper || scene.Helping || scene.Outside && m_beat != StoryBeat.Waiting)
             {
                 string icon = m_action switch
                 {
+                    StoryAction.Errand => StoryPresenter.ErrandIcon(m_errand),
                     StoryAction.Unfold => "Sprites/Stories/bread_bag",
                     StoryAction.Stamp => m_right ? "Sprites/Shop/Breads/b02" : "Sprites/Shop/Breads/b01",
                     StoryAction.Wave => "Sprites/Actions/talk",

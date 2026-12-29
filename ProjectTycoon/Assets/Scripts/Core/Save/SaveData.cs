@@ -75,6 +75,7 @@ namespace ZooTycoon.Core
         public FruitOrder BrookOrder;
         public FruitOrder PineOrder;
         public CafeStage Cafe;
+        public BakeryChapterSave BakeryChapter;
         public List<ClosingGuestSave> ClosingGuests;
         public string TrackedStory;
         public string SupperBread;

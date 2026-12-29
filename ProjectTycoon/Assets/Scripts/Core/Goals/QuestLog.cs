@@ -13,11 +13,34 @@ namespace ZooTycoon.Core
         private readonly Mall m_mall;
         private readonly EventBus m_bus;
         private readonly Guide m_guide;
-        private readonly IReadOnlyList<QuestTable> m_steps;
+        private IReadOnlyList<QuestTable> m_steps;
+        public BakeryChapter BakeryChapter => m_mall.Chapter;
+
+        // 옛 저장은 기존 순서와 지급 내역을 보존한다. 새 마을은 첫 별 뒤 두 빵을 가르친다.
+        internal void SetBakeryOrder(bool enabled)
+        {
+            m_steps = m_mall.Bakery.Tables.GetAll<QuestTable>();
+            if (!enabled) return;
+            var steps = m_steps.ToList();
+            void Before(string id, string target)
+            {
+                QuestTable step = steps.Find(s => s.Id == id);
+                steps.Remove(step);
+                steps.Insert(steps.FindIndex(s => s.Id == target), step);
+            }
+            Before("q11", "q07");
+            Before("q15", "q23");
+            m_steps = steps;
+        }
+
+        private bool Equipment => BakeryChapter?.Enabled == true && !BakeryChapter.SideStory && (Current?.Id == "q30" || Current?.Id == "q10");
         private int m_shownIndex = -1;
         private int m_shownCount = -1;
         private bool m_shownHidden;
         private bool m_shownNeedsHome;
+        private bool m_storyHidden;
+        public bool StoryHidden => BakeryChapter?.WaitingForInvitation == true && Current != null && !IsDone &&
+            (Current.Id == "q23" || Current.Id == "q07" && BakeryChapter.Stage < 5);
         // 설계 59: 숨는 걸음(after)의 조건이 됐나(걸음이 바뀌면 다시)
         private bool m_revealed;
         private (string Kind, int Need) m_after;
@@ -63,7 +86,7 @@ namespace ZooTycoon.Core
             return true;
         }
 
-        public int Count => Current == null || Hidden ? 0 : !GoalCounter.IsPossible(Current.Kind, m_mall, Current.Area) ? Current.Count
+        public int Count => Current == null || Hidden ? 0 : Equipment ? Current.Count : !GoalCounter.IsPossible(Current.Kind, m_mall, Current.Area) ? Current.Count
             : Math.Min(Current.Count, GoalCounter.IsState(Current.Kind, Current.Param) ? GoalCounter.Current(Current.Kind, Current.Param, m_mall, Current.Count) : Progress);
         public bool IsDone => Current != null && !Hidden && Count >= Current.Count;
         // 오늘의 일 상자 단계 = 지금 걸음의 장(사슬이 끝나면 마지막 장)
@@ -84,13 +107,16 @@ namespace ZooTycoon.Core
         // 매 프레임: 상태 종류는 사건 없이도 바뀌니 다시 본다(바뀌었을 때만 알린다)
         public void Tick()
         {
+            if (BakeryChapter.Enabled && !BakeryChapter.SideStory && (Current?.Id == "q07" || Current?.Id == "q08") && BakeryChapter.Farmland >= BakeryChapter.Plots)
+                Progress = Current.Count;
             if (Hidden)
             {
                 Prepared = GoalCounter.Prepared(m_after.Kind, m_mall);
-                m_revealed = Prepared >= m_after.Need;
+                m_revealed = Prepared >= m_after.Need || m_after.Kind == "queue" && BakeryChapter.QueueSeen;
             }
 
-            Refresh();
+            if (BakeryChapter.Enabled && !BakeryChapter.SideStory && IsDone && (Equipment || Current.Id == "q11")) TryClaim();
+            else Refresh();
         }
 
         // 설계 59: 그 종류의 걸음에 닿았나(지났거나 지금 보이는 걸음). 점원 단추는 첫 고용 걸음부터
@@ -244,7 +270,8 @@ namespace ZooTycoon.Core
 
             // 입주 뒤에도 고용 수는 0이다. 집에서 점원 단추로 안내할 대상이 바뀌는 순간을 따로 알린다.
             bool needsHome = NeedsHome;
-            bool changed = Index != m_shownIndex || Hidden != m_shownHidden || needsHome != m_shownNeedsHome;
+            bool changed = Index != m_shownIndex || Hidden != m_shownHidden || needsHome != m_shownNeedsHome || m_storyHidden != StoryHidden;
+            m_storyHidden = StoryHidden;
             if (!m_guide.ForStory && (IsDone || changed))
             {
                 m_guide.Stop();

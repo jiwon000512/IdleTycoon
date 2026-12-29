@@ -11,7 +11,7 @@ using Point = System.Numerics.Vector2;
 namespace ZooTycoon.World
 {
     // 부탁의 흔적은 통행·시설 칸과 독립된 장식이다. 현재 층만 그리고 같은 그림을 재사용한다.
-    public sealed class StoryScenery : MonoBehaviour
+    public sealed partial class StoryScenery : MonoBehaviour
     {
         private const string k_Bird = "Sprites/Stories/sparrow";
         private const string k_Lamp = "Sprites/Decor/lamp_globe";
@@ -86,6 +86,7 @@ namespace ZooTycoon.World
             float scale = height / sprite.bounds.size.y;
             Vector3 center = sprite.bounds.center * scale;
             art.transform.localScale = Vector3.one * scale;
+            art.transform.localRotation = Quaternion.identity;
             art.transform.position = new Vector3(m_origin.X + at.X - center.x, m_origin.Y + at.Y - center.y, 0f);
         }
 
@@ -208,7 +209,11 @@ namespace ZooTycoon.World
         {
             StoryScene scene = m_mall.Scene;
             StoryBeat beat = scene.Beat;
-            if (beat == StoryBeat.None && m_lastBeat == beat) return;
+            if (beat == StoryBeat.None && m_lastBeat == beat && m_mall.Chapter.Companion == null)
+            {
+                m_companion.Sync(this, null);
+                return;
+            }
             if (m_stage == null)
             {
                 m_stage = new GameObject("StoryActors").transform;
@@ -218,6 +223,7 @@ namespace ZooTycoon.World
             m_cloud.Sync(this, scene.Cloud);
             m_dew.Sync(this, scene.Dew);
             m_guest.Sync(this, scene.Guest);
+            m_companion.Sync(this, Editing ? null : m_mall.Chapter.Companion);
             Neighbors(scene);
 
             if (beat != m_lastBeat)
@@ -287,6 +293,7 @@ namespace ZooTycoon.World
             m_unpack = Mathf.Max(0f, m_unpack - Time.deltaTime);
             m_origin = m_world.OriginOf(m_mall.Active);
             Perform();
+            if (!Editing) ShowMill(m_mall.Chapter);
             if (!Editing && (m_mall.Village.Count > 0 || m_stories.Open || m_mall.Scene.Dining))
             {
                 WombatArea area = m_mall.Active;

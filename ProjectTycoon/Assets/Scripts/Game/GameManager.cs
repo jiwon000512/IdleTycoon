@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using GameKit.Audio;
 using GameKit.Events;
 using GameKit.Saving;
@@ -125,10 +126,12 @@ namespace ZooTycoon.Game
                 return;
             }
 
+            if (Mall.Chapter.Active && (Pointer.current?.press.isPressed == true || Pointer.current?.press.wasPressedThisFrame == true
+                || Keyboard.current?.anyKey.isPressed == true)) Mall.Chapter.RecordInput();
             Mall.Tick(Time.deltaTime);
             m_sinceSave += Time.unscaledDeltaTime;
 
-            if (m_sinceSave >= m_autosaveSeconds)
+            if (Mall.Chapter.ConsumeCheckpoint() || m_sinceSave >= m_autosaveSeconds)
             {
                 Save();
             }

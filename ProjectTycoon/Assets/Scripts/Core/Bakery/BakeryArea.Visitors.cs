@@ -9,6 +9,7 @@ namespace ZooTycoon.Core
     {
         private readonly List<BakeryVisitor> m_visitors = new List<BakeryVisitor>();
         private int m_nextVisitorId;
+        internal BakeryChapter Chapter { get; set; }
 
         public IReadOnlyList<BakeryVisitor> Visitors => m_visitors;
         // 설계 11: 손님은 광장 빵집 문으로 들어온다(도착 타이머는 PlazaArea)
@@ -20,7 +21,10 @@ namespace ZooTycoon.Core
 
         internal void Admit(VisitorTable look, PlazaVisitor from)
         {
-            BakeryVisitor visitor = new BakeryVisitor(++m_nextVisitorId, look, this, from);
+            int customer = from?.Resident == null ? Chapter?.Book() ?? 0 : 0;
+            if (customer != 0) look = Chapter.Look(customer);
+            BakeryVisitor visitor = new BakeryVisitor(++m_nextVisitorId, look, this, from) { Customer = customer };
+            if (customer != 0) Chapter.Arrive(visitor);
             m_visitors.Add(visitor);
             Bus.Publish(new Events.BakeryVisitorArrived(visitor));
         }

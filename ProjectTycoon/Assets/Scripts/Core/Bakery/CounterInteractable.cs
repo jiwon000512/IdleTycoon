@@ -126,6 +126,7 @@ namespace ZooTycoon.Core
             price *= doubled ? 2d : 1d;
             m_till.AddCoins(price);
             Bakery.Restored = true;
+            Bakery.Chapter?.Paid(head, Bakery.ClerkOf(this)?.Working == true);
             Bakery.Bus.Publish(new Events.BakeryVisitorPaid(head, price, doubled));
             Tip(head, price);
             Repath();

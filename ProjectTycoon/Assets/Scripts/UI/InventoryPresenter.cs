@@ -28,6 +28,8 @@ namespace ZooTycoon.UI
         private const int k_MinSlots = 8;
 
         private readonly InventoryView m_view;
+        private readonly NeighborStories m_stories;
+        private readonly BakeryChapter m_chapter;
         private readonly ZooState m_state;
         private readonly TableSet m_tables;
         private readonly IDisposable m_items;
@@ -42,8 +44,10 @@ namespace ZooTycoon.UI
         private readonly IDeviceSettings m_settings;
         private int m_selected = -1;
 
-        public InventoryPresenter(InventoryView view, ZooState state, FishingArea fishing, EventBus bus, TableSet tables, IDeviceSettings settings)
+        public InventoryPresenter(InventoryView view, ZooState state, FishingArea fishing, EventBus bus, TableSet tables, IDeviceSettings settings, Mall mall = null)
         {
+            m_stories = mall?.Stories;
+            m_chapter = mall?.Chapter;
             m_view = view;
             m_settings = settings;
             m_view.SettingClicked += View_SettingClicked;
@@ -106,11 +110,20 @@ namespace ZooTycoon.UI
         private void RefreshSlots()
         {
             IReadOnlyList<ItemTable> items = m_tables.GetAll<ItemTable>();
-            int count = Math.Max(k_MinSlots, (items.Count + k_Columns - 1) / k_Columns * k_Columns);
+            bool memory = m_stories?.DewInvited == true;
+            int count = Math.Max(k_MinSlots, (items.Count + (memory ? 1 : 0) + k_Columns - 1) / k_Columns * k_Columns);
             List<InventoryView.SlotData> slots = new List<InventoryView.SlotData>();
 
             for (int i = 0; i < count; i++)
             {
+                if (i == items.Count && memory)
+                {
+                    slots.Add(new InventoryView.SlotData
+                    {
+                        Name = m_tables.Text("s_bag"), IconPath = "Sprites/Stories/bread_bag", Count = ""
+                    });
+                    continue;
+                }
                 if (i >= items.Count)
                 {
                     slots.Add(new InventoryView.SlotData());
@@ -345,7 +358,12 @@ namespace ZooTycoon.UI
             }
             else
             {
-                ShowInfo(m_tables.GetAll<ItemTable>()[index]);
+                if (index == m_tables.GetAll<ItemTable>().Count && m_stories?.DewInvited == true)
+                    m_view.ShowInfo("Sprites/Shop/Breads/" + m_stories.Bread, m_tables.Text("mill_stamp"),
+                        m_chapter.Enabled && !m_chapter.SideStory ? m_tables.Format("mill_elapsed", (int)m_chapter.TotalSeconds / 60, (int)m_chapter.TotalSeconds % 60) : "",
+                        m_tables.Text("s_answer") + "\n" + m_tables.Text("s_two_bowls"),
+                        new List<InventoryView.SourceData>(), new List<InventoryView.UseData>());
+                else ShowInfo(m_tables.GetAll<ItemTable>()[index]);
             }
         }
 
