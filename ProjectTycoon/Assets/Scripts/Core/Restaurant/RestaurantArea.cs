@@ -254,6 +254,7 @@ namespace ZooTycoon.Core
 
         protected override void OnWombatLeft()
         {
+            EndMeal();
             Hands hands = Wombat.Worker.Hands;
             if (hands.Order != null)
             {

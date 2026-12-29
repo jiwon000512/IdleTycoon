@@ -14,7 +14,7 @@ namespace ZooTycoon.Tests
     {
         [TestCase("VillageTable", 5)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 80)]
+        [TestCase("StringTable", 82)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -517,6 +517,9 @@ namespace ZooTycoon.Tests
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("ClerkTable", CuttingBoardInteractable.k_Id)), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "rod_coin")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "clerk_guide_slot")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_trade_line")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_call")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_kitchen")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "v_give")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "neighbor_cloud_wish")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(slowRush), Is.Not.Empty);

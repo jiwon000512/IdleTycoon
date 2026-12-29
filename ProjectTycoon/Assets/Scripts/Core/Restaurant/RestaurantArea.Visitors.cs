@@ -14,7 +14,7 @@ namespace ZooTycoon.Core
         private int m_nextVisitorId;
 
         public IReadOnlyList<RestaurantVisitor> Visitors => m_visitors;
-        public bool CanAdmit => IsOpen && m_visitors.Count < Config.MaxCustomers;
+        public bool CanAdmit => IsOpen && !Closing && m_visitors.Count < Config.MaxCustomers;
         public bool HasFreeSeat => FindSeat(out _, out _);
 
         public void Admit(VisitorTable look) => Admit(look, null);

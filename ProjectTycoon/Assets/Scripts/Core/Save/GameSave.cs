@@ -51,6 +51,10 @@ namespace ZooTycoon.Core
                     Enabled = mall.Village.Enabled,
                     Connected = mall.Village.Connected,
                     StoriesOpen = mall.Stories.Open,
+                    GuestCloudStory = mall.Village.Find(NeighborStories.k_Cloud) == null ? mall.Stories.Cloud.Story : StoryStage.First,
+                    DewInvited = mall.Stories.DewInvited,
+                    ReadLesson = mall.Stories.ReadLesson,
+                    DewMeal = mall.Restaurant.Meal,
                     TrackedStory = mall.Stories.Tracked?.Id,
                     SupperBread = mall.Stories.Bread,
                     SupperSeen = mall.Stories.SupperSeen,
@@ -142,6 +146,7 @@ namespace ZooTycoon.Core
             }
 
             mall.Stories.Restore(data.Village);
+            mall.Restaurant.RestoreMeal(data.Village?.DewMeal ?? MealMemory.None);
             if (data.Missions != null)
             {
                 mall.Missions.Restore(data.Missions.Day, data.Missions.List.Select(m => (m.Id, m.Progress, m.Claimed)), data.Missions.Points, data.Missions.Opened);

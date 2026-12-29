@@ -49,6 +49,10 @@ namespace ZooTycoon.Core
         public List<HomeSave> Homes = new List<HomeSave>();
         public bool Connected;
         public bool? StoriesOpen;
+        public StoryStage GuestCloudStory;
+        public bool? DewInvited;
+        public CheckoutLesson ReadLesson;
+        public MealMemory DewMeal;
         public string TrackedStory;
         public string SupperBread;
         public bool SupperSeen;

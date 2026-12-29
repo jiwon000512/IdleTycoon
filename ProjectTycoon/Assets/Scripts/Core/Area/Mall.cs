@@ -138,6 +138,7 @@ namespace ZooTycoon.Core
 
             foreach (WombatArea area in m_areas)
             {
+                if (area == Restaurant && Restaurant.Closing) continue;
                 area.Tick(dt);
             }
 

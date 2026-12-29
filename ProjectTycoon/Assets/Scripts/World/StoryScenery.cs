@@ -95,7 +95,7 @@ namespace ZooTycoon.World
             m_stock = Mathf.Max(0f, m_stock - Time.deltaTime);
             m_return = Mathf.Max(0f, m_return - Time.deltaTime);
             m_unpack = Mathf.Max(0f, m_unpack - Time.deltaTime);
-            if (!Editing && m_mall.Village.Count > 0)
+            if (!Editing && (m_mall.Village.Count > 0 || m_stories.Open))
             {
                 WombatArea area = m_mall.Active;
                 m_origin = m_world.OriginOf(area);
@@ -167,7 +167,7 @@ namespace ZooTycoon.World
         private void Bakery()
         {
             BakeryArea shop = m_mall.Bakery;
-            if (Done(k_Cloud) && shop.Counters.Count > 0)
+            if (m_stories.Bread != null && shop.Counters.Count > 0)
             {
                 Point bag = shop.Counters[0].Position + new Point(0.58f, 0.17f + Mathf.Abs(Bob) * m_stock * 3f);
                 Draw(k_Bag, bag, 0.48f, 4100);
@@ -183,6 +183,27 @@ namespace ZooTycoon.World
 
         private void Plaza()
         {
+            if (m_stories.InvitationPending)
+            {
+                Point door = m_stories.InvitationPoint;
+                Resident dew = m_stories.Dew;
+                if (!dew.IsWorking && !dew.IsShopping)
+                    Draw(dew.Look.Sprite, door + new Point(0f, 0.49f), 0.98f, 12, flip: true);
+                Draw(k_Bag, door + new Point(0f, 1.37f + Bob), 0.45f, 4300);
+            }
+            else if (m_stories.DewInvited)
+            {
+                // 장을 보거나 쉬러 나온 두 친구가 빵집 앞을 지날 때 같은 봉투로 인사한다.
+                var visitors = m_mall.Plaza.Visitors;
+                for (int i = 0; i < visitors.Count; i++)
+                {
+                    PlazaVisitor guest = visitors[i];
+                    Resident friend = guest.Resident ?? guest.Clerk?.Resident;
+                    if (friend != m_stories.Cloud && friend != m_stories.Dew) continue;
+                    if (Point.Distance(guest.Position, m_mall.Plaza.BakeryDoor.Floor) > m_mall.Village.Config.StoryRange) continue;
+                    Draw(k_Bag, guest.Position + new Point(0.38f, 1.3f + Bob), 0.36f, 4300);
+                }
+            }
             if (m_stories.SupperReady && !m_stories.SupperSeen)
             {
                 Draw("Sprites/Interiors/dining_table", m_stories.Table, 0.95f, 10);

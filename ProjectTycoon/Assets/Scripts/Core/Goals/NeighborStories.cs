@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
 {
     // 집터나 고용 순서가 바뀌어도 부탁은 이웃에게 남는다.
     public enum StoryStage { First, Second, Waiting, Done }
+    public enum CheckoutLesson { None, FirstSale, Hire }
 
     public sealed class NeighborStories
     {
@@ -26,6 +27,13 @@ namespace ZooTycoon.Core
         public bool Open { get; private set; }
         public Resident Tracked { get; private set; }
         public string Bread { get; private set; }
+        public Resident Cloud { get; }
+        public Resident Dew { get; }
+        public bool DewInvited { get; private set; }
+        public CheckoutLesson ReadLesson { get; private set; }
+        public bool InvitationPending => Open && Bread != null && !DewInvited;
+        public Vector2 InvitationPoint => m_mall.Plaza.BakeryDoor.Floor + new Vector2(1.05f, -0.48f);
+        public bool CanInviteDew => InvitationPending && m_mall.Active == m_mall.Plaza && Near(InvitationPoint);
         public bool SupperSeen { get; private set; }
         public int Finished => m_village.Residents.Count(r => r.Story == StoryStage.Done);
         public bool SupperReady => m_village.WishesOpen && Finished == m_village.Count;
@@ -39,9 +47,11 @@ namespace ZooTycoon.Core
         {
             m_mall = mall;
             m_village = mall.Village;
+            Cloud = m_village.Roster.First(r => r.Id == k_Cloud);
+            Dew = m_village.Roster.First(r => r.Id == k_Dew);
             bus.Subscribe<Events.ClerkHired>(e =>
             {
-                if (e.Clerk.Thing is CounterInteractable && e.Clerk.ResidentId != null)
+                if (e.Clerk.Thing is CounterInteractable && m_village.Enabled)
                 {
                     Open = true;
                 }
@@ -49,6 +59,29 @@ namespace ZooTycoon.Core
             bus.Subscribe<Events.Harvested>(e => Harvested(e.Crop));
             bus.Subscribe<Events.DishServed>(_ => Served());
             bus.Subscribe<Events.CastThrown>(Bus_CastThrown);
+        }
+
+        public CheckoutLesson Lesson
+        {
+            get
+            {
+                BakeryArea shop = m_mall.Bakery;
+                if (Open || !m_village.Enabled || m_mall.Active != shop || !shop.GateOpen) return CheckoutLesson.None;
+                if (shop.Restored) return ReadLesson == CheckoutLesson.Hire ? CheckoutLesson.None : CheckoutLesson.Hire;
+                if (ReadLesson == CheckoutLesson.FirstSale) return CheckoutLesson.None;
+                for (int i = 0; i < shop.Shelves.Count; i++)
+                    if (shop.Shelves[i].Stock > 0) return CheckoutLesson.FirstSale;
+                for (int i = 0; i < shop.Visitors.Count; i++)
+                    if (shop.Visitors[i].CarriesBread) return CheckoutLesson.FirstSale;
+                return CheckoutLesson.None;
+            }
+        }
+
+        public bool TryReadLesson(CheckoutLesson step)
+        {
+            if (step == CheckoutLesson.None || step != Lesson) return false;
+            ReadLesson = step;
+            return true;
         }
 
         internal void Harvested(CropTable crop)
@@ -63,8 +96,19 @@ namespace ZooTycoon.Core
             Welcomed?.Invoke(resident);
         }
 
-        public bool Available(Resident r) => r != null && m_village.Find(r.Id) == r
-            && (Open || r != m_village.Residents[0]);
+        // 다른 이웃이 계산을 맡아도 구름은 친구로 찾아온다. 집과 일자리는 그대로 둔다.
+        public bool Available(Resident r)
+        {
+            if (r == Cloud) return Open;
+            return r != null && m_village.Find(r.Id) == r && (Open || r != m_village.Residents[0]);
+        }
+
+        public bool TryInviteDew()
+        {
+            if (!CanInviteDew) return false;
+            DewInvited = true;
+            return true;
+        }
 
         public bool Unlocked(Resident r)
         {
@@ -277,17 +321,22 @@ namespace ZooTycoon.Core
         {
             Stop();
             m_grains = null;
-            Open = (data?.StoriesOpen ?? m_village.Count > 0) || m_mall.Bakery.Clerks.Any(c => c.Thing is CounterInteractable && c.ResidentId != null);
-            Resident cloud = m_village.Find(k_Cloud);
+            Open = (data?.StoriesOpen ?? m_village.Count > 0)
+                || (m_village.Enabled && m_mall.Bakery.Clerks.Any(c => c.Thing is CounterInteractable));
+            ReadLesson = data?.ReadLesson ?? CheckoutLesson.None;
+            if (m_village.Find(k_Cloud) == null)
+                Cloud.Story = Open ? RestoredStage(k_Cloud, data?.GuestCloudStory ?? StoryStage.First) : StoryStage.First;
             Bread = null;
-            if (cloud?.Story == StoryStage.Done)
+            if (Cloud.Story == StoryStage.Done)
             {
-                if (data.SupperBread == "b01" || data.SupperBread == "b02") Bread = data.SupperBread;
-                else cloud.Story = StoryStage.Second;
+                if (data?.SupperBread == "b01" || data?.SupperBread == "b02") Bread = data.SupperBread;
+                else Cloud.Story = StoryStage.Second;
             }
-            Resident tracked = m_village.Find(data?.TrackedStory);
+            Resident tracked = data?.TrackedStory == k_Cloud ? Cloud : m_village.Find(data?.TrackedStory);
             if (Unlocked(tracked) && tracked.Story != StoryStage.Done) Track(tracked);
             SupperSeen = SupperReady && data?.SupperSeen == true;
+            // 초대 기록이 없던 버전에서 저녁상을 본 마을만 초대를 마친 것으로 친다.
+            DewInvited = Bread != null && (data?.DewInvited ?? SupperSeen);
         }
     }
 }
