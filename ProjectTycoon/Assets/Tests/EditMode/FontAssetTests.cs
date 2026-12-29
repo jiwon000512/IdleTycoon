@@ -34,6 +34,19 @@ namespace ZooTycoon.Tests
         }
 
         [Test]
+        public void Orchard_EntranceSpritesStandOnGroundAtWorldScale()
+        {
+            foreach (string name in new[] { "orchard_wall", "orchard_tree", "orchard_glass" })
+            {
+                Sprite sprite = Resources.Load<Sprite>("Sprites/Stories/" + name);
+                Assert.That(sprite, Is.Not.Null, name);
+                Assert.That(sprite.texture.filterMode, Is.EqualTo(FilterMode.Point), name);
+                Assert.That(sprite.pixelsPerUnit, Is.EqualTo(80f), name);
+                Assert.That(sprite.pivot, Is.EqualTo(new Vector2(sprite.rect.width / 2f, 0f)), name);
+            }
+        }
+
+        [Test]
         public void Plaza_RuneFitsStatueAndDeliveryArtUsesWorldPixels()
         {
             Sprite statue = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/World/Plaza/statue.png");
