@@ -12,9 +12,9 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 6)]
+        [TestCase("VillageTable", 7)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 84)]
+        [TestCase("StringTable", 85)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -522,6 +522,7 @@ namespace ZooTycoon.Tests
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_kitchen")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_orchard_branch")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_orchard_drag")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_fruit_taste")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "v_give")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "neighbor_cloud_wish")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(slowRush), Is.Not.Empty);
@@ -543,6 +544,8 @@ namespace ZooTycoon.Tests
                 t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).CutSpeedMax = 0d,
                 t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).TripSeconds = -1d,
                 t => t.Get<VillageTable>(VillageTable.k_Main).LineSeconds = 0,
+                t => t.Get<VillageTable>(VillageTable.k_Main).FirstFruitPrice = 0,
+                t => t.Get<VillageTable>(VillageTable.k_Main).FirstFruitPrice = double.PositiveInfinity,
                 t => t.Get<VillageTable>(VillageTable.k_Main).KnockGap = double.NaN,
                 t => t.Get<VillageTable>(VillageTable.k_Main).ReplyDelay = double.PositiveInfinity,
                 t => t.Get<VillageTable>(VillageTable.k_Main).PointsPerTip = 0,

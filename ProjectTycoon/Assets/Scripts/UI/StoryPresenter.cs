@@ -93,6 +93,10 @@ namespace ZooTycoon.UI
             {
                 string next = scene.Action switch
                 {
+                    StoryAction.AddApple => scene.Mixing ? "s_fruit_press" : "s_fruit_add_apple",
+                    StoryAction.AddBerry => scene.Mixing ? "s_fruit_mix" : "s_fruit_add_berry",
+                    StoryAction.Taste => "s_fruit_taste",
+                    StoryAction.GiveFruit => "s_fruit_give",
                     StoryAction.BrookKnot => "s_orchard_tree",
                     StoryAction.PineKnot => "s_orchard_tree",
                     StoryAction.OpenRoof => "s_orchard_open",
@@ -221,7 +225,8 @@ namespace ZooTycoon.UI
             }
             if (scene.InOrchard)
             {
-                if (m_noteKey == "s_orchard_tree" || m_noteKey == "s_orchard_open"
+                if (scene.AtStand && m_noteKey != null && m_noteKey.StartsWith("s_fruit_")
+                    || m_noteKey == "s_orchard_tree" || m_noteKey == "s_orchard_open"
                     || m_noteKey == "s_orchard_take" || m_noteKey == "s_orchard_graft") scene.TryAction(scene.Action);
                 return;
             }

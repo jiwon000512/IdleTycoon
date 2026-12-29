@@ -63,7 +63,7 @@ namespace ZooTycoon.World
             m_unpack = 2.6f;
         }
 
-        private void Draw(string path, Point at, float height, int order = 4, float alpha = 1f, bool flip = false)
+        private void Draw(string path, Point at, float height, int order = 4, float alpha = 1f, bool flip = false, Color? tint = null)
         {
             if (!m_sprites.TryGetValue(path, out Sprite sprite))
             {
@@ -81,7 +81,7 @@ namespace ZooTycoon.World
             art.enabled = true;
             art.sprite = sprite;
             art.sortingOrder = order;
-            art.color = new Color(1f, 1f, 1f, alpha);
+            art.color = tint ?? new Color(1f, 1f, 1f, alpha);
             art.flipX = flip;
             float scale = height / sprite.bounds.size.y;
             Vector3 center = sprite.bounds.center * scale;
@@ -340,9 +340,65 @@ namespace ZooTycoon.World
             }
         }
 
+        private void FruitShop(VillageArea street)
+        {
+            const string k_Bottle = "Sprites/Stories/orchard_juice";
+            const string k_Basket = "Sprites/Stories/orchard_basket";
+            StoryScene scene = m_mall.Scene;
+            FruitOrder order = street.Order;
+            bool hill = street == m_mall.Village.Second;
+            Point counter = street.FruitStand + Point.UnitY * 0.71f;
+            string product = hill ? k_Bottle : k_Basket;
+            if (order == FruitOrder.Sold)
+            {
+                if (scene.AtStand)
+                {
+                    float t = scene.Beat == StoryBeat.Departure ? 1f
+                        : Mathf.SmoothStep(0f, 1f, (float)(scene.Elapsed / street.Village.Config.ReplyDelay));
+                    Point hand = Point.Lerp(counter, scene.Product, t) + Point.UnitY * (Mathf.Sin(t * Mathf.PI) * 0.61f);
+                    Draw(product, hand, 0.55f, 4102);
+                }
+                return;
+            }
+            if (order == FruitOrder.Packed)
+            {
+                Draw(product, counter + Point.UnitY * Bob, 0.55f, 4101);
+                return;
+            }
+
+            // 덜어 낸 과일은 판매대에서 빠진다. 병의 빛깔은 시음 뒤에도 배합을 보여 준다.
+            bool active = scene.AtStand && scene.Beat == StoryBeat.Ordering;
+            if (hill && order == FruitOrder.Waiting)
+            {
+                Draw(k_Bottle, active ? scene.Product : counter, 0.55f, 4102, tint: new Color(0.77f, 1f, 0.57f));
+                return;
+            }
+            if (order != FruitOrder.Apple)
+            {
+                Point apple = scene.Ingredient(false);
+                if (active && scene.Action == StoryAction.AddApple) apple.Y += Bob;
+                Draw("Sprites/Stories/orchard_fruit", apple, 0.375f, 4100,
+                    tint: hill ? new Color(0.56f, 0.94f, 0.58f) : new Color(0.97f, 0.4f, 0.47f));
+                Draw("Sprites/Stories/orchard_fruit_leaf", apple + new Point(0.12f, 0.21f), 0.14f, 4101);
+            }
+            if (order != FruitOrder.Berry)
+            {
+                Point berry = scene.Ingredient(true);
+                if (active && scene.Action == StoryAction.AddBerry) berry.Y += Bob;
+                Draw("Sprites/Stories/orchard_strawberry", berry, 0.275f, 4100);
+            }
+            if (hill && active)
+            {
+                Color juice = order == FruitOrder.Sweet ? new Color(1f, 0.61f, 0.68f)
+                    : order == FruitOrder.Tart ? new Color(0.77f, 1f, 0.57f) : Color.white;
+                Draw(k_Bottle, scene.Product + Point.UnitY * Bob, 0.55f, 4102, tint: juice);
+            }
+        }
+
         private void Street(VillageArea street)
         {
             if (street.Village.Orchard == OrchardStage.Sunlit) Branches(street);
+            if (street.Branch == BranchState.Grafted) FruitShop(street);
             float beat = Time.time % 7f;
             Resident dew = m_mall.Village.Find(k_Dew);
             bool blink = dew?.Story == StoryStage.Done && !dew.IsWorking && !dew.IsShopping

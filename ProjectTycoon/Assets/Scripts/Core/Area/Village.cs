@@ -78,6 +78,24 @@ namespace ZooTycoon.Core
                 ? stage : OrchardStage.Closed;
             First.Branch = RestoreBranch(data?.BrookBranch ?? BranchState.Waiting);
             Second.Branch = RestoreBranch(data?.PineBranch ?? BranchState.Waiting);
+            First.Order = RestoreOrder(First, data?.BrookOrder ?? FruitOrder.Waiting);
+            Second.Order = RestoreOrder(Second, data?.PineOrder ?? FruitOrder.Waiting);
+        }
+
+        private FruitOrder RestoreOrder(VillageArea street, FruitOrder order)
+        {
+            if (street.Branch != BranchState.Grafted) return FruitOrder.Waiting;
+            if (order == FruitOrder.Packed || order == FruitOrder.Sold) return order;
+            if (street == First && (order == FruitOrder.Apple || order == FruitOrder.Berry)) return order;
+            if (street == Second && (order == FruitOrder.Tart || order == FruitOrder.Balanced || order == FruitOrder.Sweet)) return order;
+            return FruitOrder.Waiting;
+        }
+
+        internal void SellFruit(VillageArea street)
+        {
+            // 코인 알림을 받는 쪽이 저장해도 이미 끝난 주문이다.
+            street.Order = FruitOrder.Sold;
+            Rewards.Grant(m_wallet, m_mall.Bakery.Bus, Config.FirstFruitPrice, new Dictionary<string, int>());
         }
 
         private BranchState RestoreBranch(BranchState state) =>

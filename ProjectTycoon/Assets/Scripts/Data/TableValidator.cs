@@ -112,6 +112,8 @@ namespace ZooTycoon.Data
                     errors.Add("VillageTable furniture 가구 이름·그림·비용과 주민별 선호 가구·대사를 확인하세요.");
                 }
 
+                if (!(row.FirstFruitPrice > 0 && double.IsFinite(row.FirstFruitPrice)))
+                    errors.Add("VillageTable firstFruitPrice는 양수여야 합니다.");
                 if (!(row.StoryRange > 0 && row.StepBack > 0 && row.StepBack < row.StoryRange)
                     || !float.IsFinite(row.StoryRange) || row.GrainCount <= 0 || row.Knocks <= 0
                     || !(row.LineSeconds > 0 && row.ReplyDelay > 0 && row.KnockGap > 0)
@@ -684,6 +686,11 @@ namespace ZooTycoon.Data
                 "s_bag", "s_door", "s_share_bread", "s_call", "s_shy", "s_together", "s_answer", "s_two_bowls",
                 "s_close_shop", "s_last_guest", "s_bye", "s_after_hours", "s_flip", "s_chair_dew", "s_sit_dew",
                 "s_knock_dew", "s_quiet", "s_kitchen", "s_together_dew", "s_seed", "s_resume_shop",
+                "s_fruit_picnic", "s_fruit_apple", "s_fruit_berry", "s_fruit_sample",
+                "s_fruit_sour", "s_fruit_sweet", "s_fruit_again", "s_fruit_good",
+                "s_fruit_pack", "s_fruit_thanks", "s_fruit_add_apple", "s_fruit_add_berry",
+                "s_fruit_press", "s_fruit_mix", "s_fruit_taste", "s_fruit_give",
+                "s_fruit_first", "s_fruit_last",
                 "s_orchard_follow", "s_orchard_tree", "s_orchard_mark", "s_orchard_branch",
                 "s_orchard_open", "s_orchard_light",
                 "s_orchard_take", "s_orchard_carry", "s_orchard_tie", "s_orchard_graft", "s_orchard_drag",

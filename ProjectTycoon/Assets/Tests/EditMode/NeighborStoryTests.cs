@@ -611,6 +611,119 @@ namespace ZooTycoon.Tests
             Assert.That(Reload(game).Mall.Village.Orchard, Is.EqualTo(OrchardStage.Sunlit));
         }
 
+        private static void VisitStand(TestGame game, bool hill)
+        {
+            Mall mall = game.Mall;
+            VillageArea town = hill ? mall.Village.Second : mall.Village.First;
+            mall.Start(town.Id);
+            mall.Wombat.Mover.Place(town.FruitTree + Vector2.UnitX * (hill ? 1.25f : -1.25f));
+            Until(mall, StoryBeat.Arrival);
+            Assert.That(mall.Scene.Guest.Moving, Is.True);
+            Assert.That(mall.Scene.Action, Is.EqualTo(StoryAction.None));
+            Until(mall, StoryBeat.Ordering);
+            Assert.That(mall.Scene.Guest.Line, Is.Not.Null);
+        }
+
+        private static void ReadyToTap(Mall mall)
+        {
+            for (int i = 0; i < 150 && mall.Scene.Action == StoryAction.None; i++) mall.Tick(0.04);
+            Assert.That(mall.Scene.Action, Is.Not.EqualTo(StoryAction.None));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FruitShop_EitherOrderResumesAndOnlyPaysOnce(bool hillFirst)
+        {
+            TestGame game = SunlitVillage();
+            SaveData saved = GameSave.Capture(game.State, game.Mall);
+            saved.Village.BrookBranch = saved.Village.PineBranch = BranchState.Grafted;
+            GameSave.Apply(saved, game.State, game.Mall, game.Tables);
+            foreach (bool hill in new[] { hillFirst, !hillFirst })
+            {
+                VisitStand(game, hill);
+                StoryScene scene = game.Mall.Scene;
+                Assert.That(scene.TryTap(scene.Target + Vector2.UnitY * 2), Is.False);
+                if (hill)
+                {
+                    Assert.That(scene.TryTap(scene.Product), Is.True);
+                    Assert.That(scene.TryTap(scene.Ingredient(true)), Is.False);
+                    Assert.That(scene.Guest.Line, Is.EqualTo("s_fruit_sour"));
+                    ReadyToTap(game.Mall);
+                    Assert.That(scene.TryTap(scene.Ingredient(true)), Is.True);
+                    ReadyToTap(game.Mall);
+                    Assert.That(scene.TryTap(scene.Ingredient(true)), Is.True);
+                    Assert.That(scene.Guest.Line, Is.EqualTo("s_fruit_sweet"));
+                }
+                else
+                {
+                    Assert.That(scene.TryTap(scene.Ingredient(hillFirst)), Is.True);
+                    ReadyToTap(game.Mall);
+                    Assert.That(scene.TryTap(scene.Ingredient(hillFirst)), Is.False);
+                }
+
+                game = Reload(game);
+                VisitStand(game, hill);
+                Mall mall = game.Mall;
+                scene = mall.Scene;
+                var town = (VillageArea)mall.Active;
+                Assert.That(town.Order, Is.EqualTo(hill ? FruitOrder.Sweet : hillFirst ? FruitOrder.Berry : FruitOrder.Apple));
+                Assert.That(scene.TryAction(scene.Action), Is.True);
+                ReadyToTap(mall);
+                if (hill)
+                {
+                    Assert.That(town.Order, Is.EqualTo(FruitOrder.Balanced));
+                    Assert.That(scene.TryAction(StoryAction.Taste), Is.True);
+                    ReadyToTap(mall);
+                }
+
+                Assert.That(town.Order, Is.EqualTo(FruitOrder.Packed));
+                mall.Wombat.Mover.Place(town.Gate);
+                mall.Tick(0.04);
+                Assert.That(scene.Guest, Is.Null);
+                Assert.That(scene.TryAction(StoryAction.GiveFruit), Is.False);
+                VisitStand(game, hill);
+                double before = game.State.Coins;
+                Assert.That(scene.TryTap(scene.Product), Is.True);
+                Assert.That(scene.TryAction(StoryAction.GiveFruit), Is.False);
+                Assert.That(game.State.Coins, Is.EqualTo(before + mall.Village.Config.FirstFruitPrice));
+                Assert.That(town.Order, Is.EqualTo(FruitOrder.Sold));
+                Until(mall, StoryBeat.Departure);
+                Assert.That(scene.Guest.Moving, Is.True);
+                Assert.That(scene.Neighbor, Is.Null);
+                for (int i = 0; i < 90 && scene.Neighbor == null; i++) mall.Tick(0.04);
+                Assert.That(scene.Neighbor, Is.Not.Null);
+                Assert.That(Vector2.Distance(scene.Guest.Position, scene.Neighbor.Position), Is.GreaterThan(1f));
+                game = Reload(game);
+                mall = game.Mall;
+                town = hill ? mall.Village.Second : mall.Village.First;
+                Assert.That(town.Order, Is.EqualTo(FruitOrder.Sold));
+                mall.Start(town.Id);
+                mall.Wombat.Mover.Place(town.FruitTree - Vector2.UnitY);
+                mall.Tick(0.04);
+                Assert.That(mall.Scene.AtStand, Is.False);
+                Assert.That(mall.Scene.TryAction(StoryAction.GiveFruit), Is.False);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FruitShop_OnlyGraftedSideOpensAndInvalidOrdersReset(bool hill)
+        {
+            TestGame game = SunlitVillage();
+            Mall mall = game.Mall;
+            SaveData saved = GameSave.Capture(game.State, mall);
+            if (hill) saved.Village.PineBranch = BranchState.Grafted;
+            else saved.Village.BrookBranch = BranchState.Grafted;
+            saved.Village.BrookOrder = hill ? FruitOrder.Sold : FruitOrder.Tart;
+            saved.Village.PineOrder = hill ? FruitOrder.Berry : (FruitOrder)999;
+            GameSave.Apply(saved, game.State, mall, game.Tables);
+            Assert.That(mall.Village.First.Order, Is.EqualTo(FruitOrder.Waiting));
+            Assert.That(mall.Village.Second.Order, Is.EqualTo(FruitOrder.Waiting));
+            VisitStand(game, hill);
+            Collect(mall, hill ? mall.Village.First : mall.Village.Second);
+            Assert.That(mall.Scene.Guest, Is.Null);
+        }
+
         private static TestGame SunlitVillage()
         {
             TestGame game = AfterService();

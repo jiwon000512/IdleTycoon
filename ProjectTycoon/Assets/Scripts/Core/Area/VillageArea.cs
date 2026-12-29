@@ -5,6 +5,7 @@ using System.Numerics;
 
 namespace ZooTycoon.Core
 {
+    public enum FruitOrder { Waiting, Apple, Berry, Tart, Balanced, Sweet, Packed, Sold }
     public enum BranchState { Waiting, Carried, Grafted }
 
     public sealed class VillageArea : WombatArea
@@ -24,6 +25,8 @@ namespace ZooTycoon.Core
         public BurrowNav Nav => HasOrchard ? m_orchard.Value.nav : m_nav;
         public Vector2 FruitTree => m_hill ? new Vector2(-1.72f, -9.36f) : new Vector2(1.52f, -5.64f);
         public BranchState Branch { get; internal set; }
+        public FruitOrder Order { get; internal set; }
+        public Vector2 FruitStand => FruitTree + new Vector2(m_hill ? 0.16f : 0.12f, -0.63f);
         public Vector2 Stump => new Vector2(0.96f, -16.58f);
         public Vector2 Glasshouse => new Vector2(-0.64f, -19.32f);
         public Vector2 Bend => new Vector2(0.63f, -13.08f);
@@ -31,7 +34,7 @@ namespace ZooTycoon.Core
         public Vector2 Gate => new Vector2(0f, -2.2f);
         public Vector2 Tunnel => new Vector2(0f, -12.35f);
         public Vector2 Bench => m_hill ? new Vector2(1.74f, -7.14f) : new Vector2(-1.82f, -6.96f);
-        public Vector2 Spring => new Vector2(-0.86f, -12.47f);
+        public Vector2 Spring => new Vector2(-1f, -12.47f);
         public IReadOnlyList<Vector2> Pines { get; }
         public IReadOnlyList<HomeInteractable> Sites { get; }
 
@@ -70,6 +73,12 @@ namespace ZooTycoon.Core
                     x += Math.Sign(x) * metrics.CellWidth;
                 }
                 float y = -4.42f - 2.94f * i - (hill && i == 1 ? 0.25f : 0f);
+                // 좁은 골목에서는 지붕과 매대 사이, 손님과 현관 사이에 마당을 둔다.
+                if (!bakery.WideLayout)
+                {
+                    if (i == 1) y = hill ? -6.69f : -8.56f;
+                    if (hill && i == 2) y = -11.62f;
+                }
                 sites.Add(new HomeInteractable(table, this, new Vector2(x, y), hill ? i + k_Lots : i));
                 walls.Add(new NavRect(x - 0.97f, y + 0.12f, x + 0.97f, y + 0.81f));
             }
@@ -81,7 +90,7 @@ namespace ZooTycoon.Core
             Pines = hill ? new[]
             {
                 new Vector2(-2.74f, -3.32f), new Vector2(2.68f, -7.28f),
-                new Vector2(-2.54f, -10.66f), new Vector2(-1.64f, -10.94f),
+                new Vector2(-2.74f, -11.54f), new Vector2(-1.96f, -11.76f),
                 new Vector2(2.59f, -13.11f),
             } : Array.Empty<Vector2>();
             foreach (Vector2 tree in Pines)

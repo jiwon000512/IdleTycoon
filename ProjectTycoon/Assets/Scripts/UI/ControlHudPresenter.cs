@@ -73,7 +73,7 @@ namespace ZooTycoon.UI
             m_action = scene.Action;
             m_beat = scene.Beat;
             m_right = m_action == StoryAction.Stamp && scene.RightStamp;
-            if (m_action != StoryAction.None || scene.Dining || scene.AtSupper || scene.Helping || scene.Outside && m_beat != StoryBeat.Waiting)
+            if (m_action != StoryAction.None || scene.AtStand || scene.Dining || scene.AtSupper || scene.Helping || scene.Outside && m_beat != StoryBeat.Waiting)
             {
                 string icon = m_action switch
                 {
@@ -97,6 +97,10 @@ namespace ZooTycoon.UI
                     StoryAction.TakeBranch => "Sprites/Stories/orchard_fruit_scion",
                     StoryAction.GraftBrook => "Sprites/Stories/orchard_knot_creek",
                     StoryAction.GraftPine => "Sprites/Stories/orchard_knot_hill",
+                    StoryAction.AddApple => "Sprites/Stories/orchard_fruit",
+                    StoryAction.AddBerry => "Sprites/Stories/orchard_strawberry",
+                    StoryAction.Taste => "Sprites/Stories/orchard_juice",
+                    StoryAction.GiveFruit => scene.Mixing ? "Sprites/Stories/orchard_juice" : "Sprites/Stories/orchard_basket",
                     StoryAction.Gather => "Sprites/Interiors/dining_table",
                     StoryAction.SitTogether => "Sprites/Stories/stool",
                     StoryAction.Unwrap => "Sprites/Stories/bread_bag",
@@ -105,7 +109,10 @@ namespace ZooTycoon.UI
                 };
                 bool prop = m_action == StoryAction.Sit || m_action == StoryAction.Knock || m_action == StoryAction.Flip
                     || scene.Helping || scene.AtSupper || scene.InOrchard || m_action == StoryAction.Gather;
-                m_view.SetInteract(icon, icon != null, null, false, prop);
+                UnityEngine.Color? tint = null;
+                if (m_action == StoryAction.AddApple)
+                    tint = scene.Mixing ? new UnityEngine.Color(0.56f, 0.94f, 0.58f) : new UnityEngine.Color(0.97f, 0.4f, 0.47f);
+                m_view.SetInteract(icon, icon != null, null, false, prop, tint);
                 return;
             }
 
@@ -125,7 +132,7 @@ namespace ZooTycoon.UI
         private void View_InteractClicked()
         {
             StoryScene scene = m_mall.Scene;
-            if (m_action != StoryAction.None || scene.Dining || scene.Helping || scene.AtSupper || scene.Action != StoryAction.None
+            if (m_action != StoryAction.None || scene.AtStand || scene.Dining || scene.Helping || scene.AtSupper || scene.Action != StoryAction.None
                 || scene.Outside && scene.Beat != StoryBeat.Waiting)
             {
                 scene.TryAction(m_action);

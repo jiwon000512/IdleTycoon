@@ -58,6 +58,8 @@ namespace ZooTycoon.Core
                     Orchard = mall.Village.Orchard,
                     BrookBranch = mall.Village.First.Branch,
                     PineBranch = mall.Village.Second.Branch,
+                    BrookOrder = mall.Village.First.Order,
+                    PineOrder = mall.Village.Second.Order,
                     TrackedStory = mall.Stories.Tracked?.Id,
                     SupperBread = mall.Stories.Bread,
                     SupperSeen = mall.Stories.SupperSeen,

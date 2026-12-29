@@ -31,6 +31,11 @@ namespace ZooTycoon.Core
                 Bird = at;
             }
             if (Beat != StoryBeat.None) return;
+            if (street.Branch == BranchState.Grafted && street.Order != FruitOrder.Sold && AtFruitTree(street))
+            {
+                WelcomeBuyer(street);
+                return;
+            }
             bool take = street.Branch == BranchState.Waiting && AtFruitTree(street);
             bool graft = street == Hill && Close(Hill.Glasshouse, Config.StoryRange)
                 && (Hill.Branch == BranchState.Carried || Brook.Branch == BranchState.Carried);

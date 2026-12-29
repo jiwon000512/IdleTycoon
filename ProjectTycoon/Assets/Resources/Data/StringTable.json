@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 84,
+  "version": 85,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -87,7 +87,8 @@
     "version 81 (2026-12-29): 구름의 첫 계산과 이슬 초대 대화(기획 v1.41)",
     "version 82 (2026-12-29): 이슬의 마감과 주방의 대답(기획 v1.42)",
     "version 83 (2026-12-29): 3장 솔바람 산 돌담길과 이끼의 온실 대사(기획 v1.44)",
-    "version 84 (2026-12-29): 두 마을의 가지 찾기와 접붙이기(기획 v1.45)"
+    "version 84 (2026-12-29): 두 마을의 가지 찾기와 접붙이기(기획 v1.45)",
+    "version 85 (2026-12-29): 두 마을 과일 가게의 첫 주문과 판매 대금(기획 v1.46)"
   ],
   "rows": [
     {
@@ -1990,6 +1991,24 @@
     {"id": "s_together_dew", "ko": "항상 비워 뒀지."},
     {"id": "s_seed", "ko": "이 사과, 어디서 났어?\n우리 집 나무가 살아 있나 봐.\n내가 가는 길을 그려 줄게."},
     {"id": "s_resume_shop", "ko": "영업 다시 열기"},
+    {"id": "s_fruit_picnic", "ko": "사과랑 딸기 주세요!"},
+    {"id": "s_fruit_apple", "ko": "사과도 하나!"},
+    {"id": "s_fruit_berry", "ko": "딸기도 하나!"},
+    {"id": "s_fruit_sample", "ko": "한 입 마셔 볼게요."},
+    {"id": "s_fruit_sour", "ko": "셔요! 딸기 조금만."},
+    {"id": "s_fruit_sweet", "ko": "달아요! 사과 더요."},
+    {"id": "s_fruit_again", "ko": "맛 좀 볼까요?"},
+    {"id": "s_fruit_good", "ko": "이 맛이에요!"},
+    {"id": "s_fruit_pack", "ko": "이제 소풍 가요!"},
+    {"id": "s_fruit_thanks", "ko": "고마워요!"},
+    {"id": "s_fruit_add_apple", "ko": "사과 담기"},
+    {"id": "s_fruit_add_berry", "ko": "딸기 담기"},
+    {"id": "s_fruit_press", "ko": "사과 더하기"},
+    {"id": "s_fruit_mix", "ko": "딸기 더하기"},
+    {"id": "s_fruit_taste", "ko": "맛 보여 주기"},
+    {"id": "s_fruit_give", "ko": "건네기"},
+    {"id": "s_fruit_first", "ko": "다음에도 또 와!"},
+    {"id": "s_fruit_last", "ko": "묘목을 나눠 주자."},
     {"id": "s_orchard_follow", "ko": "돌담을 따라와."},
     {"id": "s_orchard_tree", "ko": "나무 보기"},
     {"id": "s_orchard_mark", "ko": "여기에도 자국이 있어."},

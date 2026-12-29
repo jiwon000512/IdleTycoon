@@ -8,6 +8,7 @@ namespace ZooTycoon.Core
     {
         public const string k_Main = "main";
         public List<NeighborData> Neighbors { get; set; }
+        public double FirstFruitPrice { get; set; }
         public float StoryRange { get; set; }
         public float StepBack { get; set; }
         public int GrainCount { get; set; }

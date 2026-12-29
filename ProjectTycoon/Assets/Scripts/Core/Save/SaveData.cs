@@ -72,6 +72,8 @@ namespace ZooTycoon.Core
         public OrchardStage? Orchard;
         public BranchState BrookBranch;
         public BranchState PineBranch;
+        public FruitOrder BrookOrder;
+        public FruitOrder PineOrder;
         public List<ClosingGuestSave> ClosingGuests;
         public string TrackedStory;
         public string SupperBread;

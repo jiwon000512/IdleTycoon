@@ -175,6 +175,8 @@ namespace ZooTycoon.World
             private SpriteRenderer m_pane;
             private SpriteRenderer m_sapling;
             private SpriteRenderer m_treeKnot;
+            private Transform m_stand;
+            private SpriteRenderer m_firstSale;
             private Transform m_brookApple;
             private Transform m_pineApple;
             private SpriteRenderer m_creek;
@@ -305,6 +307,14 @@ namespace ZooTycoon.World
                 m_treeKnot = m_art.Place(tree, Resources.Load<Sprite>(hill
                     ? "Sprites/Stories/orchard_knot_hill" : "Sprites/Stories/orchard_knot_creek"), 0f, 0.36f, 5);
                 if (!hill) m_treeKnot.color = new Color(1f, 0.59f, 0.59f);
+
+                var stand = m_area.FruitStand;
+                m_stand = m_art.Place(m_root, Resources.Load<Sprite>("Sprites/Stories/orchard_stall"),
+                    stand.X, stand.Y, 0).transform;
+                m_stand.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>();
+                m_firstSale = m_art.Place(m_stand, Resources.Load<Sprite>(hill
+                    ? "Sprites/Stories/orchard_juice" : "Sprites/Stories/orchard_basket"), 0f, 0.42f, 1);
+                m_stand.gameObject.SetActive(false);
             }
 
             private Transform Apple(Transform parent, bool pine, bool graft)
@@ -460,6 +470,9 @@ namespace ZooTycoon.World
                     home.Refresh();
                 }
 
+                bool selling = m_area.Branch == BranchState.Grafted;
+                if (m_stand.gameObject.activeSelf != selling) m_stand.gameObject.SetActive(selling);
+                m_firstSale.enabled = m_area.Order == FruitOrder.Sold && !m_art.m_mall.Scene.AtStand;
                 m_treeKnot.enabled = m_area.Village.Orchard == OrchardStage.Sunlit
                     && m_area.Branch == BranchState.Waiting && (m_spring == null || m_art.m_mall.Scene.Beat == StoryBeat.Picking);
                 if (m_spring != null)
@@ -640,11 +653,11 @@ namespace ZooTycoon.World
                     }
                 }
 
-                m_shadow.enabled = m_neighbor.enabled = !owner.IsShopping && !owner.IsWorking;
+                m_shadow.enabled = m_neighbor.enabled = !owner.OnStage && !owner.IsShopping && !owner.IsWorking;
                 m_seen = true;
                 bool receipt = Time.time < m_thanksUntil;
                 bool thank = m_neighbor.enabled && receipt;
-                if (!receipt && m_sign.gameObject.activeSelf)
+                if (!thank && m_sign.gameObject.activeSelf)
                 {
                     m_sign.gameObject.SetActive(false);
                 }
@@ -660,6 +673,24 @@ namespace ZooTycoon.World
                     spot = visitor < 0.94f ? Mathf.Max(1.04f, visitor + 1f) : Mathf.Min(spot, visitor - 1f);
                 }
 
+                // 손님이 문 앞에 서면 주민은 주인공과 손님 둘 다 피해서 문 옆으로 비킨다.
+                StoryScene scene = m_art.m_mall.Scene;
+                if (scene.AtStand || scene.Beat == StoryBeat.Picking || scene.Beat == StoryBeat.Carried)
+                {
+                    void YieldTo(StoryActor actor)
+                    {
+                        if (actor == null) return;
+                        var delta = actor.Position - m_home.Position;
+                        float along = -outside * delta.X;
+                        if (Mathf.Abs(delta.Y - feet.y) >= 0.94f || Mathf.Abs(along - spot) >= 1.04f) return;
+                        float away = along - 1.1f;
+                        if (visiting && Mathf.Abs(away - visitor) < 0.93f)
+                            away = Mathf.Min(along, visitor) - 1.1f;
+                        spot = Mathf.Max(-0.92f, away);
+                    }
+                    YieldTo(scene.Guest);
+                    YieldTo(scene.Neighbor);
+                }
                 float destination = -outside * spot;
                 bool moving = feet.x != destination;
                 m_neighbor.flipX = moving ? destination < feet.x : visiting ? offset.X < feet.x : thank && outside < 0f;

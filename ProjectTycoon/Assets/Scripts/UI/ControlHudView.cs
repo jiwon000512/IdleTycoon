@@ -190,7 +190,7 @@ namespace ZooTycoon.UI
         }
 
         // iconPath: Resources/ 기준. null이면 아이콘은 그대로 두고 흐리게만. cost: 값 알약 글(null이면 숨김), poor면 빨강
-        public void SetInteract(string iconPath, bool enabled, string cost, bool poor, bool worldProp = false)
+        public void SetInteract(string iconPath, bool enabled, string cost, bool poor, bool worldProp = false, Color? tint = null)
         {
             m_cost.SetActive(cost != null);
             m_costText.text = cost;
@@ -215,7 +215,7 @@ namespace ZooTycoon.UI
                 }
             }
 
-            m_interactIcon.color = enabled ? Color.white : k_DisabledIcon;
+            m_interactIcon.color = enabled ? tint ?? Color.white : k_DisabledIcon;
             m_interactButton.interactable = enabled;
         }
 

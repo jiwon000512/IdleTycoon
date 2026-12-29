@@ -38,6 +38,7 @@ namespace ZooTycoon.Tests
         {
             foreach (string name in new[] { "orchard_wall", "orchard_tree", "orchard_glass",
                          "orchard_knot_creek", "orchard_knot_hill", "orchard_sapling",
+                         "orchard_basket", "orchard_juice", "orchard_strawberry", "orchard_stall",
                          "orchard_fruit_crown", "orchard_fruit_scion", "orchard_fruit", "orchard_fruit_leaf" })
             {
                 Sprite sprite = Resources.Load<Sprite>("Sprites/Stories/" + name);
