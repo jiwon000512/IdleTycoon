@@ -27,6 +27,7 @@ namespace ZooTycoon.Core
         public int Level { get; internal set; }
         public int Bonus => Level * m_village.Config.SkillStep;
         public bool IsShopping { get; internal set; }
+        public bool OnStage { get; internal set; }
         public bool IsWorking => m_village.Job(Id) != null;
 
         internal Resident(Village village, TableSet tables, NeighborData row)

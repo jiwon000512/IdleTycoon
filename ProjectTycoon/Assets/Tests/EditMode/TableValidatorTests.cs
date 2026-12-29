@@ -12,7 +12,7 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 5)]
+        [TestCase("VillageTable", 6)]
         [TestCase("VisitorTable", 16)]
         [TestCase("StringTable", 82)]
         [TestCase("ClerkTable", 6)]
@@ -540,6 +540,9 @@ namespace ZooTycoon.Tests
                 t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).CutSpeed = 0d,
                 t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).CutSpeedMax = 0d,
                 t => t.Get<RestaurantConfigTable>(RestaurantArea.k_Id).TripSeconds = -1d,
+                t => t.Get<VillageTable>(VillageTable.k_Main).LineSeconds = 0,
+                t => t.Get<VillageTable>(VillageTable.k_Main).KnockGap = double.NaN,
+                t => t.Get<VillageTable>(VillageTable.k_Main).ReplyDelay = double.PositiveInfinity,
                 t => t.Get<VillageTable>(VillageTable.k_Main).PointsPerTip = 0,
                 t => t.Get<VillageTable>(VillageTable.k_Main).RouteThresholds.Reverse(),
                 t => t.Get<VillageTable>(VillageTable.k_Main).TipStep = -1d,

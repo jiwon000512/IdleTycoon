@@ -28,6 +28,8 @@ namespace ZooTycoon.UI
         private Vector2 m_keys;
 
         public event Action<Vector2> Moved;
+        public event Action<Vector2> Tapped;
+        private bool m_dragged;
 
         private void Awake()
         {
@@ -55,6 +57,7 @@ namespace ZooTycoon.UI
                 return;
             }
 
+            m_dragged = false;
             m_pointerId = eventData.pointerId;
             m_pressed = true;
             m_baseImage.rectTransform.anchoredPosition = Local(eventData);
@@ -76,6 +79,7 @@ namespace ZooTycoon.UI
             m_baseImage.rectTransform.anchoredPosition = finger - offset;
             Vector2 move = offset.sqrMagnitude > k_DeadZone * k_DeadZone ? offset.normalized : Vector2.zero;
             m_knobImage.rectTransform.anchoredPosition = move * m_radius;
+            if (move != Vector2.zero) m_dragged = true;
             OnMoved(move);
         }
 
@@ -83,7 +87,9 @@ namespace ZooTycoon.UI
         {
             if (m_pressed && eventData.pointerId == m_pointerId)
             {
+                bool tap = !m_dragged && (eventData.pressPosition - eventData.position).sqrMagnitude <= k_DeadZone * k_DeadZone;
                 Release();
+                if (tap) Tapped?.Invoke(eventData.position);
             }
         }
 

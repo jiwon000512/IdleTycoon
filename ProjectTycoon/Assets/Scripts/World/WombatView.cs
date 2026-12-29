@@ -337,6 +337,13 @@ namespace ZooTycoon.World
         }
 
         // 낚은 물고기 만세(사용자 2026-10-07): 살짝 뛰었다가 두 앞발을 든 채 seconds까지 선다. 물고기 그림은 FishingView가 앞발 사이에 올린다
+        internal void Wave()
+        {
+            Sprite low = Resources.Load<Sprite>("Sprites/Stories/wave_0");
+            Sprite high = Resources.Load<Sprite>("Sprites/Stories/wave_1");
+            PlayNow(new[] { low, high, low, high, low }, 0.105f);
+        }
+
         public void Cheer(float seconds)
         {
             PlayNow(Sequence(m_frontCheer, k_CheerOrder, seconds), k_ActFrameSeconds);

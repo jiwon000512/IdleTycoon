@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using GameKit.UI;
 using TMPro;
@@ -43,6 +44,7 @@ namespace ZooTycoon.UI
 
         public event Action<System.Numerics.Vector2> JoystickMoved;
         public event Action InteractClicked;
+        public event Action<Vector2> WorldTapped;
         // 설계 52 우물 낚시: 누르고 있는 동안(줄다리기 감기)을 위해 누름 · 뗌도 알린다
         public event Func<bool> InteractPressed;
         public event Action InteractReleased;
@@ -52,6 +54,7 @@ namespace ZooTycoon.UI
             m_costInk = m_costText.color;
             m_interactButton.onClick.AddListener(InteractButton_Clicked);
             m_joystick.Moved += Joystick_Moved;
+            m_joystick.Tapped += at => WorldTapped?.Invoke(at);
             PointerRelay relay = m_interactButton.gameObject.AddComponent<PointerRelay>();
             relay.PointerDown += InteractButton_PointerDown;
             relay.PointerUp += InteractButton_PointerUp;
@@ -123,6 +126,7 @@ namespace ZooTycoon.UI
 
         private void OnDisable()
         {
+            m_worldPointer = null;
             ReleaseInteract();
         }
 
@@ -183,7 +187,7 @@ namespace ZooTycoon.UI
         }
 
         // iconPath: Resources/ 기준. null이면 아이콘은 그대로 두고 흐리게만. cost: 값 알약 글(null이면 숨김), poor면 빨강
-        public void SetInteract(string iconPath, bool enabled, string cost, bool poor)
+        public void SetInteract(string iconPath, bool enabled, string cost, bool poor, bool worldProp = false)
         {
             m_cost.SetActive(cost != null);
             m_costText.text = cost;
@@ -200,6 +204,12 @@ namespace ZooTycoon.UI
                 m_interactIcon.sprite = sprite;
                 // 그림 크기 × 4(행동 아이콘 PPU 25). 원본 그대로라 18칸이 아닌 아이콘도 줄이지 않는다(2026-10-05 그림 규칙)
                 m_interactIcon.SetNativeSize();
+                if (worldProp && sprite != null)
+                {
+                    // 가게 간판과 의자, 그릇은 월드 소품이므로 행동 단추 안에서 비율을 보존한다.
+                    Vector2 size = sprite.rect.size;
+                    m_interactIcon.rectTransform.sizeDelta = size * (72f / Mathf.Max(size.x, size.y));
+                }
             }
 
             m_interactIcon.color = enabled ? Color.white : k_DisabledIcon;
@@ -207,6 +217,35 @@ namespace ZooTycoon.UI
         }
 
         // 2026-09-24 사용자 요청: 행동을 할 수 있을 때 버튼이 숨쉰다(1 → 1 + breathScale → 1, breathSeconds 주기). 켜질 때마다 1배부터
+        private UnityEngine.InputSystem.Pointer m_worldPointer;
+        private Vector2 m_worldDown;
+
+        // 아래쪽은 조이스틱이 탭과 드래그를 구분한다. 그 밖의 월드와 PC 클릭도 같은 동작으로 보낸다.
+        private void LateUpdate()
+        {
+            var pointer = UnityEngine.InputSystem.Pointer.current;
+            if (pointer == null || Editing || !Application.isFocused)
+            {
+                m_worldPointer = null;
+                return;
+            }
+            Vector2 at = pointer.position.ReadValue();
+            int id = pointer is Touchscreen screen ? screen.primaryTouch.touchId.ReadValue() : pointer.deviceId;
+            if (pointer.press.wasPressedThisFrame)
+            {
+                m_worldPointer = EventSystem.current.IsPointerOverGameObject(id) ? null : pointer;
+                m_worldDown = at;
+            }
+            if (m_worldPointer == null) return;
+            if (pointer != m_worldPointer || (at - m_worldDown).sqrMagnitude > 9f)
+                m_worldPointer = null;
+            else if (pointer.press.wasReleasedThisFrame)
+            {
+                m_worldPointer = null;
+                if (!EventSystem.current.IsPointerOverGameObject(id)) WorldTapped?.Invoke(at);
+            }
+        }
+
         private void Update()
         {
             ReleaseLostPointer();

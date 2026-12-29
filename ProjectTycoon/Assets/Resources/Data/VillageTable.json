@@ -1,12 +1,13 @@
 {
   "table": "VillageTable",
-  "version": 5,
+  "version": 6,
   "notes": [
     "설계 66 (2026-12-19). 집터는 입주 순서. 후보 셋 중 고르지 않은 이웃은 다음에 다시 만난다. 입주와 집 고치기, 단골, 납품에 함께 쓴다.",
     "version 2 (2026-12-19): 설계 73 장식 하나의 점수(decorPoints), 동선의 기준과 점수(routeThresholds · routeStep), 팁 확률이 오르는 점수 간격과 증가량(pointsPerTip · tipStep).",
     "version 3 (2026-12-19): 설계 77 여섯 이웃의 집 앞 소원과 도감 진행 표시",
     "version 4 (2026-12-19): 설계 78 주민의 방과 가구 구매·배치·보관",
-    "version 5 (2026-12-22): 다시 차리는 저녁상. 쪽지 범위, 물러날 거리, 이삭 수와 그릇 두드리는 횟수"
+    "version 5 (2026-12-22): 다시 차리는 저녁상. 쪽지 범위, 물러날 거리, 이삭 수와 그릇 두드리는 횟수",
+    "version 6 (2026-12-29): 인물의 말풍선과 그릇을 두드리는 간격, 주방의 답장 대기 시간(초)"
   ],
   "rows": [
     {
@@ -15,6 +16,9 @@
       "stepBack": 0.65,
       "grainCount": 3,
       "knocks": 2,
+      "lineSeconds": 2.1,
+      "replyDelay": 0.7,
+      "knockGap": 0.37,
       "furniture": [
         {"id":"pot","sprite":"Sprites/Decor/plant_pot","cost":20},
         {"id":"flower","sprite":"Sprites/Decor/plant_box","cost":80},

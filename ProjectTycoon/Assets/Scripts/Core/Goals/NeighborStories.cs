@@ -319,6 +319,7 @@ namespace ZooTycoon.Core
 
         internal void Restore(VillageSave data)
         {
+            m_mall.Scene.Clear();
             Stop();
             m_grains = null;
             Open = (data?.StoriesOpen ?? m_village.Count > 0)

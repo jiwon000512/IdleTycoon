@@ -105,6 +105,7 @@ namespace ZooTycoon.Game
             rail.Add(topBarView.MailButton);
             m_menuPointed = game.Bus.Subscribe<Events.MenuPointed>(Bus_MenuPointed);
             m_hudPresenter.SheetRequested += Hud_SheetRequested;
+            m_hudView.WorldTapped += Hud_WorldTapped;
             m_editPresenter.SheetRequested += Hud_SheetRequested;
             m_sheetPresenter.Shown += Sheet_Shown;
             m_editPresenter.EditingChanged += Edit_EditingChanged;
@@ -126,6 +127,7 @@ namespace ZooTycoon.Game
 
         private void LateUpdate()
         {
+            m_hudPresenter?.Tick();
             m_storyPresenter?.Tick(Time.unscaledDeltaTime);
         }
 
@@ -134,6 +136,7 @@ namespace ZooTycoon.Game
             if (m_hudPresenter != null)
             {
                 m_hudPresenter.SheetRequested -= Hud_SheetRequested;
+                m_hudView.WorldTapped -= Hud_WorldTapped;
             }
 
             if (m_editPresenter != null)
@@ -165,6 +168,11 @@ namespace ZooTycoon.Game
             m_questPresenter?.Dispose();
             m_missionPresenter?.Dispose();
             m_menuPointed?.Dispose();
+        }
+
+        private void Hud_WorldTapped(Vector2 screen)
+        {
+            WorldManager.Instance.TapStory(screen);
         }
 
         private void Hud_SheetRequested(Interactable target)

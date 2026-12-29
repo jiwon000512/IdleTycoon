@@ -118,6 +118,13 @@ namespace ZooTycoon.Core
             OnChanged();
         }
 
+        internal bool TryRestoreReservation(DishTable dish)
+        {
+            if (FreeOf(dish) <= 0) return false;
+            Reserve(dish, 1);
+            return true;
+        }
+
         private void Reserve(DishTable dish, int count)
         {
             m_reserved[dish] = (m_reserved.TryGetValue(dish, out int reserved) ? reserved : 0) + count;

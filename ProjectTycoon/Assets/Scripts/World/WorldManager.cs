@@ -108,6 +108,32 @@ namespace ZooTycoon.World
         }
 
         // 곳 원점(월드). 곳 좌표 = 월드 − 원점
+        public void TapStory(Vector2 screen)
+        {
+            if (m_mall.Scene.Action == StoryAction.None) return;
+            Vector3 at = m_camera.GetComponent<Camera>().ScreenToWorldPoint(screen);
+            m_mall.Scene.TryTap(new System.Numerics.Vector2(at.x, at.y) - OriginOf(m_mall.Active));
+        }
+
+        internal void StoryFocus(StoryBeat beat, System.Numerics.Vector2 point)
+        {
+            if (m_mall.Wombat.Input != System.Numerics.Vector2.Zero) return;
+            var player = m_mall.Wombat.Mover.Position;
+            var camera = m_camera.GetComponent<Camera>();
+            bool reply = beat == StoryBeat.Reply;
+            // 주방까지 비추면 주인공이 화면 밖으로 나가는 작은 화면에서는 대답을 들은 식탁을 잡는다.
+            if (reply && (Mathf.Abs(point.X - player.X) > camera.orthographicSize * camera.aspect ||
+                Mathf.Abs(point.Y - player.Y) > camera.orthographicSize)) point = m_mall.Scene.Table;
+            var center = OriginOf(m_mall.Active) + System.Numerics.Vector2.Lerp(player, point, 0.55f);
+            float duration = (float)m_mall.Village.Config.LineSeconds * (reply ? 3f : 1f);
+            m_camera.Spot(() => new Vector2(center.X, center.Y + k_BodyCenter), duration,
+                () => (reply ? m_mall.Scene.Beat < StoryBeat.Reply : m_mall.Scene.Beat != beat) ||
+                    m_mall.Wombat.Input != System.Numerics.Vector2.Zero, reply ? 1f : 1.07f);
+        }
+
+        internal Transform StoryHero => m_views[m_mall.Active].Wombat;
+        internal VisitorView StoryPrefab => m_restaurantPrefab.StoryPrefab;
+
         public System.Numerics.Vector2 OriginOf(WombatArea area)
         {
             Vector3 origin = m_views[area].Origin;

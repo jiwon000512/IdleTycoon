@@ -271,8 +271,57 @@ namespace ZooTycoon.World
             popup.Show(amount);
         }
 
+        private Mall m_storyMall;
+
+        internal void BindStory(Mall mall, StoryActor actor)
+        {
+            m_storyMall = mall;
+            SayWhile(() => actor.Line == null ? null : mall.Active.Tables.Text(actor.Line));
+        }
+
+        private void LateUpdate()
+        {
+            if (m_storyMall == null || !m_say.enabled) return;
+            Camera camera = Camera.main;
+            if (camera == null) return;
+            float extent = camera.orthographicSize * camera.aspect - m_say.size.x * 0.5f - 0.12f;
+            float center = camera.transform.position.x - transform.position.x;
+            float limit = Mathf.Max(0f, m_say.size.x * 0.5f - 0.19f);
+            float shift = Mathf.Clamp(extent > 0f ? Mathf.Clamp(0f, center - extent, center + extent) : center, -limit, limit);
+            // 세로 화면에서 안쪽으로 밀린 말풍선이 앞뒤 사람의 얼굴에 겹치면 함께 올린다.
+            float bottom = m_height + Bubbles.SayLift;
+            void Avoid(System.Numerics.Vector2 foot)
+            {
+                var delta = foot - m_walker.Position;
+                if (Mathf.Abs(delta.X - shift) > m_say.size.x * 0.5f + 0.42f) return;
+                if (delta.Y <= bottom + m_say.size.y && delta.Y + 1.15f > bottom)
+                    bottom = delta.Y + 1.15f;
+            }
+            StoryScene scene = m_storyMall.Scene;
+            Avoid(m_storyMall.Wombat.Mover.Position);
+            if (scene.Cloud != null && scene.Cloud != m_walker) Avoid(scene.Cloud.Position);
+            if (scene.Dew != null && scene.Dew != m_walker) Avoid(scene.Dew.Position);
+            m_say.transform.localPosition = new Vector3(shift, bottom, 0f);
+            Transform tail = m_sayTail.transform;
+            tail.position = new Vector3(transform.position.x, tail.position.y, tail.position.z);
+        }
+
+        private bool m_offStage;
         private void Update()
         {
+            Resident resident = m_walker.Resident ?? (m_walker as PlazaVisitor)?.Clerk?.Resident;
+            // 마감 중에는 영업을 잠시 멈춘다. 실제 손님과 점원은 자기 자리에 남기고 배웅 장면의 인물만 보인다.
+            bool hidden = !(m_walker is StoryActor) && resident?.OnStage == true
+                || m_walker is RestaurantVisitor diner && diner.Restaurant.Closing
+                || m_walker is Clerk worker && worker.Home is RestaurantArea shop && shop.Closing;
+            if (hidden != m_offStage)
+            {
+                m_offStage = hidden;
+                foreach (Renderer part in GetComponentsInChildren<Renderer>(true))
+                    part.forceRenderingOff = hidden;
+            }
+            if (hidden) return;
+
             System.Numerics.Vector2 p = m_walker.Position + m_walker.Sidestep;
             Vector3 position = m_origin.position + new Vector3(p.X, p.Y + m_walker.Lift, 0f);
             float alpha = 1f;

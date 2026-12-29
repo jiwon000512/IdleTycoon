@@ -12,6 +12,9 @@ namespace ZooTycoon.Core
         public float StepBack { get; set; }
         public int GrainCount { get; set; }
         public int Knocks { get; set; }
+        public double LineSeconds { get; set; }
+        public double ReplyDelay { get; set; }
+        public double KnockGap { get; set; }
         public List<FurnitureData> Furniture { get; set; }
         public List<LotData> Lots { get; set; }
         public List<double> Improvements { get; set; }

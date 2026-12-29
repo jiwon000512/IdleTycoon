@@ -42,6 +42,22 @@ namespace ZooTycoon.Core
         public VillageSave Village;
     }
 
+    public sealed class ClosingGuestSave
+    {
+        public string Look;
+        public string Resident;
+        public string Dish;
+        public int Tank;
+        public int Table;
+        public int Seat;
+        public bool Taken;
+        public bool Cut;
+        public bool Served;
+        public double Remaining;
+        public double Patience;
+        public double Tip;
+    }
+
     public sealed class VillageSave
     {
         public bool Enabled;
@@ -53,6 +69,7 @@ namespace ZooTycoon.Core
         public bool? DewInvited;
         public CheckoutLesson ReadLesson;
         public MealMemory DewMeal;
+        public List<ClosingGuestSave> ClosingGuests;
         public string TrackedStory;
         public string SupperBread;
         public bool SupperSeen;

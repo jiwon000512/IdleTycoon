@@ -56,8 +56,40 @@ namespace ZooTycoon.UI
         }
 
         // 할 수 있는 행동이 없으면 마지막 아이콘을 흐리게 둔다. 설계 56: 값이 드는 대상이면 단추 아래 값 알약(모자라면 빨강)
+        private StoryAction m_action;
+        private StoryBeat m_beat;
+        private bool m_right;
+
+        public void Tick()
+        {
+            StoryScene scene = m_mall.Scene;
+            if (m_action != scene.Action || m_beat != scene.Beat || m_action == StoryAction.Stamp && m_right != scene.RightStamp)
+                Refresh();
+        }
+
         private void Refresh()
         {
+            StoryScene scene = m_mall.Scene;
+            m_action = scene.Action;
+            m_beat = scene.Beat;
+            m_right = m_action == StoryAction.Stamp && scene.RightStamp;
+            if (m_action != StoryAction.None || scene.Dining || scene.Outside && m_beat != StoryBeat.Waiting)
+            {
+                string icon = m_action switch
+                {
+                    StoryAction.Unfold => "Sprites/Stories/bread_bag",
+                    StoryAction.Stamp => m_right ? "Sprites/Shop/Breads/b02" : "Sprites/Shop/Breads/b01",
+                    StoryAction.Wave => "Sprites/Actions/talk",
+                    StoryAction.Flip => "Sprites/Waymarks/restaurant",
+                    StoryAction.Sit => "Sprites/Stories/stool",
+                    StoryAction.Knock => "Sprites/Stories/bowl",
+                    _ => null
+                };
+                bool prop = m_action == StoryAction.Sit || m_action == StoryAction.Knock || m_action == StoryAction.Flip;
+                m_view.SetInteract(icon, icon != null, null, false, prop);
+                return;
+            }
+
             WombatArea area = m_mall.Active;
             ActionTable action = area.TargetAction;
             double cost = area.TargetCost;
@@ -73,6 +105,14 @@ namespace ZooTycoon.UI
 
         private void View_InteractClicked()
         {
+            StoryScene scene = m_mall.Scene;
+            if (m_action != StoryAction.None || scene.Dining || scene.Action != StoryAction.None
+                || scene.Outside && scene.Beat != StoryBeat.Waiting)
+            {
+                scene.TryAction(m_action);
+                Refresh();
+                return;
+            }
             WombatArea area = m_mall.Active;
 
             if (!area.TryInteract() && area.TargetAction != null)

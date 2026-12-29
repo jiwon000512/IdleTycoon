@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using GameKit.Events;
+using GameKit.Audio;
+using GameKit.Tables;
 using UnityEngine;
 using ZooTycoon.Core;
 using static ZooTycoon.Core.NeighborStories;
@@ -89,21 +91,124 @@ namespace ZooTycoon.World
 
         private bool Done(string id) => m_mall.Village.Find(id)?.Story == StoryStage.Done;
         private static float Bob => Mathf.Sin(Time.time * 4f) * 0.055f;
+        private sealed class CastMember
+        {
+            private StoryActor m_actor;
+            private VisitorView m_view;
+
+            public void Sync(StoryScenery scenery, StoryActor actor)
+            {
+                if (actor == m_actor) return;
+                if (m_view != null)
+                {
+                    m_view.gameObject.SetActive(false);
+                    Destroy(m_view.gameObject);
+                }
+                m_actor = actor;
+                if (actor == null) return;
+                m_view = Instantiate(scenery.m_world.StoryPrefab, scenery.m_stage);
+                m_view.name = "Story_" + (actor.Resident?.Id ?? "guest");
+                m_view.BindStory(scenery.m_mall, actor);
+                m_view.Initialize(actor, scenery.m_world.Frames, scenery.m_stage);
+            }
+        }
+
+        private readonly CastMember m_cloud = new CastMember();
+        private readonly CastMember m_dew = new CastMember();
+        private readonly CastMember m_guest = new CastMember();
+        private Transform m_stage;
+        private StoryBeat m_lastBeat;
+        private int m_lastKnock;
+        private int m_lastReply;
+
+        private void Perform()
+        {
+            StoryScene scene = m_mall.Scene;
+            StoryBeat beat = scene.Beat;
+            if (beat == StoryBeat.None && m_lastBeat == beat) return;
+            if (m_stage == null)
+            {
+                m_stage = new GameObject("StoryActors").transform;
+                m_stage.SetParent(transform, false);
+            }
+            m_stage.position = new Vector3(m_origin.X, m_origin.Y, 0f);
+            m_cloud.Sync(this, scene.Cloud);
+            m_dew.Sync(this, scene.Dew);
+            m_guest.Sync(this, scene.Guest);
+
+            if (beat != m_lastBeat)
+            {
+                if (beat == StoryBeat.Wave)
+                    m_world.StoryHero.GetComponent<WombatView>().Wave();
+                if (beat == StoryBeat.Offer)
+                    m_world.StoryFocus(beat, (scene.Dew.Position + scene.Cloud.Position) * 0.5f);
+                m_lastBeat = beat;
+            }
+
+            if (scene.Outside)
+            {
+                Point from = scene.Cloud.Position + new Point(0.32f, 0.41f);
+                Point to = scene.Dew.Position + new Point(-0.34f, 0.41f);
+                float t = beat == StoryBeat.Received ? 1f : beat == StoryBeat.Offer
+                    ? Mathf.SmoothStep(0f, 1f, (float)(scene.Elapsed / m_mall.Village.Config.LineSeconds)) : 0f;
+                Point bag = Point.Lerp(from, to, t) + Point.UnitY * (Bob + Mathf.Sin(t * Mathf.PI) * 0.15f);
+                Draw(k_Bag, bag, 0.43f, 4100);
+                Draw("Sprites/Shop/Breads/" + m_stories.Bread, bag, 0.23f, 4101);
+            }
+
+            int knock = beat == StoryBeat.Reply ? m_mall.Village.Config.Knocks : scene.Dining ? m_mall.Restaurant.Knocks : 0;
+            if (knock > m_lastKnock || scene.ReplyCount > m_lastReply)
+            {
+                int index = scene.ReplyCount > 0 ? scene.ReplyCount : knock;
+                SoundManager.Instance.Play(index == 1 ? SoundTable.k_DrawTap0 : SoundTable.k_DrawTap1);
+                if (scene.ReplyCount == 1) m_world.StoryFocus(beat, scene.Kitchen);
+            }
+            m_lastKnock = knock;
+            m_lastReply = scene.ReplyCount;
+            if (!scene.Dining) return;
+            bool closed = beat >= StoryBeat.Chair;
+            float kick = scene.ReplyCount == 0 ? 0f :
+                Mathf.Sin(Mathf.PI * (float)((scene.Elapsed - m_mall.Village.Config.ReplyDelay) / m_mall.Village.Config.KnockGap % 1d));
+            Draw(closed ? k_Plank : "Sprites/Waymarks/restaurant", scene.Sign + new Point(-0.36f, 1.46f + Bob), closed ? 0.25f : 0.48f, 1);
+            Draw("Sprites/Interiors/restaurant_noren", scene.Kitchen + new Point(0f, 1.18f + kick * 0.13f), 0.53f, 1);
+            if (!closed) return;
+            Point table = scene.Table;
+            if (scene.FoldingTable)
+                Draw("Sprites/Interiors/dining_table", table + Point.UnitY * 0.44f, 0.91f, 6);
+            float pull = beat == StoryBeat.Chair ? Mathf.Clamp01((float)scene.Elapsed * 2f) : 1f;
+            Draw("Sprites/Stories/stool", scene.Seat + new Point(0.25f * (1f - pull), -0.02f), 0.36f, -1);
+            Draw("Sprites/Stories/stool", table + new Point(0.86f, 0.08f), 0.36f, -1);
+            float bounce = knock == 0 ? 0f : Mathf.Sin(Mathf.PI * Mathf.Clamp01((float)scene.SinceTap * 4f));
+            // 이슬이 앉은 쪽에서 내 그릇을 밀어 준다. 소리를 꺼도 주방이 답할 때 반대편 그릇이 두 번 뛴다.
+            float slide = beat == StoryBeat.Chair ? 1f : beat == StoryBeat.Knock && knock == 0
+                ? Mathf.SmoothStep(1f, 0f, (float)scene.Elapsed * 2.8f) : 0f;
+            Draw("Sprites/Stories/bowl", scene.Bowl + new Point(0.28f * slide, 0.11f * bounce - 0.12f * slide), 0.25f, 4110);
+            Draw("Sprites/Stories/bowl", table + new Point(0.28f, 0.65f + 0.14f * kick), 0.25f, 4110);
+            if (beat == StoryBeat.Shared)
+            {
+                float give = Mathf.SmoothStep(1f, 0f, (float)scene.Elapsed * 2.5f);
+                Draw("Sprites/Stories/bowl", table + new Point(0.4f * give, 0.85f - 0.06f * give), 0.24f, 4111);
+            }
+            if (beat == StoryBeat.Chair && Point.Distance(scene.Seat, m_mall.Wombat.Mover.Position) > 0.95f)
+                Draw(k_Ripple, scene.Seat + new Point(0f, -0.12f), 0.31f + Bob, -2, 0.82f);
+        }
+
         private void LateUpdate()
         {
             m_used = 0;
             m_stock = Mathf.Max(0f, m_stock - Time.deltaTime);
             m_return = Mathf.Max(0f, m_return - Time.deltaTime);
             m_unpack = Mathf.Max(0f, m_unpack - Time.deltaTime);
-            if (!Editing && (m_mall.Village.Count > 0 || m_stories.Open))
+            m_origin = m_world.OriginOf(m_mall.Active);
+            Perform();
+            if (!Editing && (m_mall.Village.Count > 0 || m_stories.Open || m_mall.Scene.Dining))
             {
                 WombatArea area = m_mall.Active;
-                m_origin = m_world.OriginOf(area);
                 if (area is VillageArea street) Street(street);
                 else if (area == m_mall.Bakery) Bakery();
                 else if (area == m_mall.Plaza) Plaza();
                 Resident tracked = m_stories.Tracked;
-                if (tracked != null && m_stories.Here(tracked) && !m_stories.NeedsShelf(tracked) && tracked.Story != StoryStage.Waiting
+                if (tracked != null && tracked != m_stories.Cloud && m_stories.Here(tracked) && !m_stories.NeedsShelf(tracked) && tracked.Story != StoryStage.Waiting
                     && (area != m_mall.Fishing || m_mall.Fishing.Phase == FishingPhase.Idle))
                     Draw(k_Note, m_stories.Point(tracked) + new Point(0, 1.38f + Bob), 0.43f, 4300);
                 if (area == m_mall.Fishing && (tracked?.Id == k_Mist || Done(k_Mist)))
@@ -167,6 +272,17 @@ namespace ZooTycoon.World
         private void Bakery()
         {
             BakeryArea shop = m_mall.Bakery;
+            StoryScene scene = m_mall.Scene;
+            if (m_stories.Tracked == m_stories.Cloud && !m_stories.NeedsShelf(m_stories.Cloud))
+            {
+                if (m_stories.Cloud.Story == StoryStage.First)
+                    Draw(k_Bag, m_stories.Point(m_stories.Cloud) + Point.UnitY * (1f + Bob), 0.48f, 4100);
+                else
+                {
+                    Draw("Sprites/Shop/Breads/b01", scene.Stamp(false), scene.RightStamp ? 0.32f : 0.47f, 4100);
+                    Draw("Sprites/Shop/Breads/b02", scene.Stamp(true), scene.RightStamp ? 0.47f : 0.32f, 4100);
+                }
+            }
             if (m_stories.Bread != null && shop.Counters.Count > 0)
             {
                 Point bag = shop.Counters[0].Position + new Point(0.58f, 0.17f + Mathf.Abs(Bob) * m_stock * 3f);
@@ -183,15 +299,7 @@ namespace ZooTycoon.World
 
         private void Plaza()
         {
-            if (m_stories.InvitationPending)
-            {
-                Point door = m_stories.InvitationPoint;
-                Resident dew = m_stories.Dew;
-                if (!dew.IsWorking && !dew.IsShopping)
-                    Draw(dew.Look.Sprite, door + new Point(0f, 0.49f), 0.98f, 12, flip: true);
-                Draw(k_Bag, door + new Point(0f, 1.37f + Bob), 0.45f, 4300);
-            }
-            else if (m_stories.DewInvited)
+            if (m_stories.DewInvited && !m_mall.Scene.Outside)
             {
                 // 장을 보거나 쉬러 나온 두 친구가 빵집 앞을 지날 때 같은 봉투로 인사한다.
                 var visitors = m_mall.Plaza.Visitors;

@@ -61,6 +61,15 @@ namespace ZooTycoon.World
 
         private void LateUpdate()
         {
+            var scene = m_mall?.Scene;
+            if (scene != null && (scene.Dining || scene.Outside))
+            {
+                bool walk = scene.Beat == StoryBeat.Chair || scene.Beat == StoryBeat.Sign || scene.Beat == StoryBeat.Waiting;
+                if (!walk || scene.Action != StoryAction.None) { Hide(); return; }
+                var point = scene.Target;
+                PointTo(m_origin(m_mall.Active) + new Vector3(point.X, point.Y, 0f), true);
+                return;
+            }
             Guide guide = m_mall?.Guide;
 
             // 둑에 닿으면 행동 단추가 안내를 이어받는다. 물 위에 선 웜뱃의 얼굴은 가리지 않는다.
@@ -79,10 +88,15 @@ namespace ZooTycoon.World
                 FindBodies(foot);
             }
 
-            Vector3 target = foot + Vector3.up * Above(foot);
+            PointTo(foot + Vector3.up * Above(foot), false);
+        }
+
+        private void PointTo(Vector3 target, bool edgeOnly)
+        {
             Camera camera = Camera.main;
             Vector3 view = camera.WorldToViewportPoint(target);
             bool inside = k_Inside.Contains(view);
+            if (edgeOnly && inside) { Hide(); return; }
             Vector3 edge = inside ? target : camera.ViewportToWorldPoint(new Vector3(Mathf.Clamp(view.x, k_Inside.xMin, k_Inside.xMax), Mathf.Clamp(view.y, k_Inside.yMin, k_Inside.yMax), view.z));
             edge.z = 0f;
             // 화면 안이면 아래를 가리키고, 밖이면 화면 끝에서 대상 쪽을 가리킨다. 픽셀 그림이 깨지지 않게 90도 단위로(더 먼 축 쪽, 2026-10-09 아트방)

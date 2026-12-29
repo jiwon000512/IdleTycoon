@@ -8,7 +8,7 @@ namespace ZooTycoon.UI
 {
     public sealed class StoryPresenter : IDisposable
     {
-        private enum Page { Lesson, Arrival, Task, Reply, After, CallDew, Joined, Closing, Invitation, Supper, Album }
+        private enum Page { Arrival, Task, Reply, After, Invitation, Supper, Album }
         private readonly StoryView m_view;
         private readonly Mall m_mall;
         private readonly TableSet m_tables;
@@ -42,7 +42,6 @@ namespace ZooTycoon.UI
             view.MainPressed += View_MainPressed;
             view.OtherPressed += View_OtherPressed;
             view.ClosePressed += view.Close;
-            view.Closed += mall.Restaurant.EndMeal;
             m_stories.Welcomed += Stories_Welcomed;
             m_stories.Completed += Stories_Completed;
         }
@@ -53,8 +52,7 @@ namespace ZooTycoon.UI
             m_view.MainPressed -= View_MainPressed;
             m_view.OtherPressed -= View_OtherPressed;
             m_view.ClosePressed -= m_view.Close;
-            m_view.Closed -= m_mall.Restaurant.EndMeal;
-            m_mall.Restaurant.EndMeal();
+            m_mall.Scene.Clear();
             m_stories.Welcomed -= Stories_Welcomed;
             m_stories.Completed -= Stories_Completed;
         }
@@ -62,6 +60,7 @@ namespace ZooTycoon.UI
         public void SetEditing(bool value)
         {
             m_editing = value;
+            m_mall.Scene.SetEditing(value);
             if (value) m_view.Close();
         }
 
@@ -86,13 +85,25 @@ namespace ZooTycoon.UI
 
         public void Tick(float delta)
         {
-            if (m_page == Page.Closing && m_view.Visible && !m_mall.Restaurant.Closing) m_view.Close();
             if (m_editing || m_view.Visible || (m_mall.Active == m_mall.Fishing && m_mall.Fishing.Phase != FishingPhase.Idle))
             {
                 Note(null, null);
                 return;
             }
 
+            StoryScene scene = m_mall.Scene;
+            if (scene.Dining || scene.Outside && scene.Beat != StoryBeat.Waiting)
+            {
+                string key = scene.Beat == StoryBeat.Sign ? "s_flip" : scene.Beat == StoryBeat.Chair ? "s_sit_dew"
+                    : scene.Beat == StoryBeat.Knock ? "s_quiet" : null;
+                Note(m_stories.Dew, key);
+                return;
+            }
+            if (scene.Action == StoryAction.Unfold || scene.Action == StoryAction.Stamp)
+            {
+                Note(m_stories.Cloud, scene.Action == StoryAction.Unfold ? "neighbor_cloud_act1" : scene.RightStamp ? "s_b02" : "s_b01");
+                return;
+            }
             if (m_mall.Restaurant.CanBeginMeal && (m_stories.Tracked == null || !m_stories.Here(m_stories.Tracked)))
             {
                 Note(m_stories.Dew, "s_close_shop");
@@ -160,28 +171,20 @@ namespace ZooTycoon.UI
 
         private void View_NotePressed()
         {
-            if (m_noteKey == "s_close_shop")
-            {
-                if (m_mall.Restaurant.TryBeginMeal()) Closing();
-            }
+            if (m_noteKey == "s_close_shop") m_mall.Scene.BeginMeal();
             else if (m_noteKey == "s_invite") Show(null);
             else if (m_noteKey == "s_trade" || m_noteKey == "s_sold")
-            {
-                if (!m_stories.TryReadLesson(m_noteKey == "s_trade" ? CheckoutLesson.FirstSale : CheckoutLesson.Hire)) return;
-                m_page = Page.Lesson;
-                bool hire = m_noteKey == "s_sold" && m_mall.Village.Count > 0;
-                m_view.Picture(m_stories.Cloud.Look.Sprite, "Sprites/Quests/checkout");
-                m_view.Show(Text(m_noteKey), m_stories.Cloud.Name, Text(m_noteKey + "_line"),
-                    Text(hire ? "quest_q31" : m_noteKey + "_hint"), Text("s_exit"), null);
-            }
-            else if (m_noteKey == "s_call")
-            {
-                if (!m_stories.CanInviteDew) return;
-                m_page = Page.CallDew;
-                m_view.Picture(m_stories.Cloud.Look.Sprite, Prop(m_stories.Cloud), m_stories.Dew.Look.Sprite, friends: true);
-                m_view.Show(Text("s_call"), m_stories.Cloud.Name, Text("s_shy"), Text("s_door"),
-                    Text("s_call"), Text("s_later"));
-            }
+                m_mall.Scene.Teach(m_noteKey == "s_trade" ? CheckoutLesson.FirstSale : CheckoutLesson.Hire);
+            else if (m_noteKey == "s_call") m_mall.Scene.TryAction(StoryAction.Wave);
+            else if (m_noteKey == "s_flip") m_mall.Scene.TryAction(StoryAction.Flip);
+            else if (m_noteKey == "s_sit_dew") m_mall.Scene.TryAction(StoryAction.Sit);
+            else if (m_noteKey == "s_quiet") m_mall.Scene.TryAction(StoryAction.Knock);
+            else if (m_noteKey == "neighbor_cloud_act1") m_mall.Scene.TryAction(StoryAction.Unfold);
+            else if (m_noteKey == "s_b01" || m_noteKey == "s_b02") m_mall.Scene.TryAction(StoryAction.Stamp);
+            else if (m_noteKey == "s_door")
+                m_mall.Guide.TryStart(PlazaArea.k_Id, null, null, null);
+            else if (m_note == m_stories.Cloud && m_stories.Open && m_stories.Cloud.Story != StoryStage.Done)
+                Show(m_note);
             else if (m_note != null)
             {
                 if (m_stories.Tracked == m_note && m_note != m_notice)
@@ -216,6 +219,12 @@ namespace ZooTycoon.UI
                 m_page = Page.Invitation;
                 m_view.Picture("Sprites/Neighborhood/meadow_home", "Sprites/Interiors/dining_table");
                 m_view.Show(Text("s_supper"), Progress, Text("s_last"), Text("s_soon"), Text("s_go"), Text("s_later"));
+                return;
+            }
+            if (r == m_stories.Cloud && m_stories.Open && r.Story != StoryStage.Done && m_stories.Unlocked(r) && !m_stories.NeedsShelf(r))
+            {
+                m_stories.Track(r);
+                m_view.Close();
                 return;
             }
             if (r.Story == StoryStage.Done)
@@ -335,9 +344,9 @@ namespace ZooTycoon.UI
             string item = m_owner.Id == k_Cloud ? "Sprites/Shop/Breads/" + m_stories.Bread : Prop(m_owner);
             if (m_owner == m_stories.Cloud && m_stories.InvitationPending)
             {
-                m_page = Page.Invitation;
-                m_view.Picture(m_owner.Look.Sprite, item, m_stories.Dew.Look.Sprite, friends: true);
-                m_view.Show(Own("_title"), m_owner.Name, Text("s_share_bread"), Text("s_door"), Text("s_go"), Text("s_later"));
+                m_stories.Stop();
+                m_mall.Guide.TryStart(PlazaArea.k_Id, null, null, null);
+                m_view.Close();
                 return;
             }
             m_view.Picture(m_owner.Look.Sprite, item, m_owner.Id == k_Acorn ? "Sprites/Stories/sparrow" : null);
@@ -345,84 +354,10 @@ namespace ZooTycoon.UI
                 m_stories.SupperReady ? Text(m_stories.SupperSeen ? "s_watch" : "s_invite") : Text("s_exit"), null);
         }
 
-        private void Closing()
-        {
-            m_page = Page.Closing;
-            RestaurantArea shop = m_mall.Restaurant;
-            string dew = m_stories.Dew.Look.Sprite;
-            string cloud = m_stories.Cloud.Look.Sprite;
-            const string k_Table = "Sprites/Interiors/dining_table";
-            const string k_Hero = "Sprites/Stories/wombat_front";
-            string speaker = m_stories.Dew.Name;
-            string words;
-            string next;
-            switch (shop.Scene)
-            {
-                case MealScene.Guest:
-                    m_view.Picture("Sprites/Visitors/Rabbit/Rabbit", "Sprites/Dishes/dish_crucian", dew, friends: true);
-                    words = "s_last_guest";
-                    next = Text("s_bye");
-                    break;
-                case MealScene.Sign:
-                    m_view.Picture(dew, "Sprites/Interiors/restaurant_noren");
-                    words = "s_after_hours";
-                    next = Text("s_flip");
-                    break;
-                case MealScene.Chair:
-                    m_view.Picture(dew, k_Table);
-                    words = "s_chair_dew";
-                    next = Text("s_sit_dew");
-                    break;
-                case MealScene.Knock:
-                    m_view.Picture(k_Hero, k_Table, dew, friends: true);
-                    words = shop.Knocks == 0 ? "s_knock_dew" : "s_quiet";
-                    next = m_tables.Format("s_tap", Text(k_Dew + "_act1"), shop.Knocks, m_mall.Village.Config.Knocks);
-                    break;
-                case MealScene.Answer:
-                    m_view.Picture(dew, k_Table, cloud, friends: true);
-                    speaker = m_stories.Cloud.Name;
-                    words = "s_kitchen";
-                    next = Text("s_together_dew");
-                    m_view.AnswerKnocks();
-                    break;
-                case MealScene.Orchard:
-                    Resident moss = m_mall.Village.Roster.First(r => r.Id == k_Moss);
-                    m_view.Picture(moss.Look.Sprite, "Sprites/Stories/paper", dew, friends: true);
-                    speaker = moss.Name;
-                    words = "s_seed";
-                    next = Text("s_resume_shop");
-                    break;
-                default:
-                    m_view.Close();
-                    return;
-            }
-            string hint = shop.Scene == MealScene.Orchard ? m_tables.Format("s_note", speaker) : Text(k_Dew + "_title");
-            m_view.Show(Text("s_close_shop"), speaker, Text(words), hint, next,
-                shop.Scene == MealScene.Orchard ? null : Text("s_later"));
-        }
-
         private void View_MainPressed()
         {
             switch (m_page)
             {
-                case Page.Closing:
-                    RestaurantArea shop = m_mall.Restaurant;
-                    if (shop.Scene == MealScene.Knock) m_view.Knock(shop.Knocks);
-                    if (shop.TryAdvanceMeal(shop.Scene)) Closing();
-                    else m_view.Close();
-                    break;
-                case Page.CallDew:
-                    if (!m_stories.TryInviteDew())
-                    {
-                        m_view.Close();
-                        return;
-                    }
-                    m_page = Page.Joined;
-                    m_view.Picture(m_stories.Dew.Look.Sprite, "Sprites/Shop/Breads/" + m_stories.Bread, m_stories.Cloud.Look.Sprite, friends: true);
-                    m_view.Show(Text("s_together"), m_stories.Cloud.Name, Text("s_answer"), Text("s_two_bowls"), Text("s_exit"), null);
-                    break;
-                case Page.Lesson:
-                case Page.Joined:
                 case Page.Album:
                     m_view.Close();
                     break;

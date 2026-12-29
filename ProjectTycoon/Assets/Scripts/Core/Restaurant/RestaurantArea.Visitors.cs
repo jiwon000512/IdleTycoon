@@ -116,7 +116,7 @@ namespace ZooTycoon.Core
             return false;
         }
 
-        private bool SeatTaken(DiningTableInteractable table, int seat)
+        internal bool SeatTaken(DiningTableInteractable table, int seat)
         {
             foreach (RestaurantVisitor visitor in m_visitors)
             {

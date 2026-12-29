@@ -113,9 +113,11 @@ namespace ZooTycoon.Data
                 }
 
                 if (!(row.StoryRange > 0 && row.StepBack > 0 && row.StepBack < row.StoryRange)
-                    || !float.IsFinite(row.StoryRange) || row.GrainCount <= 0 || row.Knocks <= 0)
+                    || !float.IsFinite(row.StoryRange) || row.GrainCount <= 0 || row.Knocks <= 0
+                    || !(row.LineSeconds > 0 && row.ReplyDelay > 0 && row.KnockGap > 0)
+                    || !double.IsFinite(row.LineSeconds + row.ReplyDelay + row.KnockGap))
                 {
-                    errors.Add("VillageTable story 쪽지 범위와 거리, 밀알과 두드리는 횟수를 확인하세요.");
+                    errors.Add("VillageTable story 쪽지 범위와 거리, 밀알과 두드리는 횟수, 대화 시간를 확인하세요.");
                 }
                 string[] storyLabels = { "_title", "_line", "_arrival", "_first", "_where1", "_second", "_where2", "_unlock", "_act1", "_act2", "_reply", "_habit", "_extra" };
                 if (row.Neighbors == null || !new HashSet<string>(row.Neighbors.Where(r => r != null).Select(r => r.Id))

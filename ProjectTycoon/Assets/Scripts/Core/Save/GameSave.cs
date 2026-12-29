@@ -75,10 +75,15 @@ namespace ZooTycoon.Core
                 },
             };
 
-            // 손님은 저장하지 않는다. 꺼냈지만 아직 돈을 받지 않은 물고기는 복귀할 때 창고로 돌린다.
+            // 마감 중 보존한 주문만 이어간다. 그 밖의 미결제 물고기는 기존대로 창고에 돌린다.
             foreach (RestaurantVisitor order in mall.Restaurant.Visitors)
             {
-                if (order.FishTaken && !order.Paid)
+                var guest = mall.Restaurant.Remember(order);
+                if (guest != null)
+                {
+                    (data.Village.ClosingGuests ??= new List<ClosingGuestSave>()).Add(guest);
+                }
+                else if (order.FishTaken && !order.Paid)
                 {
                     string fish = order.Dish.Fish;
                     data.Items[fish] = data.Items.TryGetValue(fish, out int count) ? count + 1 : 1;
@@ -147,6 +152,9 @@ namespace ZooTycoon.Core
 
             mall.Stories.Restore(data.Village);
             mall.Restaurant.RestoreMeal(data.Village?.DewMeal ?? MealMemory.None);
+            if (data.Village?.ClosingGuests != null && mall.Restaurant.Visitors.Count == 0)
+                foreach (ClosingGuestSave guest in data.Village.ClosingGuests)
+                    mall.Restaurant.RestoreGuest(guest, Find<VisitorTable>(tables, guest?.Look), Find<DishTable>(tables, guest?.Dish));
             if (data.Missions != null)
             {
                 mall.Missions.Restore(data.Missions.Day, data.Missions.List.Select(m => (m.Id, m.Progress, m.Claimed)), data.Missions.Points, data.Missions.Opened);

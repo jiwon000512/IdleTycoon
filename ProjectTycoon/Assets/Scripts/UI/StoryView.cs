@@ -151,19 +151,13 @@ namespace ZooTycoon.UI
             Pulse((RectTransform)m_supper.Find(page == 0 ? "Lamp" : page == 1 ? "Stool" : "Bread"));
         }
 
-        public void AnswerKnocks()
-        {
-            if (m_knocks != null) StopCoroutine(m_knocks);
-            m_knocks = StartCoroutine(SupperKnocks(true));
-        }
-
-        private IEnumerator SupperKnocks(bool fromKitchen = false)
+        private IEnumerator SupperKnocks()
         {
             for (int beat = 0; beat < 2; beat++)
             {
                 yield return new WaitForSecondsRealtime(0.27f);
                 SoundManager.Instance.Play(beat == 0 ? SoundTable.k_DrawTap0 : SoundTable.k_DrawTap1);
-                Pulse(fromKitchen ? m_pair.rectTransform : (RectTransform)m_supper.Find(beat == 0 ? "Plate" : "Cup"));
+                Pulse((RectTransform)m_supper.Find(beat == 0 ? "Plate" : "Cup"));
             }
             m_knocks = null;
         }

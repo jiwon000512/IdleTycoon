@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 
 namespace ZooTycoon.Core
@@ -7,10 +8,13 @@ namespace ZooTycoon.Core
     // 손님 자신이 주문이다: 도마 줄과 웜뱃 손의 접시는 이 손님을 가리킨다(Dish · Table · Seat)
     public sealed class RestaurantVisitor : Visitor
     {
-        private readonly BtNode<RestaurantVisitor> m_brain;
+        private BtNode<RestaurantVisitor> m_brain;
         private readonly DishTable m_favorite;
         private double m_patience;
         private bool m_blocked;
+        internal bool ReturnedFromClosing { get; private set; }
+        internal double Patience => m_patience;
+        internal double TimeLeft => Timer;
 
         public RestaurantArea Restaurant { get; }
         protected override WombatArea Area => Restaurant;
@@ -34,8 +38,8 @@ namespace ZooTycoon.Core
         // 접시를 받아 먹는 중(탁자 위 접시)
         public bool Eating => Served && !Paid;
 
-        internal RestaurantVisitor(int id, VisitorTable look, RestaurantArea restaurant, PlazaVisitor from)
-            : base(id, look, restaurant.Layout.HoleInside, restaurant.Tables, from?.Resident, from?.ExtraVisit ?? false)
+        internal RestaurantVisitor(int id, VisitorTable look, RestaurantArea restaurant, PlazaVisitor from, Resident returning = null)
+            : base(id, look, restaurant.Layout.HoleInside, restaurant.Tables, from?.Resident ?? returning, from?.ExtraVisit ?? false)
         {
             Restaurant = restaurant;
             m_favorite = restaurant.FavoriteOf(Resident);
@@ -74,6 +78,36 @@ namespace ZooTycoon.Core
         {
             Served = true;
             Timer = Restaurant.Config.EatSeconds;
+        }
+
+        // 마감 중 이미 받은 주문은 주문 사건을 다시 내지 않고 식탁에서 이어 먹는다.
+        internal void Resume(ClosingGuestSave saved, DishTable dish, TankInteractable tank, DiningTableInteractable table)
+        {
+            ReturnedFromClosing = true;
+            m_patience = Math.Clamp(saved.Patience, 0d, Restaurant.Config.PatienceSeconds);
+            if (dish == null) return;
+            Table = table;
+            Seat = saved.Seat;
+            Dish = dish;
+            Tank = tank;
+            FishTaken = saved.Taken;
+            Cut = saved.Cut;
+            Served = saved.Served;
+            TipBoost = saved.Tip;
+            Timer = Math.Clamp(saved.Remaining, 0d, Restaurant.Config.EatSeconds);
+            Phase = VisitorPhase.Queued;
+            RestaurantLayout.Seat place = Restaurant.SeatOf(this);
+            Mover.Place(place.Position);
+            Mover.Facing = place.Facing;
+            if (!Served)
+            {
+                AtBoard = FishTaken;
+                Restaurant.ShortestBoard(Position).Add(this);
+            }
+            m_brain = new BtSequence<RestaurantVisitor>(
+                new BtAction<RestaurantVisitor>(null, (v, dt) => v.TickEat(dt)),
+                new BtAction<RestaurantVisitor>(v => v.StartLeave(), (v, dt) => v.TickWalk()),
+                new BtAction<RestaurantVisitor>(v => v.StartExit(), (v, dt) => v.TickHopStatus(dt)));
         }
 
         protected override bool Act(double dt)

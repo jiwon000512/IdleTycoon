@@ -38,6 +38,7 @@ namespace ZooTycoon.World
         [SerializeField] private Texture2D m_wallFace;
         [SerializeField] private WombatView m_wombat;
         [SerializeField] private VisitorView m_visitorPrefab;
+        internal VisitorView StoryPrefab => m_visitorPrefab;
         [SerializeField] private MarkerView m_digTagPrefab;
         [SerializeField] private SpriteAnimator m_poopPrefab;
         [SerializeField] private Sprite[] m_poopFrames;
@@ -135,6 +136,8 @@ namespace ZooTycoon.World
             Build();
             m_wombat.BindHands(shop, transform, frames);
             m_built = true;
+            foreach (RestaurantVisitor visitor in shop.Visitors)
+                Bus_VisitorArrived(new Events.RestaurantVisitorArrived(visitor));
 
             m_subscriptions = new[]
             {
@@ -404,6 +407,11 @@ namespace ZooTycoon.World
         private void ShowTimer(CuttingBoardInteractable board, ThingArt art)
         {
             SpriteRenderer timer = art.Extras[0];
+            if (m_shop.Closing)
+            {
+                timer.enabled = art.Extras[1].enabled = false;
+                return;
+            }
             timer.enabled = board.Orders.Count > 0;
             int frame = board.Cutting ? 1 + Mathf.RoundToInt(Mathf.Clamp01((float)board.Progress) * (m_timerFrames.Length - 2)) : 0;
             timer.sprite = m_timerFrames[frame];
@@ -451,6 +459,7 @@ namespace ZooTycoon.World
                 art.Extras[i].enabled = false;
             }
 
+            if (m_shop.Closing) return;
             foreach (RestaurantVisitor visitor in m_shop.Visitors)
             {
                 if (visitor.Table == table && visitor.Eating && visitor.Seat >= 0 && visitor.Seat < art.Extras.Length)
