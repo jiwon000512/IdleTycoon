@@ -28,6 +28,7 @@ from anim_parts import Sprite, save  # noqa: E402
 from anim_specs import WOMBAT  # noqa: E402
 from make_tanuki import snap_fixed  # noqa: E402
 from make_anim import idle_frames, IDLE_DUR  # noqa: E402
+from wombat_cells import dig_cells, hero_base, hero_spec  # noqa: E402
 
 VIEWS = ('front', 'side', 'back')
 SEQ = [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 2, 2]   # 긁기 두 번(장면 0 · 1 번갈아) → 던지기, 한 칸 60ms = 0.72초
@@ -198,7 +199,8 @@ def build():
         ps = [to_palette(p, pal) for p in poses[view][:3]]
         if view in OPEN_EYES:
             ps[2] = open_eyes(view, ps[2])
-        idle = Sprite(os.path.join(HERE, f'wombat_{view}_base.png'), WOMBAT[view]).frame(**idle_frames()[0])
+        path = hero_base(os.path.join(HERE, f'wombat_{view}_base.png'), view)
+        idle = Sprite(path, hero_spec(WOMBAT[view], view)).frame(**idle_frames()[0])
         fb, fx = foot_anchor(idle, view)
         spots = []
         for p in ps:
@@ -244,6 +246,7 @@ def main():
     cell += cell % 2
     for view in VIEWS:
         frames, cut = frames_in_cell(view, *made[view], cell)
+        dig_cells(view, frames)
         seq = [frames[i] for i in SEQ]
         out = np.concatenate(seq, axis=1)
         save(out, os.path.join(HERE, '..', f'wombat_{view}_dig.png'))
@@ -259,6 +262,7 @@ def preview(made, cell, folder):
     for view in VIEWS:
         idle, ps, spots = made[view]
         frames, _ = frames_in_cell(view, idle, ps, spots, cell)
+        dig_cells(view, frames)
         stand, _ = frames_in_cell(view, idle, [idle], [(0, 0)], cell)
         h = frames[0].shape[0]
         s = np.zeros_like(frames[0])

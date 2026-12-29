@@ -6,21 +6,14 @@ using ZooTycoon.Core;
 namespace ZooTycoon.World
 {
     // 굴 격자 설계 v0.5 3장: BurrowShape 마스크를 텍스처 한 장으로 칠한다(한 칸 = 1픽셀, PPU = BurrowShape.k_PixelsPerUnit, Point).
-    // 마스크 안 = 바닥 타일(띠는 윗벽 면), 밖 = 벽 타일, 마스크 바깥 여섯 칸 = 턱(k_Ledge, 8방향 거리마다 색. 아트방 목업과 같은 팽창).
+    // 바닥과 벽의 경계는 그대로 두고 파낸 바깥에만 울퉁불퉁한 흙 단면을 낸다.
     // 굴 환경 A2: 띠(WallRow)는 wall_face를 행은 띠 윗변부터, 열은 굴 원점 기준 칸 x로 샘플해 지층이 곧은 가로줄로 이어진다
     // 타일은 굴 원점 기준 칸 좌표로 샘플해 흙 배경(같은 타일을 원점에 맞춰 깐 것)과 이음새 없이 이어진다
     public static class BurrowPainter
     {
-        // 굴 환경 A2 턱(2026-09-24 사용자 선택): 거리 1·6 = 선, 2~5 = 턱(입구 아치 턱과 같은 색)
-        private static readonly Color32[] k_Ledge =
-        {
-            new Color32(52, 32, 32, 255),
-            new Color32(168, 120, 96, 255),
-            new Color32(168, 120, 96, 255),
-            new Color32(168, 120, 96, 255),
-            new Color32(168, 120, 96, 255),
-            new Color32(52, 32, 32, 255),
-        };
+        // 굴 가장자리 여백은 14칸. 바깥 한 칸은 흙 타일과 같은 색을 유지한다.
+        private const int k_EdgeWidth = 13;
+        private static readonly Color32 k_Shade = new Color32(52, 32, 32, 255);
 
         // 재료 텍스처의 픽셀(메인 스레드에서 읽어 두면 Pixels는 다른 스레드에서 돌 수 있다)
         public readonly struct Textures
@@ -141,7 +134,7 @@ namespace ZooTycoon.World
         }
 
         // 굴 그림 픽셀(Unity API 없음 — 낚시터는 섬을 열 때 다른 스레드에서 계산한다, 2026-10-14 사용자 「섬 열 때 멈칫」)
-        public static Color32[] Pixels(BurrowShape.Result shape, Textures t)
+        public static Color32[] Pixels(BurrowShape.Result shape, Textures t, Func<int, int, Color32> surface = null)
         {
             int w = shape.Width;
             int h = shape.Height;
@@ -164,48 +157,21 @@ namespace ZooTycoon.World
                         ? face[(t.FaceHeight - row) * t.FaceWidth + Mod(shape.OriginX + x, t.FaceWidth)]
                         : (mask[x, y] ? floor : wall)[(tile - 1 - gy) * tile + gx];
 
-                    if (ledge[x, y] > 0)
+                    if (!mask[x, y])
                     {
-                        int step = ledge[x, y];
-                        color = k_Ledge[step - 1];
-                        if (step > 1 && step < k_Ledge.Length)
-                        {
-                            // 윗단에 빛이 닿고 아래 단은 어두워지는 끊긴 점토 층.
-                            bool lower = y >= step && mask[x, y - step];
-                            bool upper = y + step < h && mask[x, y + step];
-                            bool side = !lower && !upper;
-                            int along = side ? shape.OriginY + y : shape.OriginX + x;
-                            int join = Mod(along + (side ? 5 : 0), 23);
-                            int depth = lower ? step : k_Ledge.Length + 1 - step;
-                            if (join == 0 && depth >= 3 || depth == 5)
-                            {
-                                color = new Color32(114, 71, 59, 255);
-                            }
-                            else if (depth == 2 || (join == 1 && depth == 3))
-                            {
-                                color = new Color32(211, 158, 113, 255);
-                            }
-                        }
+                        color = CutEdge(shape, ledge, x, y, color);
                     }
-                    else if (mask[x, y] && row > 0)
+                    else if (row > 0)
                     {
                         color = EarthenWall(color, shape.OriginX + x, row);
                     }
-                    else if (mask[x, y])
+                    else
                     {
-                        // 바닥이 흙벽에 닿는 곳만 눌러 준다. 땅을 넓히면 그늘도 벽을 따라간다.
-                        if (y >= 2 && shape.WallRow[x, y - 2] > 0)
+                        if (surface != null)
                         {
-                            color = Color32.Lerp(color, k_Ledge[0], shape.WallRow[x, y - 1] > 0 ? 0.28f : 0.16f);
+                            color = surface(shape.OriginX + x, shape.OriginY + y - BurrowShape.k_EntranceFloorTop);
                         }
-                        else if (y >= 6 && shape.WallRow[x, y - 6] > 0)
-                        {
-                            color = Color32.Lerp(color, k_Ledge[0], 0.10f);
-                        }
-                        else if ((x > 1 && !mask[x - 2, y]) || (x + 2 < w && !mask[x + 2, y]))
-                        {
-                            color = Color32.Lerp(color, k_Ledge[0], 0.14f);
-                        }
+                        color = FloorShade(shape, x, y, color);
                     }
 
                     pixels[(h - 1 - y) * w + x] = color;
@@ -218,68 +184,138 @@ namespace ZooTycoon.World
         // 타일 경계에서 끊기지 않게 굴의 절대 좌표로 지층과 박힌 돌의 위치를 정한다.
         private static Color32 EarthenWall(Color32 clay, int x, int row)
         {
-            int wave = Mathf.Abs(Mod(x, 94) - 47) / 7 + Mathf.Abs(Mod(x, 38) - 19) / 6;
-            int seam = row - 10 - wave;
-            int band = row < 22 ? 0 : 1;
-            int dx = Mathf.Abs(Mod(x + band * 37, 83) - 41);
-            int dy = row - (band == 0 ? 10 : 31);
-            int depth = Mathf.Max(dx - 5, Mathf.Abs(dy) * 2 - 5);
-            if (depth <= 0 && dx + Mathf.Abs(dy) * 2 < 8)
+            // 서로 다른 폭의 층이 어긋나게 만나도록 한다. 원래 흙색은 남기고 잔점의 대비만 줄인다.
+            int top = 9 + Math.Abs(Mod(x, 97) - 48) / 8 + Math.Abs(Mod(x + 7, 41) - 20) / 6;
+            int foot = 26 + Math.Abs(Mod(x + 31, 133) - 66) / 11 - Math.Abs(Mod(x, 39) - 19) / 5;
+            Color32 tone = row <= top ? new Color32(163, 106, 76, 255)
+                : row <= foot ? new Color32(133, 86, 65, 255) : new Color32(111, 67, 53, 255);
+            Color32 wall = Color32.Lerp(clay, tone, 0.64f);
+            int seam = row <= top + 1 ? row - top : row - foot;
+            if (seam == 0 || row == 1 || row == BurrowShape.k_WallHeight)
             {
-                Color32 stone = dy < 0 ? new Color32(201, 159, 127, 255)
-                    : dy > 0 ? new Color32(97, 65, 56, 255) : new Color32(151, 116, 98, 255);
-                return Color32.Lerp(clay, stone, 0.8f);
+                return Color32.Lerp(wall, k_Shade, 0.55f);
             }
-            if (seam == 0 || seam == 14)
+            if (seam == 1 || row == 2)
             {
-                return Color32.Lerp(clay, k_Ledge[0], 0.25f);
+                return Color32.Lerp(wall, new Color32(237, 187, 129, 255), 0.47f);
             }
-            if (seam == 1 || seam == 15)
+
+            // 흙에 박힌 돌은 윗면만 밝고 아랫면은 그늘에 잠긴다.
+            int block = Mod(x, 107);
+            int dx = Math.Abs(block - (row < top ? 27 : 73));
+            int dy = row - (row < top ? top / 2 : (top + foot) / 2);
+            if (dx + Math.Abs(dy) * 2 < 7 && dx < 6)
             {
-                return Color32.Lerp(clay, new Color32(237, 187, 129, 255), 0.24f);
+                return dy < 0 ? new Color32(199, 150, 111, 255)
+                    : dy > 0 ? new Color32(90, 57, 48, 255) : new Color32(157, 110, 85, 255);
             }
-            return seam > 14 ? Color32.Lerp(clay, k_Ledge[0], 0.11f) : clay;
+            return row > BurrowShape.k_WallHeight - 4 ? Color32.Lerp(wall, k_Shade, 0.35f) : wall;
         }
 
-        // 방 밖 칸의 방까지 8방향 거리(1 ~ 턱 두께), 방 안·먼 곳은 0. 한 겹씩 넓힌다
+        // 벽 바로 밑과 양옆을 따라 눌린 흙. 복구한 마루 위에도 같은 그늘이 진다.
+        private static Color32 FloorShade(BurrowShape.Result shape, int x, int y, Color32 tile)
+        {
+            bool[,] mask = shape.Mask;
+            int[,] face = shape.WallRow;
+            if (y >= 2 && face[x, y - 2] > 0)
+            {
+                return Color32.Lerp(tile, k_Shade, face[x, y - 1] > 0 ? 0.4f : 0.28f);
+            }
+            if (y >= 9 && face[x, y - 9] > 0)
+            {
+                int reach = 5 + Math.Abs(Mod(shape.OriginX + x, 38) - 19) / 5;
+                return Color32.Lerp(tile, k_Shade, face[x, y - reach] > 0 ? 0.17f : 0.07f);
+            }
+            if ((x >= 2 && !mask[x - 2, y]) || (x + 2 < shape.Width && !mask[x + 2, y]))
+            {
+                return Color32.Lerp(tile, k_Shade, 0.23f);
+            }
+            if ((x >= 5 && !mask[x - 5, y]) || (x + 5 < shape.Width && !mask[x + 5, y])
+                || (y + 3 < shape.Height && !mask[x, y + 3]))
+            {
+                return Color32.Lerp(tile, k_Shade, 0.10f);
+            }
+            return tile;
+        }
+
+        // 굴 기준 좌표를 써서 확장할 때 기존 흙층이 움직이지 않는다.
+        private static Color32 CutEdge(BurrowShape.Result shape, int[,] distance, int x, int y, Color32 earth)
+        {
+            int d = distance[x, y];
+            if (d > k_EdgeWidth)
+            {
+                return earth;
+            }
+
+            int u = x + shape.OriginX;
+            int v = y + shape.OriginY;
+            int swell = Math.Abs(Mod(u + v, 53) - 26) / 7 + Math.Abs(Mod(u - v, 23) - 11) / 5;
+            int lip = 5 + swell;
+            if (d > lip + 3)
+            {
+                return earth;
+            }
+
+            if (d == 1)
+            {
+                return k_Shade;
+            }
+            if (d > lip)
+            {
+                return Color32.Lerp(earth, k_Shade, d == lip + 1 ? 0.84f : 0.32f);
+            }
+
+            // 위쪽 단면은 빛을 받고 앞쪽은 아래로 흙이 드러난다.
+            bool front = y >= d && shape.Mask[x, y - d];
+            bool back = y + d < shape.Height && shape.Mask[x, y + d];
+            int along = front || back ? u : v;
+            int depth = back ? lip - d + 2 : d;
+            int crack = Mod(along + depth / 3 + Math.Abs(Mod(along, 79) - 39) / 4, 29);
+            if (depth == 2 || (depth == 3 && swell >= 3 && crack > 4))
+            {
+                return new Color32(216, 155, 105, 255);
+            }
+            if (depth >= lip - 1 || (crack == 0 && depth >= 4))
+            {
+                return new Color32(92, 55, 48, 255);
+            }
+            return depth <= 4 ? new Color32(169, 106, 76, 255) : new Color32(130, 76, 59, 255);
+        }
+
+        // 앞뒤 두 번 훑어 가장 가까운 방까지의 8방향 거리를 구한다.
         private static int[,] LedgeDistance(bool[,] mask)
         {
             int w = mask.GetLength(0);
             int h = mask.GetLength(1);
             int[,] distance = new int[w, h];
-
-            for (int k = 1; k <= k_Ledge.Length; k++)
+            for (int pass = 0; pass < 2; pass++)
             {
-                for (int y = 0; y < h; y++)
+                int step = pass == 0 ? 1 : -1;
+                for (int y = pass == 0 ? 0 : h - 1; y >= 0 && y < h; y += step)
                 {
-                    for (int x = 0; x < w; x++)
+                    for (int x = pass == 0 ? 0 : w - 1; x >= 0 && x < w; x += step)
                     {
-                        if (!mask[x, y] && distance[x, y] == 0 && Near(mask, distance, x, y, k - 1))
+                        if (mask[x, y])
                         {
-                            distance[x, y] = k;
+                            continue;
                         }
+                        int d = pass == 0 ? k_EdgeWidth + 1 : distance[x, y];
+                        if (x - step >= 0 && x - step < w)
+                        {
+                            d = Math.Min(d, distance[x - step, y] + 1);
+                        }
+                        if (y - step >= 0 && y - step < h)
+                        {
+                            for (int nx = Math.Max(0, x - 1); nx <= Math.Min(w - 1, x + 1); nx++)
+                            {
+                                d = Math.Min(d, distance[nx, y - step] + 1);
+                            }
+                        }
+                        distance[x, y] = d;
                     }
                 }
             }
-
             return distance;
-        }
-
-        // 8방향 이웃 중 거리 d인 칸이 있나(d = 0이면 방 안 칸)
-        private static bool Near(bool[,] mask, int[,] distance, int x, int y, int d)
-        {
-            for (int ny = Math.Max(y - 1, 0); ny <= Math.Min(y + 1, mask.GetLength(1) - 1); ny++)
-            {
-                for (int nx = Math.Max(x - 1, 0); nx <= Math.Min(x + 1, mask.GetLength(0) - 1); nx++)
-                {
-                    if (d == 0 ? mask[nx, ny] : !mask[nx, ny] && distance[nx, ny] == d)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
         }
 
         private static int Mod(int value, int period)

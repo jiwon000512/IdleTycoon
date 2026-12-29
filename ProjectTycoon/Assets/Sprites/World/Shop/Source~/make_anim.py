@@ -264,13 +264,19 @@ def sheets(folder, views):
             sheet(blink, os.path.join(d, f'{folder}_{tag}Blink.png'), cell)
 
 
-def main():
-    issues = []
-    made = {}
+def build_wombat(issues):
+    from wombat_cells import hero_base, hero_spec, restore_poses
+
     # 웜뱃(빵집 웜뱃 그림은 한 장씩, BakeryBaker가 임포트)
     wombat = {}
     for view, spec in WOMBAT.items():
-        idle, walk, blink, fidget = animate(os.path.join(HERE, f'wombat_{view}_base.png'), spec, view, 'wombat', issues)
+        path = os.path.join(HERE, f'wombat_{view}_base.png')
+        originals = animate(path, spec, view, 'wombat', issues)
+        base = hero_base(path, view, for_animation=True)
+        poses = animate(base, hero_spec(spec, view), view, 'wombat', issues)
+        # 기울기 다수결로 달라진 선은 같은 자세의 원본에서 되찾는다.
+        restore_poses(view, poses, originals)
+        idle, walk, blink, fidget = poses
         for i, f in enumerate(idle):
             save(f, os.path.join(SHOP, f'wombat_{view}{"" if i == 0 else f"_{i}"}.png'))
         for i, f in enumerate(walk):
@@ -280,7 +286,12 @@ def main():
         # 딴짓은 프레임이 많아 시트 한 장(칸 폭 104px, BakeryBaker가 자른다)
         sheet(fidget, os.path.join(SHOP, f'wombat_{view}_fidget.png'))
         wombat[view] = (idle, walk, blink, fidget)
-    made['wombat'] = wombat
+    return wombat
+
+
+def main():
+    issues = []
+    made = {'wombat': build_wombat(issues)}
     # 점원 회색 웜뱃 + 요리사 모자(2026-10-02): 털색을 바꾸고 모자를 얹은 기본 그림을 웜뱃 좌표(모자 줄만큼 내림)로 조립
     folder, table = GRAY
     gray = {}

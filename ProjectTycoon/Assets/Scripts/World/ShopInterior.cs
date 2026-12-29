@@ -81,21 +81,8 @@ namespace ZooTycoon.World
             {
                 return BurrowPainter.Paint(shape, floor, wall, face);
             }
-            Color32[] pixels = BurrowPainter.Pixels(shape, new BurrowPainter.Textures(floor, wall, face));
-            for (int y = 0; y < shape.Height; y++)
-            {
-                for (int x = 0; x < shape.Width; x++)
-                {
-                    if (!shape.Mask[x, y] || shape.WallRow[x, y] != 0)
-                    {
-                        continue;
-                    }
-                    int u = x + shape.OriginX;
-                    int v = y + shape.OriginY - BurrowShape.k_EntranceFloorTop;
-                    int i = (shape.Height - 1 - y) * shape.Width + x;
-                    pixels[i] = Surface(u, v, stars);
-                }
-            }
+            Color32[] pixels = BurrowPainter.Pixels(shape, new BurrowPainter.Textures(floor, wall, face),
+                (u, v) => Surface(u, v, stars));
             return BurrowPainter.ToSprite(pixels, shape.Width, shape.Height);
         }
 

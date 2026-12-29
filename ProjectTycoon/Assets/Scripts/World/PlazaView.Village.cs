@@ -28,6 +28,10 @@ namespace ZooTycoon.World
         private Transform m_village;
         private readonly List<SpriteRenderer> m_greenery = new List<SpriteRenderer>();
         private readonly List<SpriteRenderer> m_ripples = new List<SpriteRenderer>();
+        private readonly List<NavRect> m_decks = new List<NavRect>();
+        private SpriteRenderer m_footRing;
+        private SpriteRenderer m_wake;
+        private float m_wakeAge;
         private Transform m_lakeside;
         private Transform m_homeDoor;
         private Transform m_jettySign;
@@ -86,6 +90,7 @@ namespace ZooTycoon.World
 
             m_greenery.Clear();
             m_ripples.Clear();
+            m_decks.Clear();
             m_village = new GameObject("Village").transform;
             m_village.SetParent(transform, false);
             float spring = layout.Stream.YMax;
@@ -199,6 +204,8 @@ namespace ZooTycoon.World
             Sprite deck = Resources.Load<Sprite>(fishing ? "Sprites/Landings/fishing_pier" : "Sprites/Landings/restaurant_pier");
             float center = side * (edge - 0.13f + deck.bounds.extents.x);
             Place(m_village, deck, center, y - 0.6f, k_BankOrder + 2, (side < 0) != fishing);
+            // 발이 닿는 널판만 뺀다. 위쪽 등과 아래쪽 말뚝 사이로 물가가 보인다.
+            m_decks.Add(new NavRect(center - deck.bounds.extents.x, y - 0.4f, center + deck.bounds.extents.x, y + 0.32f));
             Sprite ripple = Resources.Load<Sprite>("Sprites/Landings/ripple");
             // 앞줄 말뚝이 잠기는 위치는 각 잔교의 픽셀 그림을 따른다.
             void Wave(float offset)
@@ -308,8 +315,59 @@ namespace ZooTycoon.World
             }
         }
 
+        // 둑이 터진 뒤 실제로 물이 찬 곳만. 물굽이와 호수는 지형을 칠할 때와 같은 경계를 쓴다.
+        private bool InOpenWater()
+        {
+            var p = m_plaza.Wombat.Mover.Position;
+            if (p.Y < m_flowBottom || !m_plaza.Layout.InWater(p))
+            {
+                return false;
+            }
+            foreach (NavRect deck in m_decks)
+            {
+                if (deck.Contains(p, 0f))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // 발밑과 방금 디딘 자리에 고리 한 쌍을 재사용한다. 멈추면 뒤쪽 물결만 잦아든다.
+        private void ShowFootsteps()
+        {
+            const float seconds = 0.27f;
+            m_footRing.enabled = m_plaza.WombatPresent && InOpenWater();
+            if (!m_footRing.enabled)
+            {
+                m_wake.enabled = false;
+                return;
+            }
+
+            var p = m_plaza.Wombat.Mover.Position;
+            bool moving = m_plaza.Wombat.Moving;
+            float scale = moving ? 2.3f : 1.95f + 0.15f * Mathf.Sin(Time.time * 4f);
+            m_footRing.transform.localPosition = new Vector3(p.X, p.Y - 0.125f, 0f);
+            m_footRing.transform.localScale = Vector3.one * scale;
+            if (moving && !m_wake.enabled)
+            {
+                m_wake.enabled = true;
+                m_wakeAge = 0f;
+                m_wake.transform.localPosition = m_footRing.transform.localPosition;
+            }
+            if (m_wake.enabled)
+            {
+                m_wakeAge += Time.deltaTime;
+                float t = Mathf.Clamp01(m_wakeAge / seconds);
+                m_wake.transform.localScale = Vector3.one * (1.65f + 1.35f * t);
+                m_wake.color = new Color(1f, 1f, 1f, 0.8f * (1f - t));
+                m_wake.enabled = t < 1f;
+            }
+        }
+
         private void AnimateVillage()
         {
+            ShowFootsteps();
             for (int i = 0; i < m_ripples.Count; i++)
             {
                 float t = Mathf.Repeat(Time.time * 0.73f + 0.37f * i, 1f);

@@ -92,16 +92,18 @@ def rabbit(a, original, view):
 
 
 def penguin(a, original, view):
-    # 머리깃을 윗면에 얹고 기존 눈과 부리를 유지한다.
-    a[11:16] = a[9:14]
+    # 머리깃 세 줄만 옮기고, 뿌리 양옆을 원래 정수리 곡선에 잇는다.
+    a[11:14] = a[9:12].copy()
     a[:11] = 0
+    left = 23 if view == "side" else 24
+    rim = a[13, left:left+13]
+    rim[rim[:, 3] == 0] = original[13, left]
+    a[14:18] = original[14:18]
     if view == "front":
-        shine = original[14:17, 23:27]
-        mask = shine[:, :, :3].mean(2) > 200
-        a[14:17, 23:27][mask] = shine[mask]
         a[23:26, 22:39] = original[23:26, 22:39]
         a[25:30, 27:34] = original[25:30, 27:34]
     if view == "side":
+        a[14, 25] = original[15, 24]
         a[23:26, 32:39] = original[23:26, 32:39]
         a[23:29, 39:] = original[23:29, 39:]
     a[43:] = original[43:]
@@ -143,8 +145,10 @@ def fox(a, original, view):
 
 
 def hedgehog(a, original, view):
-    # 단추 코와 가시. 눈과 앞발은 원래 자리에서 떼어 붙인다.
+    # 원래 가시와 그늘 위에 귀·얼굴·배만 얹는다.
+    pose = original.copy()
     if view == "front":
+        a[28, [28, 32]] = original[28, [28, 32]]
         for x in (25, 35):
             a[25:27, x-1:x+2] = a[24, x]
             a[25:27, x] = original[25:27, x]
@@ -152,19 +156,32 @@ def hedgehog(a, original, view):
         paws = original[32:38, 24:37]
         mask = (paws[:, :, :3] != original[31, 30, :3]).any(2)
         a[32:38, 24:37][mask] = paws[mask]
-    if view == "side":
+        pose[17:31, 18:43] = a[17:31, 18:43]
+        pose[31:39, 19:42] = a[31:39, 19:42]
+        pose[39:42, 20:41] = a[39:42, 20:41]
+        pose[42:44, 24:38] = a[42:44, 24:38]
+    elif view == "side":
         a[25:27, 38] = original[25:27, 38]
         a[25:27, 39] = a[25:27, 40]
-        a[16:40, 12:18] = a[16:40, 10:16]
-        a[:, :12] = 0
         a[25:30, 42:46] = a[25:30, 43:47]
         a[:, 46:] = 0
+        # 옆 귀가 한 칸 아래여서 겹치는 옛 귀 선만 주변 가시색으로 메운다.
+        pose[16:22, 27:34] = original[16, 26]
+        pose[17, 29:33] = a[17, 29:33]
+        pose[18:22, 28:34] = a[18:22, 28:34]
+        pose[22, 28:31] = a[22, 28:31]
+        pose[20:22, 35:40] = a[20:22, 35:40]
+        pose[22:26, 32:] = a[22:26, 32:]
+        pose[26:36, 31:] = a[26:36, 31:]
+        pose[36:41, 29:] = a[36:41, 29:]
+        pose[41:44, 28:] = a[41:44, 28:]
     else:
-        a[:, 12:16] = a[:, 11:15]
-        a[:, 45:49] = a[:, 46:50]
-        a[:, :12] = a[:, 49:] = 0
-    a[44:] = original[44:]
-    return a
+        # 뒤에서는 원래 귀 테두리 안으로만 양쪽 귀의 따뜻한 색을 옮긴다.
+        for x, shift in ((19, 1), (38, -1)):
+            ear = pose[18:21, x:x+4]
+            inside = (ear == original[18, 20]).all(2)
+            ear[inside] = a[18:21, x+shift:x+shift+4][inside]
+    return pose
 
 
 def tanuki(a, original, view):

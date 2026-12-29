@@ -198,7 +198,11 @@ namespace ZooTycoon.World
             m_poopViews = new PoopViews(this, plaza, bus, m_poopPrefab, m_poopFrames, m_poopFrameRate, m_popupPrefab, tables, frames, p => transform.position + new Vector3(p.X, p.Y, 0f));
             Build();
 
-            m_wombat.Bind(plaza, transform, frames);
+            Sprite ripple = Resources.Load<Sprite>("Sprites/Landings/ripple");
+            m_footRing = Place(transform, ripple, 0f, 0f, k_WaterOrder + 2);
+            m_wake = Place(transform, ripple, 0f, 0f, k_WaterOrder + 2);
+            m_wake.enabled = m_footRing.enabled = false;
+            m_wombat.Bind(plaza, transform, frames, InOpenWater);
             m_subscriptions = new[]
             {
                 bus.Subscribe<Events.TargetChanged>(Bus_TargetChanged),

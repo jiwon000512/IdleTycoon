@@ -99,6 +99,7 @@ namespace ZooTycoon.World
         private float m_fidgetIn;
         private Sprite m_square;
         private float m_dustTimer;
+        private System.Func<bool> m_inWater;
         // 만세 칸 순서: 뜀 둘 → 든 채 서기(seconds까지). 한 칸 0.0625초
         private static readonly int[] k_CheerOrder = { 1, 1, 0 };
         private const float k_ActFrameSeconds = 0.0625f;
@@ -152,11 +153,12 @@ namespace ZooTycoon.World
         }
 
         // 설계 11: 광장. 든 빵 층은 쓰지 않는다
-        public void Bind(WombatArea area, Transform origin, FrameCache frames)
+        public void Bind(WombatArea area, Transform origin, FrameCache frames, System.Func<bool> inWater = null)
         {
             m_area = area;
             m_origin = origin;
             m_frames = frames;
+            m_inWater = inWater;
 
             foreach (SpriteRenderer layer in m_carry)
             {
@@ -205,7 +207,8 @@ namespace ZooTycoon.World
 
             bool present = m_area.WombatPresent;
             m_renderer.enabled = present;
-            m_shadow.enabled = present;
+            bool wading = present && m_inWater != null && m_inWater();
+            m_shadow.enabled = present && !wading;
             m_carry[0].transform.parent.gameObject.SetActive(present);
 
             if (!present)
@@ -220,9 +223,9 @@ namespace ZooTycoon.World
             transform.position = m_origin.position + new Vector3(p.X, p.Y, 0f);
             bool moving = m_area.Wombat.Moving;
             Facing facing = m_area.Wombat.Mover.Facing;
-            m_dustTimer = moving ? m_dustTimer - Time.deltaTime : 0f;
+            m_dustTimer = moving && !wading ? m_dustTimer - Time.deltaTime : 0f;
 
-            if (moving && m_dustTimer <= 0f)
+            if (moving && !wading && m_dustTimer <= 0f)
             {
                 m_dustTimer = k_DustGap;
                 m_square = m_square != null ? m_square : Fx.NewSquare();
