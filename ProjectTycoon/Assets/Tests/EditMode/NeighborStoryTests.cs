@@ -724,6 +724,329 @@ namespace ZooTycoon.Tests
             Assert.That(mall.Scene.Guest, Is.Null);
         }
 
+        [Test]
+        public void Saplings_LateMoveInGetsTreeAndBothVillagesRemember()
+        {
+            TestGame game = WithGifts(3);
+            SaveData saved = GameSave.Capture(game.State, game.Mall);
+            foreach (HomeSave home in saved.Village.Homes) home.HasSapling = true;
+            saved.Stars[BakeryArea.k_Id] = 5;
+            GameSave.Apply(saved, game.State, game.Mall, game.Tables);
+            var village = game.Mall.Village;
+            Assert.That(village.SaplingsShared, Is.True);
+            game.State.AddCoins(village.Config.Lots[3].Cost);
+            Assert.That(village.TryMoveIn(3, k_Moss), Is.True);
+            Assert.That(village.Second.Sites[0].Owner.HasSapling, Is.True);
+            village = Reload(game).Mall.Village;
+            Assert.That(village.Residents.All(r => r.HasSapling), Is.True);
+            Assert.That(village.SaplingsShared, Is.True);
+            Assert.That(village.ShareReady, Is.False);
+        }
+
+        [TestCase(-1.18f)]
+        [TestCase(-0.94f)]
+        [TestCase(0f)]
+        [TestCase(0.48f)]
+        public void Saplings_OnlyHandoffWithinReachOnBothSidesOfDoor(float x)
+        {
+            Mall mall = WithGifts(6).Mall;
+            mall.Start(VillageArea.k_Hill);
+            var player = mall.Wombat.Mover;
+            player.Place(new Vector2(-2.4f, -19.4f));
+            mall.Tick(0.04);
+            StoryScene scene = mall.Scene;
+            Assert.That(scene.Sharing, Is.False);
+            player.Place(new Vector2(x, scene.SharePoint.Y));
+            Until(mall, StoryBeat.Meet);
+            ReadyToTap(mall);
+            Assert.That(scene.Guest.Position.X, Is.InRange(-2.01f, 2.01f));
+            Assert.That(player.Facing, Is.EqualTo(Mover.FacingOf(scene.Guest.Position - player.Position)));
+            Resident first = scene.Guest.Resident;
+            player.Place(new Vector2(x < 0f ? 1f : -1.4f, -20f));
+            Assert.That(scene.TryTap(scene.Target), Is.False);
+            Assert.That(scene.TryAction(StoryAction.GiveSapling), Is.False);
+            mall.Tick(0.04);
+            Assert.That(first.HasSapling, Is.False);
+            Assert.That(scene.Sharing, Is.False);
+            ReachGifts(mall);
+            ReadyToTap(mall);
+            Assert.That(scene.Guest.Resident, Is.SameAs(first));
+            Assert.That(scene.TryAction(StoryAction.GiveSapling), Is.True);
+            Until(mall, StoryBeat.Receive);
+            mall.Start(VillageArea.k_Id);
+            mall.Start(VillageArea.k_Hill);
+            player.Place(new Vector2(x, scene.SharePoint.Y));
+            Until(mall, StoryBeat.Meet);
+            Until(mall, StoryBeat.Receive);
+            Assert.That(scene.Guest.Resident, Is.Not.SameAs(first));
+        }
+
+        [TestCase(-1.24f)]
+        [TestCase(-0.94f)]
+        public void Saplings_CrossingDuringMapAndAfterReceivingKeepsTheGroupInView(float x)
+        {
+            Mall mall = WithGifts(6).Mall;
+            mall.Start(VillageArea.k_Hill);
+            StoryScene scene = mall.Scene;
+            var player = mall.Wombat.Mover;
+            player.Place(new Vector2(0.48f, -20.2f));
+            Until(mall, StoryBeat.Map);
+            StoryActor moss = scene.Neighbor;
+            player.Place(new Vector2(x, -20.3f));
+            Until(mall, StoryBeat.Meet);
+            Assert.That(scene.Neighbor, Is.SameAs(moss));
+            ReadyToTap(mall);
+            Assert.That(scene.TryAction(StoryAction.GiveSapling), Is.True);
+            Until(mall, StoryBeat.Receive);
+            player.Place(new Vector2(0.5f, -20.2f));
+            mall.Tick(0.04);
+            float focus = player.Position.X + scene.GiftPan;
+            Assert.That(System.Math.Abs(scene.Guest.Position.X - focus), Is.LessThan(2f));
+            Until(mall, StoryBeat.ReturnHome);
+            Until(mall, StoryBeat.Meet);
+            Assert.That(scene.Neighbor, Is.SameAs(moss));
+            Until(mall, StoryBeat.Receive);
+        }
+
+        private static TestGame WithShade(bool open)
+        {
+            TestGame game = WithGifts(3);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Area = VillageArea.k_Id;
+            foreach (HomeSave h in save.Village.Homes) h.HasSapling = true;
+            if (!open)
+            {
+                int rows = game.Tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).Rows;
+                save.Areas.Single(a => a.Id == PlazaArea.k_Id).Cells.RemoveAll(c => c[1] >= rows - 1);
+                game = new TestGame(openPlaza: false);
+            }
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            return game;
+        }
+
+        private static void ReachShade(Mall mall)
+        {
+            mall.Start(VillageArea.k_Id);
+            mall.Wombat.Mover.Place(mall.Scene.Shade - new Vector2(0.92f, 0.4f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Cafe_ChairTravelsToPierAndSurvivesEverySave(bool reload)
+        {
+            TestGame game = WithShade(true);
+            var mall = game.Mall;
+            Assert.That(mall.Plaza.Layout.LakeOpen, Is.True);
+            ReachShade(mall);
+            Until(mall, StoryBeat.AskSeat);
+            ReadyToTap(mall);
+            Assert.That(mall.Scene.Guest.Line, Is.EqualTo("s_cafe_ask"));
+            Assert.That(mall.Scene.TryTap(mall.Scene.Target + Vector2.UnitY * 4f), Is.False);
+            Assert.That(mall.Scene.TryTap(mall.Scene.Target), Is.True);
+            Assert.That(mall.Scene.TryAction(StoryAction.PlaceChair), Is.False);
+            Assert.That(mall.Village.Cafe, Is.EqualTo(CafeStage.Shaded));
+            if (reload)
+            {
+                game = Reload(game);
+                mall = game.Mall;
+                ReachShade(mall);
+            }
+            Until(mall, StoryBeat.Rain);
+            Assert.That(mall.Scene.Guest.Position, Is.EqualTo(mall.Scene.Shade));
+            Assert.That(mall.Scene.TryAction(StoryAction.CarryChair), Is.True);
+            Assert.That(mall.Scene.Beat, Is.EqualTo(StoryBeat.Leaving));
+            Assert.That(mall.Village.Cafe, Is.EqualTo(CafeStage.Carrying));
+            if (reload) game = Reload(game);
+            mall = game.Mall;
+            mall.Start(PlazaArea.k_Id);
+            StoryScene scene = mall.Scene;
+            Assert.That(mall.Plaza.Layout.Nav.IsWalkable(scene.Awning), Is.True);
+            Assert.That(mall.Plaza.Layout.InWater(scene.Awning), Is.False);
+            mall.Wombat.Mover.Place(scene.Awning + Vector2.UnitX * 0.94f);
+            Until(mall, StoryBeat.Shelter);
+            ReadyToTap(mall);
+            Assert.That(scene.TryAction(StoryAction.CarryChair), Is.False);
+            Assert.That(scene.TryTap(scene.Target), Is.True);
+            Until(mall, StoryBeat.None);
+            Assert.That(mall.Village.Roster.Any(r => r.OnStage), Is.False);
+            mall = Reload(game).Mall;
+            Assert.That(mall.Village.Cafe, Is.EqualTo(CafeStage.Reserved));
+            ReachShade(mall);
+            mall.Tick(0.1);
+            Assert.That(mall.Scene.AtCafe, Is.False);
+            Assert.That(mall.Scene.CafePending, Is.False);
+        }
+
+        [Test]
+        public void Cafe_WalkingAwayAndClosedDamKeepTheChair()
+        {
+            TestGame game = WithShade(false);
+            var mall = game.Mall;
+            ReachShade(mall);
+            Until(mall, StoryBeat.AskSeat);
+            ReadyToTap(mall);
+            mall.Wombat.Mover.Place(mall.Village.First.Gate);
+            Assert.That(mall.Scene.TryAction(StoryAction.PlaceChair), Is.False);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Acorn.OnStage, Is.False);
+            ReachShade(mall);
+            Until(mall, StoryBeat.AskSeat);
+            ReadyToTap(mall);
+            Assert.That(mall.Scene.TryAction(StoryAction.PlaceChair), Is.True);
+            Until(mall, StoryBeat.Rain);
+            mall.Wombat.Mover.Place(new Vector2(0f, -7.9f));
+            Assert.That(mall.Scene.TryAction(StoryAction.CarryChair), Is.True);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Beat, Is.EqualTo(StoryBeat.Leaving));
+            Assert.That(mall.Scene.BlockingCafeAction, Is.False);
+            mall.Start(PlazaArea.k_Id);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.AtCafe, Is.False);
+            Assert.That(mall.Scene.Carrying, Is.True);
+            Assert.That(mall.Scene.CafePoint, Is.EqualTo(mall.Plaza.Dam.Position));
+        }
+
+        [Test]
+        public void Cafe_UnfinishedOrchardCannotSkipToReservation()
+        {
+            var game = WithGifts(3);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Village.Cafe = CafeStage.Reserved;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            ReachShade(game.Mall);
+            game.Mall.Tick(0.04);
+            Assert.That(game.Mall.Scene.CafePending, Is.False);
+            Assert.That(game.Mall.Village.Cafe, Is.EqualTo(CafeStage.Waiting));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Cafe_InvitationCanWaitForTheReservedChairOnBothMaps(bool stream)
+        {
+            TestGame game = WithShade(true);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Village.Cafe = CafeStage.Carrying;
+            save.Village.GuestCloudStory = StoryStage.Done;
+            save.Village.SupperBread = "b02";
+            save.Village.DewInvited = false;
+            save.Area = PlazaArea.k_Id;
+            var tables = TestTables.Load();
+            tables.Get<PlazaConfigTable>(PlazaConfigTable.k_Main).StreamVillage = stream;
+            game = new TestGame(tables);
+            Mall mall = game.Mall;
+            GameSave.Apply(save, game.State, mall, tables);
+            StoryScene scene = mall.Scene;
+            Until(mall, StoryBeat.Waiting);
+            Assert.That(scene.ShoreReady, Is.True);
+            Assert.That(mall.Plaza.Layout.InWater(scene.Awning), Is.False);
+            mall.Wombat.Mover.Place(scene.Awning - Vector2.UnitY * 0.84f);
+            Until(mall, StoryBeat.Shelter);
+            Assert.That(scene.BlockingCafeAction, Is.True);
+            ReadyToTap(mall);
+            Assert.That(scene.TryAction(StoryAction.KeepSeat), Is.True);
+            Until(mall, StoryBeat.Waiting);
+            Assert.That(mall.Village.Cafe, Is.EqualTo(CafeStage.Reserved));
+            Assert.That(mall.Stories.InvitationPending, Is.True);
+        }
+
+        private static TestGame WithGifts(int homes, bool secondSale = true)
+        {
+            TestGame game = SunlitVillage();
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Village.Homes = save.Village.Homes.Take(homes).ToList();
+            save.Village.BrookBranch = save.Village.PineBranch = BranchState.Grafted;
+            save.Village.BrookOrder = FruitOrder.Sold;
+            save.Village.PineOrder = secondSale ? FruitOrder.Sold : FruitOrder.Packed;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            return game;
+        }
+
+        private static void ReachGifts(Mall mall)
+        {
+            mall.Start(VillageArea.k_Hill);
+            mall.Wombat.Mover.Place(mall.Village.Second.Glasshouse - Vector2.UnitY * 0.96f);
+            Until(mall, StoryBeat.Map);
+            Until(mall, StoryBeat.Meet);
+        }
+
+        [TestCase(3)]
+        [TestCase(6)]
+        public void Saplings_PlayerLeadsMossContinuesAfterReloadAndWindowsStay(int homes)
+        {
+            TestGame game = WithGifts(homes);
+            Mall mall = game.Mall;
+            Assert.That(mall.Village.ShareReady, Is.True);
+            if (homes == 3) Assert.That(mall.Village.Find(k_Moss), Is.Null);
+            ReachGifts(mall);
+            ReadyToTap(mall);
+            for (int i = 0; i < 100; i++) mall.Tick(0.04);
+            StoryScene scene = mall.Scene;
+            Resident first = scene.Guest.Resident;
+            Assert.That(scene.Action, Is.EqualTo(StoryAction.GiveSapling));
+            Assert.That(scene.TryTap(scene.Target + Vector2.UnitX * 5f), Is.False);
+            Assert.That(scene.TryTap(scene.Target), Is.True);
+            Assert.That(scene.TryAction(StoryAction.GiveSapling), Is.False);
+            Assert.That(first.HasSapling, Is.False);
+            Until(mall, StoryBeat.Receive);
+            Assert.That(first.HasSapling, Is.True);
+            Assert.That(scene.Guest.Line, Is.Not.Null);
+            game = Reload(game);
+            mall = game.Mall;
+            scene = mall.Scene;
+            Assert.That(mall.Village.Find(first.Id).HasSapling, Is.True);
+            ReachGifts(mall);
+            Assert.That(scene.Guest.Resident.Id, Is.Not.EqualTo(first.Id));
+            Assert.That(scene.Guest.Resident.Id, Is.Not.EqualTo(k_Moss));
+            Assert.That(scene.Action, Is.EqualTo(StoryAction.None));
+            for (int i = 0; i < 1300 && !mall.Village.SaplingsShared; i++) mall.Tick(0.04);
+            Assert.That(mall.Village.SaplingsShared, Is.True);
+            Assert.That(mall.Village.Residents.All(r => r.HasSapling), Is.True);
+            Until(mall, StoryBeat.Thanks);
+            Assert.That(scene.Neighbor.Line, Is.EqualTo("s_gift_home"));
+            Until(mall, StoryBeat.None);
+            Assert.That(mall.Village.Roster.Any(r => r.OnStage), Is.False);
+            mall = Reload(game).Mall;
+            Assert.That(mall.Village.SaplingsShared, Is.True);
+            Assert.That(mall.Village.Residents.All(r => r.HasSapling), Is.True);
+            mall.Wombat.Mover.Place(mall.Village.Second.Glasshouse - Vector2.UnitY);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Sharing, Is.False);
+        }
+
+        [Test]
+        public void Saplings_WalkingAwayBeforeHandoffLeavesFirstGiftUntouched()
+        {
+            Mall mall = WithGifts(6).Mall;
+            ReachGifts(mall);
+            ReadyToTap(mall);
+            Resident first = mall.Scene.Guest.Resident;
+            Assert.That(mall.Scene.TryAction(StoryAction.GiveSapling), Is.True);
+            mall.Wombat.Mover.Place(mall.Village.Second.Bend);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Beat, Is.EqualTo(StoryBeat.None));
+            Assert.That(first.HasSapling, Is.False);
+            Assert.That(mall.Village.Roster.Any(r => r.OnStage), Is.False);
+            ReachGifts(mall);
+            Assert.That(mall.Scene.Guest.Resident, Is.SameAs(first));
+            mall.Start(VillageArea.k_Id);
+            Assert.That(mall.Village.Roster.Any(r => r.OnStage), Is.False);
+        }
+
+        [Test]
+        public void Saplings_SingleSaleCannotTriggerAndStraySaveFlagsAreIgnored()
+        {
+            TestGame game = WithGifts(6, false);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            foreach (HomeSave home in save.Village.Homes) home.HasSapling = true;
+            Mall mall = game.Mall;
+            GameSave.Apply(save, game.State, mall, game.Tables);
+            mall.Wombat.Mover.Place(mall.Village.Second.Glasshouse - Vector2.UnitY);
+            mall.Tick(0.04);
+            Assert.That(mall.Village.ShareReady, Is.False);
+            Assert.That(mall.Village.Residents.Any(r => r.HasSapling), Is.False);
+            Assert.That(mall.Scene.TryAction(StoryAction.GiveSapling), Is.False);
+        }
+
         private static TestGame SunlitVillage()
         {
             TestGame game = AfterService();

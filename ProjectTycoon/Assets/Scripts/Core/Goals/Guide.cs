@@ -12,10 +12,15 @@ namespace ZooTycoon.Core
         internal const string k_Story = "neighbor_story";
         private const string k_Orchard = "orchard";
 
+        private const string k_Cafe = "cafe";
+
+        public bool TryGuideCafe() => m_mall.Scene.CafePending && !m_mall.Scene.AtCafeArea
+            && TryStart(m_mall.Scene.Carrying ? PlazaArea.k_Id : VillageArea.k_Id, null, k_Cafe, null);
+
         public bool TryGuideOrchard()
         {
             Village village = m_mall.Village;
-            if (!village.Open || village.Orchard == OrchardStage.Closed || village.Orchard == OrchardStage.Sunlit)
+            if (!village.Open || village.Orchard == OrchardStage.Closed || village.Orchard == OrchardStage.Sunlit && !village.ShareReady)
                 return false;
             return village.Connected
                 ? TryStart(VillageArea.k_Hill, null, k_Orchard, null)
@@ -179,6 +184,7 @@ namespace ZooTycoon.Core
         private bool Plan()
         {
             WombatArea here = m_mall.Active;
+            if (m_kind == k_Cafe && m_mall.Scene.AtCafeArea) return false;
             if (m_kind == k_Orchard && here == m_mall.Village.Second) return false;
             if (ForStory && m_mall.Stories.Tracked is Resident resident && m_mall.Stories.Here(resident))
             {

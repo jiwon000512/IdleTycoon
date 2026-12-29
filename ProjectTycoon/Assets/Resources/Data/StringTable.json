@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 85,
+  "version": 87,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -88,7 +88,9 @@
     "version 82 (2026-12-29): 이슬의 마감과 주방의 대답(기획 v1.42)",
     "version 83 (2026-12-29): 3장 솔바람 산 돌담길과 이끼의 온실 대사(기획 v1.44)",
     "version 84 (2026-12-29): 두 마을의 가지 찾기와 접붙이기(기획 v1.45)",
-    "version 85 (2026-12-29): 두 마을 과일 가게의 첫 주문과 판매 대금(기획 v1.46)"
+    "version 85 (2026-12-29): 두 마을 과일 가게의 첫 주문과 판매 대금(기획 v1.46)",
+    "version 86 (2026-12-29): 온실에서 이끼와 묘목을 나누는 3장 마무리(기획 v1.47)",
+    "version 87 (2026-12-29): 도토리와 토끼의 첫 지정석(기획 v1.48)"
   ],
   "rows": [
     {
@@ -2008,7 +2010,28 @@
     {"id": "s_fruit_taste", "ko": "맛 보여 주기"},
     {"id": "s_fruit_give", "ko": "건네기"},
     {"id": "s_fruit_first", "ko": "다음에도 또 와!"},
-    {"id": "s_fruit_last", "ko": "묘목을 나눠 주자."},
+    {"id": "s_fruit_last", "ko": "온실에서 나눠 주자!"},
+    {"id": "s_gift_map", "ko": "온실 오는 길을 그렸어."},
+    {"id": "s_gift_first", "ko": "먼저 건네 줄래?"},
+    {"id": "s_gift_give", "ko": "묘목 건네기"},
+    {"id": "s_gift_call", "ko": "이번엔 내가 줄게!"},
+    {"id": "s_gift_cloud", "ko": "빵 굽는 동안 잘 볼게."},
+    {"id": "s_gift_pebble", "ko": "해가 잘 드는 창이 있어!"},
+    {"id": "s_gift_dew", "ko": "둘 다 한 나무에?"},
+    {"id": "s_gift_acorn", "ko": "참새도 좋아하겠다!"},
+    {"id": "s_gift_mist", "ko": "물을 꼭 챙겨 줄게."},
+    {"id": "s_gift_home", "ko": "이제 집마다 과수원이야!"},
+    {"id": "s_cafe_ask", "ko": "여기 앉아도 될까요?"},
+    {"id": "s_cafe_draw", "ko": "참새가 셋이나 왔어요."},
+    {"id": "s_cafe_rain", "ko": "비 온다! 나루로 가자."},
+    {"id": "s_cafe_dry", "ko": "여긴 비가 안 와."},
+    {"id": "s_cafe_mine", "ko": "내일도 여기 앉을래요."},
+    {"id": "s_cafe_shade", "ko": "사과나무 그늘"},
+    {"id": "s_cafe_place", "ko": "의자 놓기"},
+    {"id": "s_cafe_carry", "ko": "함께 옮기기"},
+    {"id": "s_cafe_pier", "ko": "나루로 가기"},
+    {"id": "s_cafe_dam", "ko": "마지막 둑 열기"},
+    {"id": "s_cafe_keep", "ko": "첫 자리 만들기"},
     {"id": "s_orchard_follow", "ko": "돌담을 따라와."},
     {"id": "s_orchard_tree", "ko": "나무 보기"},
     {"id": "s_orchard_mark", "ko": "여기에도 자국이 있어."},

@@ -31,6 +31,11 @@ namespace ZooTycoon.Core
                 Bird = at;
             }
             if (Beat != StoryBeat.None) return;
+            if (street == Hill && m_mall.Village.ShareReady && AtGathering)
+            {
+                GatherAtGlasshouse();
+                return;
+            }
             if (street.Branch == BranchState.Grafted && street.Order != FruitOrder.Sold && AtFruitTree(street))
             {
                 WelcomeBuyer(street);

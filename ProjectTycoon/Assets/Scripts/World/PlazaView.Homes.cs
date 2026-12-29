@@ -470,7 +470,9 @@ namespace ZooTycoon.World
                     home.Refresh();
                 }
 
-                bool selling = m_area.Branch == BranchState.Grafted;
+                bool shade = m_area == m_area.Village.First && m_area.Village.SaplingsShared
+                    && m_area.Village.Cafe < CafeStage.Carrying;
+                bool selling = m_area.Branch == BranchState.Grafted && !shade;
                 if (m_stand.gameObject.activeSelf != selling) m_stand.gameObject.SetActive(selling);
                 m_firstSale.enabled = m_area.Order == FruitOrder.Sold && !m_art.m_mall.Scene.AtStand;
                 m_treeKnot.enabled = m_area.Village.Orchard == OrchardStage.Sunlit
@@ -517,6 +519,7 @@ namespace ZooTycoon.World
             private Sprite m_curtain;
             private readonly MarkerView m_sign;
             private readonly SpriteRenderer m_lotSign;
+            private SpriteRenderer m_windowTree;
             private SpriteRenderer m_neighbor;
             private SpriteRenderer m_shadow;
             private SpriteRenderer m_gift;
@@ -600,12 +603,22 @@ namespace ZooTycoon.World
                 if (owner == null)
                 {
                     bool next = m_home.Index == m_home.Village.Count;
+                    if (m_windowTree != null) m_windowTree.enabled = false;
                     m_lotSign.color = next ? Color.white : new Color32(156, 145, 134, 195);
                     m_site.transform.localScale = next ? Vector3.one : Vector3.one * 0.75f;
                     return;
                 }
 
                 float outside = Mathf.Sign(m_home.Position.X);
+                if (m_windowTree == null && owner.HasSapling)
+                {
+                    // 문 옆 주민 얼굴 명패와 반대쪽 창에 놓는다.
+                    string pot = (m_home.Index % 3) switch { 0 => "a", 1 => "b", _ => "c" };
+                    bool hill = m_home.Area.Id == VillageArea.k_Hill;
+                    Sprite plant = Resources.Load<Sprite>("Sprites/Stories/orchard_window_" + pot);
+                    m_windowTree = m_art.Place(m_root, plant, -outside * (hill ? 0.63f : 0.72f), 0.18f, 3, hill);
+                }
+                if (m_windowTree != null) m_windowTree.enabled = owner.HasSapling;
                 if (m_level != owner.Level)
                 {
                     bool first = m_level < 0;

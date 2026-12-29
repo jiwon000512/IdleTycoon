@@ -6,7 +6,7 @@ namespace ZooTycoon.Core
     {
         private VillageArea Hill => m_mall.Village.Second;
         private OrchardStage Orchard => m_mall.Village.Orchard;
-        public bool InOrchard => Beat >= StoryBeat.Trail && Beat <= StoryBeat.Departure;
+        public bool InOrchard => Beat >= StoryBeat.Trail && Beat <= StoryBeat.Thanks;
         public Vector2 Knot(bool pine) => Hill.Stump + (pine ? new Vector2(0.225f, 0.525f) : new Vector2(-0.2f, 0.2625f));
         private Vector2 OrchardPoint => Beat == StoryBeat.Picking || Beat == StoryBeat.Carried
             ? ((VillageArea)m_mall.Active).FruitTree + Vector2.UnitY * 0.74f

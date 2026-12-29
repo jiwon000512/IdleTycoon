@@ -89,10 +89,22 @@ namespace ZooTycoon.UI
             }
 
             StoryScene scene = m_mall.Scene;
+            if (scene.BlockingCafeAction)
+            {
+                Note(scene.Acorn, scene.Action switch
+                {
+                    StoryAction.PlaceChair => "s_cafe_place",
+                    StoryAction.CarryChair => "s_cafe_carry",
+                    StoryAction.KeepSeat => "s_cafe_keep",
+                    _ => null
+                });
+                return;
+            }
             if (scene.InOrchard)
             {
                 string next = scene.Action switch
                 {
+                    StoryAction.GiveSapling => "s_gift_give",
                     StoryAction.AddApple => scene.Mixing ? "s_fruit_press" : "s_fruit_add_apple",
                     StoryAction.AddBerry => scene.Mixing ? "s_fruit_mix" : "s_fruit_add_berry",
                     StoryAction.Taste => "s_fruit_taste",
@@ -145,7 +157,13 @@ namespace ZooTycoon.UI
                 return;
             }
             Village village = m_mall.Village;
-            if (village.Open && village.Orchard != OrchardStage.Closed && village.Orchard != OrchardStage.Sunlit
+            if (scene.CafePending && m_stories.Tracked == null
+                && (m_mall.Active is VillageArea || m_mall.Active == m_mall.Plaza))
+            {
+                Note(scene.Acorn, !scene.Carrying ? "s_cafe_shade" : scene.ShoreReady ? "s_cafe_pier" : "s_cafe_dam");
+                return;
+            }
+            if (village.Open && village.Orchard != OrchardStage.Closed && (village.Orchard != OrchardStage.Sunlit || village.ShareReady)
                 && m_stories.Tracked == null && !m_stories.CanInviteDew && !m_stories.AtTable
                 && (m_mall.Active == m_mall.Restaurant && m_mall.Restaurant.Meal == MealMemory.Shared
                     || m_mall.Active == m_mall.Plaza && (m_mall.Wombat.Mover.Position
@@ -218,6 +236,16 @@ namespace ZooTycoon.UI
         private void View_NotePressed()
         {
             var scene = m_mall.Scene;
+            if (m_noteKey == "s_cafe_shade" || m_noteKey == "s_cafe_pier" || m_noteKey == "s_cafe_dam")
+            {
+                m_mall.Guide.TryGuideCafe();
+                return;
+            }
+            if (m_noteKey == "s_cafe_place" || m_noteKey == "s_cafe_carry" || m_noteKey == "s_cafe_keep")
+            {
+                if (scene.AtCafe) scene.TryAction(scene.Action);
+                return;
+            }
             if (m_noteKey == "loc_hill" || m_noteKey == "v_tunnel" || m_noteKey == "v_tunnel_hint")
             {
                 m_mall.Guide.TryGuideOrchard();
@@ -225,7 +253,7 @@ namespace ZooTycoon.UI
             }
             if (scene.InOrchard)
             {
-                if (scene.AtStand && m_noteKey != null && m_noteKey.StartsWith("s_fruit_")
+                if (m_noteKey == "s_gift_give" && scene.Sharing || scene.AtStand && m_noteKey != null && m_noteKey.StartsWith("s_fruit_")
                     || m_noteKey == "s_orchard_tree" || m_noteKey == "s_orchard_open"
                     || m_noteKey == "s_orchard_take" || m_noteKey == "s_orchard_graft") scene.TryAction(scene.Action);
                 return;

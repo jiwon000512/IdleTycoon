@@ -38,6 +38,8 @@ namespace ZooTycoon.Tests
         {
             foreach (string name in new[] { "orchard_wall", "orchard_tree", "orchard_glass",
                          "orchard_knot_creek", "orchard_knot_hill", "orchard_sapling",
+                         "cafe_chair", "cafe_badge", "cafe_shelter", "cafe_sketch", "cafe_rain", "cafe_splash",
+                         "orchard_gift", "orchard_window_a", "orchard_window_b", "orchard_window_c",
                          "orchard_basket", "orchard_juice", "orchard_strawberry", "orchard_stall",
                          "orchard_fruit_crown", "orchard_fruit_scion", "orchard_fruit", "orchard_fruit_leaf" })
             {

@@ -314,7 +314,8 @@ namespace ZooTycoon.World
             if (scene.Beat == StoryBeat.Sunlit || scene.Beat == StoryBeat.Grafting || scene.Beat == StoryBeat.Fruit)
                 bottom = Mathf.Max(bottom, m_storyMall.Village.Second.Glasshouse.Y - m_walker.Position.Y + 1.82f);
             Avoid(m_storyMall.Wombat.Mover.Position);
-            if (scene.AtStand && scene.Neighbor != null && scene.Neighbor != m_walker) Avoid(scene.Neighbor.Position);
+            if ((scene.AtStand || scene.Sharing || scene.AtCafe) && scene.Neighbor != null && scene.Neighbor != m_walker) Avoid(scene.Neighbor.Position);
+            if ((scene.Sharing || scene.AtCafe) && scene.Guest != null && scene.Guest != m_walker) Avoid(scene.Guest.Position);
             if (scene.Cloud != null && scene.Cloud != m_walker) Avoid(scene.Cloud.Position);
             if (scene.Dew != null && scene.Dew != m_walker) Avoid(scene.Dew.Position);
             for (int i = 0; i < scene.Guests.Count; i++)

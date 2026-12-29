@@ -72,6 +72,20 @@ namespace ZooTycoon.World
                 return;
             }
             Guide guide = m_mall?.Guide;
+            if (scene != null && scene.CafePending && scene.AtCafeArea && scene.Beat == StoryBeat.None
+                && !guide.Active && m_mall.Stories.Tracked == null)
+            {
+                var point = scene.CafePoint;
+                PointTo(m_origin(m_mall.Active) + new Vector3(point.X, point.Y, 0f), true);
+                return;
+            }
+            if (scene != null && scene.Beat == StoryBeat.None && m_mall.Village.ShareReady
+                && m_mall.Active == m_mall.Village.Second && !guide.Active)
+            {
+                var point = scene.SharePoint;
+                PointTo(m_origin(m_mall.Active) + new Vector3(point.X, point.Y, 0f), true);
+                return;
+            }
 
             // 둑에 닿으면 행동 단추가 안내를 이어받는다. 물 위에 선 웜뱃의 얼굴은 가리지 않는다.
             if (guide == null || !guide.Active || guide.Pointed == null || (guide.Arrived && guide.Pointed is DamInteractable))

@@ -293,6 +293,7 @@ namespace ZooTycoon.World
                 if (area is VillageArea street) Street(street);
                 else if (area == m_mall.Bakery) Bakery();
                 else if (area == m_mall.Plaza) Plaza();
+                if (m_mall.Village.SaplingsShared) Cafe(m_mall.Scene);
                 Resident tracked = m_stories.Tracked;
                 if (!m_mall.Scene.Helping && tracked != null && tracked != m_stories.Cloud && m_stories.Here(tracked) && !m_stories.NeedsShelf(tracked) && tracked.Story != StoryStage.Waiting
                     && (area != m_mall.Fishing || m_mall.Fishing.Phase == FishingPhase.Idle))
@@ -338,6 +339,89 @@ namespace ZooTycoon.World
                 Draw("Sprites/Stories/orchard_fruit_scion", held, 0.3f, 4100);
                 Draw("Sprites/Stories/orchard_fruit_leaf", held + new Point(0.14f, 0.14f), 0.14f, 4101);
             }
+        }
+
+        private void Cafe(StoryScene scene)
+        {
+            bool tree = m_mall.Active == m_mall.Village.First;
+            bool pier = m_mall.Active == m_mall.Plaza && scene.ShoreReady;
+            if (!tree && !pier) return;
+            var stage = m_mall.Village.Cafe;
+            const string k_Chair = "Sprites/Stories/cafe_chair";
+            const string k_Sketch = "Sprites/Stories/cafe_sketch";
+            if (tree && stage < CafeStage.Carrying)
+            {
+                Point treeTop = m_mall.Village.First.FruitTree + Point.UnitY * 1.36f;
+                for (int i = -1; i <= 1; i++)
+                {
+                    float flap = Mathf.Max(0f, Mathf.Sin(Time.time * 3f + i * 2.7f));
+                    Point at = treeTop + new Point(i * 0.37f, 0.13f * flap - Mathf.Abs(i) * 0.16f);
+                    Draw(k_Bird, at, 0.29f, 4020, 1f, i == 1);
+                }
+                if (stage == CafeStage.Shaded) Draw(k_Chair, scene.Shade + Point.UnitY * 0.6f, 1.23f, -1);
+                else if (scene.Beat == StoryBeat.AskSeat)
+                    Draw(k_Chair, scene.Shade + Point.UnitY * 0.59f, 1.15f, -1, 0.42f + Bob);
+            }
+            if (pier && stage >= CafeStage.Carrying)
+            {
+                Point seat = scene.Awning;
+                Draw("Sprites/Stories/cafe_shelter", seat + Point.UnitY * 0.98f, 1.64f, -2);
+                bool kept = stage == CafeStage.Reserved;
+                Draw(k_Chair, seat + Point.UnitY * 0.56f, 1.13f, -1, kept ? 1f : 0.35f + Bob);
+                if (kept)
+                {
+                    Draw("Sprites/Stories/cafe_badge", seat + new Point(0.63f, 1.18f), 0.39f, 4);
+                    Draw(k_Sketch, seat + new Point(-0.64f, 1.12f), 0.37f, 4);
+                }
+            }
+            if (!scene.AtCafe) return;
+            if (scene.Beat == StoryBeat.Leaving || scene.Beat == StoryBeat.Shelter)
+            {
+                Point hands = scene.Neighbor.Position + new Point(-0.41f, 0.33f + Bob);
+                Draw(k_Chair, hands, 0.74f, 4098);
+            }
+            if (scene.Guest != null && scene.Beat != StoryBeat.Keepsake)
+            {
+                Point book = scene.Guest.Position + new Point(0.16f, scene.Guest.Lift + 0.21f + Bob * 0.38f);
+                Draw(k_Sketch, book, 0.34f, 4103);
+            }
+            if (!scene.Raining) return;
+            Point center = m_mall.Wombat.Mover.Position;
+            for (int i = 0; i < 36; i++)
+            {
+                float t = Mathf.Repeat(Time.time * 1.34f + i * 0.38197f, 1f);
+                float x = Mathf.Repeat(i * 2.21f, 6f) - 3f;
+                Point drop = center + new Point(x - t * 0.87f, 6.2f - t * 11f);
+                if (pier && Mathf.Abs(drop.X - scene.Awning.X) < 0.94f
+                    && Mathf.Abs(drop.Y - scene.Awning.Y - 0.77f) < 0.94f) continue;
+                Draw("Sprites/Stories/cafe_rain", drop, 0.23f, 4107, 0.62f);
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                float t = Mathf.Repeat(Time.time * 1.95f + i * 0.38f, 1f);
+                Point at = (pier ? scene.Awning : scene.Shade) + new Point(i * 0.65f - 2.45f, -0.23f - i % 3 * 0.47f);
+                Draw("Sprites/Stories/cafe_splash", at, 0.08f + 0.11f * t, 4106, 1f - t);
+            }
+        }
+
+        private void ShowGifts(StoryScene scene)
+        {
+            if (scene.Beat == StoryBeat.Map)
+            {
+                Point paper = scene.Neighbor.Position + new Point(scene.Neighbor.Facing == Facing.Left ? -0.33f : 0.33f, 0.37f + Bob);
+                Draw(k_Note, paper, 0.46f, 4100);
+                Draw("Sprites/Stories/orchard_glass", paper + Point.UnitY * 0.02f, 0.17f, 4101);
+                return;
+            }
+            if (scene.Guest == null) return;
+            Point gift = scene.HoldingGift ? scene.GiftTo : scene.GiftFrom;
+            if (scene.Beat == StoryBeat.Present)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, (float)(scene.Elapsed / m_mall.Village.Config.ReplyDelay));
+                gift = Point.Lerp(scene.GiftFrom, scene.GiftTo, t) + Point.UnitY * (Mathf.Sin(t * Mathf.PI) * 0.14f);
+            }
+            else if (scene.Beat == StoryBeat.Meet) gift.Y += Bob;
+            Draw("Sprites/Stories/orchard_gift", gift, 0.65f, 4102);
         }
 
         private void FruitShop(VillageArea street)
@@ -399,6 +483,9 @@ namespace ZooTycoon.World
         {
             if (street.Village.Orchard == OrchardStage.Sunlit) Branches(street);
             if (street.Branch == BranchState.Grafted) FruitShop(street);
+            if (m_mall.Scene.Sharing) ShowGifts(m_mall.Scene);
+            else if (street == m_mall.Village.Second && street.Village.ShareReady)
+                Draw("Sprites/Stories/orchard_gift", m_mall.Scene.SharePoint + Point.UnitY * (0.07f + Bob), 0.65f, 4100);
             float beat = Time.time % 7f;
             Resident dew = m_mall.Village.Find(k_Dew);
             bool blink = dew?.Story == StoryStage.Done && !dew.IsWorking && !dew.IsShopping

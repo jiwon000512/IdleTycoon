@@ -74,6 +74,7 @@ namespace ZooTycoon.Core
         public BranchState PineBranch;
         public FruitOrder BrookOrder;
         public FruitOrder PineOrder;
+        public CafeStage Cafe;
         public List<ClosingGuestSave> ClosingGuests;
         public string TrackedStory;
         public string SupperBread;
@@ -89,6 +90,7 @@ namespace ZooTycoon.Core
         public int Skill;
         public int Level;
         public bool WishGranted;
+        public bool HasSapling;
         public StoryStage Story;
         public Dictionary<string, int> Furniture;
     }

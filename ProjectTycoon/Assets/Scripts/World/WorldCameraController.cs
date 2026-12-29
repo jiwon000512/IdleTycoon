@@ -146,8 +146,8 @@ namespace ZooTycoon.World
 #endif
             float goal = spot ? m_size / m_spotZoomNow : m_wide ? wideSize : m_size;
             // 좁은 밭에서 얼굴과 대사를 담을 너비를 남긴다. 추적 대상은 계속 주인공이다.
-            bool neighbors = Story != null && (Story.Helping || Story.AtSupper || Story.InOrchard);
-            if (neighbors) goal = Mathf.Max(goal, (Story.InOrchard ? 2.52f : 2.15f) / m_camera.aspect);
+            bool neighbors = Story != null && (Story.Helping || Story.AtSupper || Story.InOrchard || Story.AtCafe);
+            if (neighbors) goal = Mathf.Max(goal, (Story.InOrchard || Story.AtCafe ? 2.52f : 2.15f) / m_camera.aspect);
             m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, goal, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
                 Time.unscaledDeltaTime);
 
@@ -178,6 +178,8 @@ namespace ZooTycoon.World
         // 따라가는 것을 버튼 줄이 덮지 않는 폭의 가운데에 둔다(카메라를 버튼 줄 반 폭만큼 오른쪽으로)
         private Vector2 Frame(Vector2 at)
         {
+            // 마을 중앙 고정보다 온실 앞 세 사람을 우선한다.
+            if (m_spotLeft <= 0f && Story?.Sharing == true) return at + Vector2.right * Story.GiftPan;
             Vector2 frame = at + new Vector2(m_camera.orthographicSize * m_camera.aspect * m_rightInset, 0f);
             return m_framing != null && m_spotLeft <= 0f ? m_framing(frame) : frame;
         }

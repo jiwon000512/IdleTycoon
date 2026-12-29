@@ -23,6 +23,7 @@ namespace ZooTycoon.Core
         public string WishSprite { get; }
         public double WishCost { get; }
         public bool WishGranted { get; internal set; }
+        public bool HasSapling { get; internal set; }
         public StoryStage Story { get; internal set; }
         public int Level { get; internal set; }
         public int Bonus => Level * m_village.Config.SkillStep;
@@ -80,6 +81,18 @@ namespace ZooTycoon.Core
             Second.Branch = RestoreBranch(data?.PineBranch ?? BranchState.Waiting);
             First.Order = RestoreOrder(First, data?.BrookOrder ?? FruitOrder.Waiting);
             Second.Order = RestoreOrder(Second, data?.PineOrder ?? FruitOrder.Waiting);
+            Cafe = CafeStage.Waiting;
+            SaplingsShared = false;
+            if (!ShareReady)
+            {
+                foreach (Resident resident in m_residents) resident.HasSapling = false;
+                return;
+            }
+            SaplingsShared = NextRecipient == null;
+            if (SaplingsShared && data != null && data.Cafe >= CafeStage.Waiting && data.Cafe <= CafeStage.Reserved)
+                Cafe = data.Cafe;
+            Resident moss = Find(NeighborStories.k_Moss);
+            if (moss != null) moss.HasSapling = SaplingsShared;
         }
 
         private FruitOrder RestoreOrder(VillageArea street, FruitOrder order)
@@ -101,6 +114,22 @@ namespace ZooTycoon.Core
         private BranchState RestoreBranch(BranchState state) =>
             Orchard == OrchardStage.Sunlit && (state == BranchState.Carried || state == BranchState.Grafted)
                 ? state : BranchState.Waiting;
+
+        public CafeStage Cafe { get; internal set; }
+        public bool SaplingsShared { get; private set; }
+        public bool ShareReady => Connected && !SaplingsShared
+            && First.Order == FruitOrder.Sold && Second.Order == FruitOrder.Sold;
+        internal Resident NextRecipient => m_residents.Find(r => !r.HasSapling && r.Id != NeighborStories.k_Moss);
+        internal bool FirstGift => !m_residents.Exists(r => r.HasSapling);
+
+        internal void GiveSapling(Resident resident)
+        {
+            resident.HasSapling = true;
+            if (NextRecipient != null) return;
+            SaplingsShared = true;
+            Resident moss = Find(NeighborStories.k_Moss);
+            if (moss != null) moss.HasSapling = true;
+        }
 
         public int DecorCount => Math.Min(Config.DecorLimit, m_mall.Plaza.Decor.Count);
         public IReadOnlyList<Resident> Residents => m_residents;
@@ -174,6 +203,7 @@ namespace ZooTycoon.Core
                 return false;
             }
 
+            resident.HasSapling = SaplingsShared;
             m_residents.Add(resident);
             m_mall.Stories.MovedIn(resident);
             m_mall.Guide.Stop();
@@ -236,6 +266,7 @@ namespace ZooTycoon.Core
             {
                 resident.Level = 0;
                 resident.WishGranted = false;
+                resident.HasSapling = false;
                 resident.Story = StoryStage.First;
                 resident.Furniture.Clear();
                 resident.IsShopping = false;
@@ -250,6 +281,7 @@ namespace ZooTycoon.Core
                     {
                         resident.Level = Math.Clamp(home.Level, 0, Config.Improvements.Count);
                         resident.WishGranted = home.WishGranted;
+                        resident.HasSapling = home.HasSapling;
                         resident.Story = NeighborStories.RestoredStage(resident.Id, home.Story);
                         foreach (FurnitureData piece in Config.Furniture)
                         {

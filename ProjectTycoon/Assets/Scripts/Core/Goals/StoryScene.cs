@@ -25,10 +25,11 @@ namespace ZooTycoon.Core
         }
 
         internal void Step(double dt) => Mover.Advance(WalkSpeed * dt);
+        internal void Sit(bool seated) => Lift = seated ? 0.22f : 0f;
     }
 
-    public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Request, Response, Gathering, Bench, Bag, Bite, Cheers, Trail, Knots, Branch, Roof, Sunlit, Homeward, Picking, Carried, Grafting, Fruit, Arrival, Ordering, Handover, Departure, Guest, Sign, Chair, Knock, Reply, Join, Shared }
-    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat, BrookKnot, PineKnot, OpenRoof, TakeBranch, GraftBrook, GraftPine, AddApple, AddBerry, Taste, GiveFruit }
+    public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Request, Response, Gathering, Bench, Bag, Bite, Cheers, Trail, Knots, Branch, Roof, Sunlit, Homeward, Picking, Carried, Grafting, Fruit, Arrival, Ordering, Handover, Departure, Map, Meet, Present, Receive, ReturnHome, Thanks, AskSeat, Sketch, Rain, Leaving, Shelter, Keepsake, Guest, Sign, Chair, Knock, Reply, Join, Shared }
+    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat, BrookKnot, PineKnot, OpenRoof, TakeBranch, GraftBrook, GraftPine, AddApple, AddBerry, Taste, GiveFruit, GiveSapling, PlaceChair, CarryChair, KeepSeat }
 
     // 화면에 잠깐 있는 동선과 대사만 맡는다. 초대와 식사의 기억은 기존 저장에 남긴다.
     public sealed partial class StoryScene
@@ -72,6 +73,8 @@ namespace ZooTycoon.Core
             get
             {
                 if (m_editing) return StoryAction.None;
+                if (AtCafe) return SeatAction();
+                if (Sharing) return GiftAction();
                 if (AtStand) return StandAction();
                 if (InOrchard) return OrchardAction();
                 if (Helping || AtSupper) return NeighborAction();
@@ -92,7 +95,9 @@ namespace ZooTycoon.Core
 
         public bool RightStamp => Player.X > Stories.Point(Stories.Cloud).X;
         public Vector2 Stamp(bool right) => Stories.Point(Stories.Cloud) + new Vector2(right ? 0.62f : -0.62f, 0.43f);
-        public Vector2 Target => AtStand ? OrderPoint
+        public Vector2 Target => AtCafe ? ChairPoint
+            : Sharing ? GiftTarget
+            : AtStand ? OrderPoint
             : InOrchard ? OrchardPoint
             : Helping ? RequestPoint
             : AtSupper || Action == StoryAction.Gather ? SupperPoint
@@ -120,6 +125,7 @@ namespace ZooTycoon.Core
         public void Clear()
         {
             if (Dining) Shop.EndMeal();
+            if (Guest?.Resident != null) Guest.Resident.OnStage = false;
             ClearNeighbors();
             Dragged = null;
             Bird = null;
@@ -155,6 +161,7 @@ namespace ZooTycoon.Core
             if (m_editing) return;
             if (Dining && !Shop.Closing) Clear();
             if (Beat == StoryBeat.None || Beat == StoryBeat.Waiting) MeetNeighbor();
+            if (Beat == StoryBeat.None || Beat == StoryBeat.Waiting) MeetArtist();
             if (Beat == StoryBeat.None && Stories.InvitationPending && m_mall.Active == m_mall.Plaza)
             {
                 Vector2 door = m_mall.Plaza.BakeryDoor.Floor;
@@ -180,6 +187,8 @@ namespace ZooTycoon.Core
             else if (Outside) TickInvitation();
             else if (Helping) TickRequest(dt);
             else if (AtSupper) TickSupper(dt);
+            else if (AtCafe) TickCafe(dt);
+            else if (Sharing) TickSharing(dt);
             else if (AtStand) TickStand(dt);
             else if (InOrchard) TickOrchard(dt);
             else TickMeal();
@@ -188,6 +197,10 @@ namespace ZooTycoon.Core
         public bool TryTap(Vector2 point)
         {
             if (Action == StoryAction.None) return false;
+            if (AtCafe) return (Vector2.Distance(point, ChairPoint) < 0.72f
+                || Beat == StoryBeat.AskSeat && Vector2.Distance(point, Brook.FruitTree + Vector2.UnitY * 0.83f) < 0.97f)
+                && TryAction(Action);
+            if (Sharing) return TapGift(point);
             if (AtStand) return TapStand(point);
             if (InOrchard) return TapOrchard(point);
             if (ChoosingLight && Vector2.Distance(point, Reflection) < 0.51f)
@@ -215,6 +228,10 @@ namespace ZooTycoon.Core
             if (expected == StoryAction.None || expected != Action) return false;
             switch (expected)
             {
+                case StoryAction.PlaceChair:
+                case StoryAction.CarryChair:
+                case StoryAction.KeepSeat: return PlaceSeat(expected);
+                case StoryAction.GiveSapling: StartGift(); return true;
                 case StoryAction.AddApple:
                 case StoryAction.AddBerry:
                 case StoryAction.Taste:
