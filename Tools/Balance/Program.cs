@@ -135,6 +135,16 @@ namespace Balance
             string file = Path.Combine(outDir, "rates.json");
             JObject all = File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : new JObject();
 
+            if (cmd == "chapter")
+            {
+                int first = args.Length > 2 ? int.Parse(args[2]) : 1;
+                int count = args.Length > 3 ? int.Parse(args[3]) : 5;
+                all[cmd] = JToken.FromObject(ChapterBot.Run(first, count));
+                File.WriteAllText(file, all.ToString(Formatting.Indented));
+                Console.WriteLine(file);
+                return;
+            }
+
             // questGifts [출력 폴더] [일수] [씨앗 첫 번호] [씨앗 수]는 실제 보상으로 시설 뒤 입주·집·낚싯대·소원까지 결제한다.
             // quest<이름> [출력 폴더] [시안 JSON]: 진짜 퀘스트 사슬 · 오늘의 일을 따라가는 한 주(씨앗 1~5). 시안이 없으면 보상 0(바탕선).
             // 이름에 save가 있으면 저축 손(걸음 값을 남기며 벌기), 아니면 보통 플레이를 하며 알약을 따르는 손
