@@ -488,6 +488,238 @@ namespace ZooTycoon.Tests
             Assert.That(Reload(again).Mall.Restaurant.Visitors.Any(v => v.Dish != null), Is.False);
         }
 
+        [Test]
+        public void Orchard_OnlyOldOpenShopsSkipTheMealAndStillNeedTheTunnel()
+        {
+            TestGame game = AfterService();
+            Assert.That(Reload(game).Mall.Village.Second.HasOrchard, Is.False);
+            SaveData old = GameSave.Capture(game.State, game.Mall);
+            old.Village.Orchard = null;
+            old.Village.Homes = old.Village.Homes.Take(VillageArea.k_Lots).ToList();
+            old.Village.Connected = false;
+            old.Coins = game.Mall.Village.Config.TunnelCost;
+            GameSave.Apply(old, game.State, game.Mall, game.Tables);
+            game = Reload(game);
+            Village village = game.Mall.Village;
+            Assert.That(village.Second.HasOrchard, Is.False);
+            Assert.That(village.Orchard, Is.EqualTo(OrchardStage.Trail));
+            Assert.That(game.Mall.Guide.TryGuideOrchard(), Is.True);
+            game.Mall.Start(VillageArea.k_Id);
+            game.Mall.Wombat.Mover.Place(village.First.Tunnel - Vector2.UnitY * 0.4f);
+            game.Mall.Tick(0.04);
+            Assert.That(game.Mall.Active.Target, Is.SameAs(village.First.Sites.Single(s => s.Index == HomeInteractable.k_Tunnel)));
+            Assert.That(game.Mall.Active.TargetAction, Is.Not.Null);
+            Assert.That(village.TryConnect(), Is.True);
+            Assert.That(game.Mall.Guide.TryGuideOrchard(), Is.True);
+            game.Mall.Start(VillageArea.k_Hill);
+            Assert.That(game.Mall.Guide.Active, Is.False);
+            game.Mall.Start(VillageArea.k_Id);
+            Assert.That(game.Mall.Guide.Pointed, Is.Null);
+            Assert.That(village.Second.HasOrchard, Is.True);
+            Assert.That(village.First.HasOrchard, Is.False);
+            Assert.That(game.Mall.Restaurant.Meal, Is.EqualTo(MealMemory.None));
+            Assert.That(Reload(game).Mall.Village.Second.HasOrchard, Is.True);
+            TestGame unopened = Village(false);
+            old = GameSave.Capture(unopened.State, unopened.Mall);
+            old.Village.Orchard = null;
+            GameSave.Apply(old, unopened.State, unopened.Mall, unopened.Tables);
+            Assert.That(unopened.Mall.Village.Second.HasOrchard, Is.False);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Orchard_PathOpensOnSharedMealAndPassesBothSides(bool wide)
+        {
+            TestGame game = new TestGame(wide: wide);
+            SaveData save = GameSave.Capture(game.State, game.Mall);
+            save.Village.Homes = game.Mall.Village.Roster.Take(3).Select(r => new HomeSave { ResidentId = r.Id }).ToList();
+            save.Village.Connected = true;
+            save.Areas.Single(a => a.Id == RestaurantArea.k_Id).Open = true;
+            save.Areas.Single(a => a.Id == RestaurantArea.k_Id).Restored = true;
+            save.Village.DewMeal = MealMemory.Answered;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            VillageArea hill = game.Mall.Village.Second;
+            Assert.That(hill.Nav.IsWalkable(hill.Stump), Is.False);
+            Assert.That(hill.HasOrchard, Is.False);
+            var shortLane = hill.Ground;
+            save.Village.DewMeal = MealMemory.Shared;
+            GameSave.Apply(save, game.State, game.Mall, game.Tables);
+            Assert.That(hill.Ground.Height, Is.GreaterThan(shortLane.Height));
+            Assert.That(hill.Nav.IsWalkable(hill.Stump), Is.False);
+            Assert.That(hill.Nav.IsWalkable(hill.Glasshouse), Is.False);
+            foreach (Vector2 stone in hill.StoneWall) Assert.That(hill.Nav.IsWalkable(stone), Is.False);
+            Assert.That(hill.Nav.FindPath(hill.Gate, hill.Bend), Is.Not.Empty);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Vector2 beside = hill.Stump + Vector2.UnitX * side * 1.1f;
+                Vector2 around = hill.Glasshouse + Vector2.UnitX * side * 1.95f;
+                Assert.That(hill.Nav.FindPath(hill.Bend, beside), Is.Not.Empty);
+                Assert.That(hill.Nav.FindPath(beside, around), Is.Not.Empty);
+                Assert.That(hill.Nav.FindPath(around, hill.Glasshouse - Vector2.UnitY), Is.Not.Empty);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Orchard_KnotsInEitherOrderPersistThroughWalkAwayAndReload(bool pine)
+        {
+            TestGame game = AfterService();
+            Mall mall = game.Mall;
+            SaveData save = GameSave.Capture(game.State, mall);
+            save.Village.DewMeal = MealMemory.Shared;
+            save.Village.Homes = save.Village.Homes.Where(h => h.ResidentId != k_Moss).ToList();
+            save.Area = VillageArea.k_Hill;
+            GameSave.Apply(save, game.State, mall, game.Tables);
+            VillageArea hill = mall.Village.Second;
+            mall.Wombat.Mover.Place(hill.Bend + Vector2.UnitY);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Beat, Is.EqualTo(StoryBeat.Trail));
+            Assert.That(mall.Scene.Neighbor.Moving, Is.True);
+            Assert.That(mall.Scene.TryAction(StoryAction.OpenRoof), Is.False);
+            for (int i = 0; i < 100; i++) mall.Tick(0.04);
+            Assert.That(mall.Scene.Neighbor.Position.Y, Is.GreaterThan(hill.Stump.Y));
+            mall.Wombat.Mover.Place(hill.Stump - Vector2.UnitY);
+            Until(mall, StoryBeat.Knots);
+            Assert.That(mall.Scene.TryTap(mall.Scene.Knot(pine)), Is.True);
+            Assert.That(mall.Scene.TryTap(mall.Scene.Knot(!pine)), Is.False);
+            mall.Tick(mall.Village.Config.KnockGap);
+            Assert.That(mall.Scene.TryTap(mall.Scene.Knot(pine)), Is.False);
+            mall.Wombat.Mover.Place(hill.Gate);
+            mall.Tick(0.04);
+            Assert.That(mall.Stories.Moss.OnStage, Is.False);
+            game = Reload(game);
+            mall = game.Mall;
+            hill = mall.Village.Second;
+            Assert.That(mall.Village.Orchard, Is.EqualTo(pine ? OrchardStage.PineKnot : OrchardStage.BrookKnot));
+            mall.Wombat.Mover.Place(hill.Stump - Vector2.UnitY);
+            Until(mall, StoryBeat.Knots);
+            Assert.That(mall.Scene.TryAction(mall.Scene.Action), Is.True);
+            Assert.That(mall.Scene.Beat, Is.EqualTo(StoryBeat.Branch));
+            game = Reload(game);
+            mall = game.Mall;
+            hill = mall.Village.Second;
+            mall.Wombat.Mover.Place(hill.Glasshouse + Vector2.UnitY * (pine ? 1.8f : -1f));
+            Until(mall, StoryBeat.Roof);
+            for (int i = 0; i < 300 && mall.Scene.Neighbor.Moving; i++) mall.Tick(0.04d);
+            Assert.That(mall.Scene.Action, Is.EqualTo(StoryAction.OpenRoof));
+            Assert.That(mall.Scene.TryTap(hill.Stump), Is.False);
+            Assert.That(mall.Scene.TryTap(mall.Scene.Target), Is.True);
+            Assert.That(mall.Scene.TryAction(StoryAction.OpenRoof), Is.False);
+            mall.Start(VillageArea.k_Id);
+            Assert.That(mall.Stories.Moss.OnStage, Is.False);
+            Assert.That(mall.Village.Find(k_Moss), Is.Null);
+            Assert.That(Reload(game).Mall.Village.Orchard, Is.EqualTo(OrchardStage.Sunlit));
+        }
+
+        private static TestGame SunlitVillage()
+        {
+            TestGame game = AfterService();
+            SaveData saved = GameSave.Capture(game.State, game.Mall);
+            saved.Village.Orchard = OrchardStage.Sunlit;
+            saved.Area = VillageArea.k_Hill;
+            GameSave.Apply(saved, game.State, game.Mall, game.Tables);
+            return game;
+        }
+
+        private static void Collect(Mall mall, VillageArea town)
+        {
+            mall.Start(town.Id);
+            mall.Wombat.Mover.Place(town.FruitTree - Vector2.UnitX * System.Math.Sign(town.FruitTree.X) * 1.25f);
+            Until(mall, StoryBeat.Picking);
+            Assert.That(Vector2.Distance(mall.Scene.Neighbor.Position, mall.Wombat.Mover.Position), Is.GreaterThan(0.9f));
+            Assert.That(mall.Scene.TryTap(mall.Scene.Target), Is.True);
+            Assert.That(mall.Scene.TryAction(StoryAction.TakeBranch), Is.False);
+            Assert.That(town.Branch, Is.EqualTo(BranchState.Carried));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Orchard_BothBranchOrdersDragCancelReloadAndKeepBothFruit(bool pine)
+        {
+            TestGame game = SunlitVillage();
+            Mall mall = game.Mall;
+            Collect(mall, pine ? mall.Village.Second : mall.Village.First);
+            Collect(mall, pine ? mall.Village.First : mall.Village.Second);
+            mall.Start(VillageArea.k_Hill);
+            mall.Wombat.Mover.Place(mall.Village.Second.Glasshouse - Vector2.UnitY);
+            Until(mall, StoryBeat.Grafting);
+            var scene = mall.Scene;
+            VillageArea first = pine ? mall.Village.Second : mall.Village.First;
+            Assert.That(scene.GrabBranch(scene.Sapling), Is.False);
+            Assert.That(scene.GrabBranch(scene.Twig(first)), Is.True);
+            Assert.That(scene.GrabBranch(scene.Twig(first)), Is.False);
+            Assert.That(scene.TryAction(StoryAction.GraftPine), Is.False);
+            scene.MoveBranch(scene.Sapling);
+            Assert.That(scene.DropBranch(null), Is.False);
+            Assert.That(scene.GrabBranch(scene.Twig(first)), Is.True);
+            Assert.That(scene.DropBranch(scene.Twig(first)), Is.False);
+            Assert.That(scene.GrabBranch(scene.Twig(first)), Is.True);
+            game = Reload(game);
+            mall = game.Mall;
+            scene = mall.Scene;
+            Assert.That(scene.Dragged, Is.Null);
+            mall.Wombat.Mover.Place(mall.Village.Second.Glasshouse - Vector2.UnitY);
+            Until(mall, StoryBeat.Grafting);
+            first = pine ? mall.Village.Second : mall.Village.First;
+            Assert.That(scene.GrabBranch(scene.Twig(first)), Is.True);
+            Assert.That(scene.DropBranch(scene.Sapling), Is.True);
+            Assert.That(scene.DropBranch(scene.Sapling), Is.False);
+            Assert.That(first.Branch, Is.EqualTo(BranchState.Grafted));
+            Assert.That(scene.Neighbor.Line, Is.EqualTo("s_orchard_one"));
+            Until(mall, StoryBeat.Grafting);
+            Assert.That(scene.GrabBranch(scene.Twig(first)), Is.False);
+            Assert.That(scene.TryAction(scene.Action), Is.True);
+            Assert.That(scene.Neighbor.Line, Is.EqualTo("s_orchard_two"));
+            mall = Reload(game).Mall;
+            Assert.That(mall.Village.First.Branch, Is.EqualTo(BranchState.Grafted));
+            Assert.That(mall.Village.Second.Branch, Is.EqualTo(BranchState.Grafted));
+            mall.Wombat.Mover.Place(mall.Village.Second.FruitTree - Vector2.UnitY);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Action, Is.EqualTo(StoryAction.None));
+            Assert.That(mall.Scene.Bird, Is.Null);
+        }
+
+        [Test]
+        public void Orchard_BirdWaitsAndSingleGraftSurvivesChangingTowns()
+        {
+            TestGame game = SunlitVillage();
+            Mall mall = game.Mall;
+            VillageArea hill = mall.Village.Second;
+            for (int i = 0; i < 100; i++) mall.Tick(0.04);
+            Vector2 bird = mall.Scene.Bird.Value;
+            Assert.That(bird.Y, Is.GreaterThan(hill.FruitTree.Y));
+            mall.Tick(0.1);
+            Assert.That(mall.Scene.Bird.Value, Is.EqualTo(bird));
+            mall.Wombat.Mover.Place(bird + Vector2.UnitX * (mall.Village.Config.StoryRange + 0.3f));
+            mall.Tick(0.1);
+            Assert.That(mall.Scene.Bird.Value, Is.EqualTo(bird));
+            mall.Wombat.Mover.Place(bird);
+            mall.Tick(0.1);
+            Assert.That(mall.Scene.Bird.Value.Y, Is.LessThan(bird.Y));
+            mall.Wombat.Mover.Place(hill.FruitTree + Vector2.UnitX * 1.25f);
+            Until(mall, StoryBeat.Picking);
+            for (int i = 0; i < 80; i++) mall.Tick(0.04);
+            Vector2 perch = mall.Scene.Bird.Value;
+            mall.Wombat.Mover.Place(hill.FruitTree + Vector2.UnitX * 2.4f);
+            mall.Tick(0.04);
+            Assert.That(mall.Scene.Bird, Is.EqualTo(perch));
+            Collect(mall, hill);
+            mall.Wombat.Mover.Place(hill.Glasshouse - Vector2.UnitY);
+            Until(mall, StoryBeat.Grafting);
+            Assert.That(mall.Scene.GrabBranch(mall.Scene.Twig(hill)), Is.True);
+            mall.Start(VillageArea.k_Id);
+            Assert.That(mall.Scene.Dragged, Is.Null);
+            Assert.That(hill.Branch, Is.EqualTo(BranchState.Carried));
+            mall.Start(VillageArea.k_Hill);
+            mall.Wombat.Mover.Place(hill.Glasshouse - Vector2.UnitY);
+            Until(mall, StoryBeat.Grafting);
+            Assert.That(mall.Scene.TryAction(StoryAction.GraftPine), Is.True);
+            mall = Reload(game).Mall;
+            Assert.That(mall.Village.Second.Branch, Is.EqualTo(BranchState.Grafted));
+            Assert.That(mall.Village.First.Branch, Is.EqualTo(BranchState.Waiting));
+            Collect(mall, mall.Village.First);
+        }
+
         private static TestGame AfterService()
         {
             TestGame game = Village();

@@ -91,6 +91,12 @@ namespace ZooTycoon.UI
                         NeighborStories.k_Acorn => "Sprites/Items/wheat",
                         _ => "Sprites/Decor/lamp_globe"
                     },
+                    StoryAction.BrookKnot => "Sprites/Stories/orchard_knot_creek",
+                    StoryAction.PineKnot => "Sprites/Stories/orchard_knot_hill",
+                    StoryAction.OpenRoof => "Sprites/Stories/orchard_glass",
+                    StoryAction.TakeBranch => "Sprites/Stories/orchard_fruit_scion",
+                    StoryAction.GraftBrook => "Sprites/Stories/orchard_knot_creek",
+                    StoryAction.GraftPine => "Sprites/Stories/orchard_knot_hill",
                     StoryAction.Gather => "Sprites/Interiors/dining_table",
                     StoryAction.SitTogether => "Sprites/Stories/stool",
                     StoryAction.Unwrap => "Sprites/Stories/bread_bag",
@@ -98,7 +104,7 @@ namespace ZooTycoon.UI
                     _ => null
                 };
                 bool prop = m_action == StoryAction.Sit || m_action == StoryAction.Knock || m_action == StoryAction.Flip
-                    || scene.Helping || scene.AtSupper || m_action == StoryAction.Gather;
+                    || scene.Helping || scene.AtSupper || scene.InOrchard || m_action == StoryAction.Gather;
                 m_view.SetInteract(icon, icon != null, null, false, prop);
                 return;
             }

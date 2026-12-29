@@ -55,6 +55,9 @@ namespace ZooTycoon.Core
                     DewInvited = mall.Stories.DewInvited,
                     ReadLesson = mall.Stories.ReadLesson,
                     DewMeal = mall.Restaurant.Meal,
+                    Orchard = mall.Village.Orchard,
+                    BrookBranch = mall.Village.First.Branch,
+                    PineBranch = mall.Village.Second.Branch,
                     TrackedStory = mall.Stories.Tracked?.Id,
                     SupperBread = mall.Stories.Bread,
                     SupperSeen = mall.Stories.SupperSeen,
@@ -131,6 +134,8 @@ namespace ZooTycoon.Core
 
             mall.Bakery.PlaceWombatHome();
             mall.SyncDigging();
+            mall.Restaurant.RestoreMeal(data.Village?.DewMeal ?? MealMemory.None);
+            mall.Village.RestoreOrchard(data.Village);
             // 걸음 변경이 편지를 보내기 전에 읽은 편지부터 복원한다.
             mall.Mailbox.Restore(data.Mail?.Arrived ?? new List<string>(), data.Mail?.Read ?? new List<string>());
             mall.Quests.Restore(data.QuestId, data.QuestIndex, data.QuestProgress, data.QuestRevealed);
@@ -151,7 +156,6 @@ namespace ZooTycoon.Core
             }
 
             mall.Stories.Restore(data.Village);
-            mall.Restaurant.RestoreMeal(data.Village?.DewMeal ?? MealMemory.None);
             if (data.Village?.ClosingGuests != null && mall.Restaurant.Visitors.Count == 0)
                 foreach (ClosingGuestSave guest in data.Village.ClosingGuests)
                     mall.Restaurant.RestoreGuest(guest, Find<VisitorTable>(tables, guest?.Look), Find<DishTable>(tables, guest?.Dish));

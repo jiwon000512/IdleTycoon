@@ -106,6 +106,7 @@ namespace ZooTycoon.Game
             m_menuPointed = game.Bus.Subscribe<Events.MenuPointed>(Bus_MenuPointed);
             m_hudPresenter.SheetRequested += Hud_SheetRequested;
             m_hudView.WorldTapped += Hud_WorldTapped;
+            m_hudView.WorldDrag += Hud_WorldDrag;
             m_editPresenter.SheetRequested += Hud_SheetRequested;
             m_sheetPresenter.Shown += Sheet_Shown;
             m_editPresenter.EditingChanged += Edit_EditingChanged;
@@ -137,6 +138,7 @@ namespace ZooTycoon.Game
             {
                 m_hudPresenter.SheetRequested -= Hud_SheetRequested;
                 m_hudView.WorldTapped -= Hud_WorldTapped;
+                m_hudView.WorldDrag -= Hud_WorldDrag;
             }
 
             if (m_editPresenter != null)
@@ -169,6 +171,9 @@ namespace ZooTycoon.Game
             m_missionPresenter?.Dispose();
             m_menuPointed?.Dispose();
         }
+
+        private bool Hud_WorldDrag(Vector2 screen, UnityEngine.TouchPhase phase) =>
+            WorldManager.Instance.DragStory(screen, phase);
 
         private void Hud_WorldTapped(Vector2 screen)
         {

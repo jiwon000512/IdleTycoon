@@ -224,6 +224,8 @@ namespace ZooTycoon.World
             {
                 if (beat == StoryBeat.Wave)
                     m_world.StoryHero.GetComponent<WombatView>().Wave();
+                if (beat == StoryBeat.Sunlit)
+                    m_world.StoryFocus(beat, scene.Target);
                 if (beat == StoryBeat.Offer)
                     m_world.StoryFocus(beat, (scene.Dew.Position + scene.Cloud.Position) * 0.5f);
                 m_lastBeat = beat;
@@ -305,8 +307,42 @@ namespace ZooTycoon.World
             for (int i = m_used; i < m_slots.Count; i++) m_slots[i].enabled = false;
         }
 
+        private void Scion(StoryScene scene, VillageArea town, bool pine)
+        {
+            if (town.Branch != BranchState.Carried) return;
+            Point at = scene.Dragged == town ? scene.DragPoint : scene.Twig(town) + Point.UnitY * Bob;
+            Draw("Sprites/Stories/orchard_fruit_scion", at, 0.3f, 4100, 1f, !pine);
+            Draw("Sprites/Stories/orchard_fruit_leaf", at + new Point(pine ? 0.13f : -0.13f, 0.14f), 0.14f, 4101);
+            Draw(pine ? "Sprites/Stories/orchard_knot_hill" : "Sprites/Stories/orchard_knot_creek",
+                at - Point.UnitY * 0.16f, pine ? 0.25f : 0.15f, 4101);
+        }
+
+        private void Branches(VillageArea street)
+        {
+            StoryScene scene = m_mall.Scene;
+            if (scene.Bird is Point bird && street == m_mall.Village.Second && scene.Beat != StoryBeat.Picking)
+            {
+                bird.Y += Bob;
+                Draw(k_Bird, bird, 0.4f, 4100);
+                Draw("Sprites/Stories/orchard_knot_hill", bird + new Point(-0.21f, -0.055f), 0.25f, 4101);
+            }
+            if (scene.Beat == StoryBeat.Grafting)
+            {
+                Scion(scene, m_mall.Village.First, false);
+                Scion(scene, m_mall.Village.Second, true);
+                Draw(k_Ripple, scene.Sapling, 0.3f + Bob, 4099, scene.Dragged != null ? 1f : 0.5f);
+            }
+            else if (scene.Beat == StoryBeat.Carried)
+            {
+                Point held = m_mall.Wombat.Mover.Position + new Point(0.34f, 0.58f + Bob);
+                Draw("Sprites/Stories/orchard_fruit_scion", held, 0.3f, 4100);
+                Draw("Sprites/Stories/orchard_fruit_leaf", held + new Point(0.14f, 0.14f), 0.14f, 4101);
+            }
+        }
+
         private void Street(VillageArea street)
         {
+            if (street.Village.Orchard == OrchardStage.Sunlit) Branches(street);
             float beat = Time.time % 7f;
             Resident dew = m_mall.Village.Find(k_Dew);
             bool blink = dew?.Story == StoryStage.Done && !dew.IsWorking && !dew.IsShopping

@@ -58,7 +58,13 @@ namespace ZooTycoon.World
             }
 
             yards.Add(new Vector2(area.Bench.X, area.Bench.Y - 0.35f));
-            var end = hill ? area.Spring : area.Tunnel;
+            bool orchard = area.HasOrchard;
+            var end = orchard ? area.Glasshouse - System.Numerics.Vector2.UnitY * 0.7f : hill ? area.Spring : area.Tunnel;
+            if (orchard)
+            {
+                yards.Add(new Vector2(area.Spring.X, area.Spring.Y - 0.44f));
+                yards.Add(new Vector2(area.Stump.X, area.Stump.Y - 0.6f));
+            }
             Color32 soil = hill ? new Color32(184, 152, 119, 255) : new Color32(211, 162, 116, 255);
             Color32 grass = hill ? new Color32(105, 133, 91, 255) : new Color32(150, 159, 90, 255);
             Color32 moss = hill ? new Color32(79, 108, 80, 255) : new Color32(113, 132, 76, 255);
@@ -67,6 +73,14 @@ namespace ZooTycoon.World
             {
                 float y = -(shape.OriginY + row) / unit;
                 float center = Mathf.Sin((y + 1.5f) * 1.1f) * (hill ? -0.31f : 0.27f);
+                if (orchard && y < -11.5f)
+                {
+                    float bend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-11.5f, area.Bend.Y, y));
+                    float turn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(area.Bend.Y, -14.75f, y));
+                    float around = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-16.7f, -18.6f, y));
+                    float door = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-19.5f, end.Y, y));
+                    center = Mathf.Lerp(center, area.Bend.X, bend) * (1f - turn) + around * 1.12f - door * 1.76f;
+                }
                 float width = 0.48f + 0.06f * Mathf.Cos(y * 2.4f);
                 for (int col = 0; col < shape.Width; col++)
                 {

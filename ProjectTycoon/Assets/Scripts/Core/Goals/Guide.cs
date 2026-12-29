@@ -10,6 +10,18 @@ namespace ZooTycoon.Core
     public sealed class Guide
     {
         internal const string k_Story = "neighbor_story";
+        private const string k_Orchard = "orchard";
+
+        public bool TryGuideOrchard()
+        {
+            Village village = m_mall.Village;
+            if (!village.Open || village.Orchard == OrchardStage.Closed || village.Orchard == OrchardStage.Sunlit)
+                return false;
+            return village.Connected
+                ? TryStart(VillageArea.k_Hill, null, k_Orchard, null)
+                : TryStart(VillageArea.k_Id, HomeInteractable.k_Id, k_Orchard, null);
+        }
+
         internal bool ForStory => Active && m_kind == k_Story;
 
         internal void StopStory()
@@ -167,6 +179,7 @@ namespace ZooTycoon.Core
         private bool Plan()
         {
             WombatArea here = m_mall.Active;
+            if (m_kind == k_Orchard && here == m_mall.Village.Second) return false;
             if (ForStory && m_mall.Stories.Tracked is Resident resident && m_mall.Stories.Here(resident))
             {
                 return false;
@@ -221,6 +234,13 @@ namespace ZooTycoon.Core
         // 그 곳의 그 종류 중 걸음에 알맞은 것(빈 밭 등), 점원 없는 것 먼저(웜뱃이 일할 수 있게, 2026-10-12 사용자), 웜뱃에서 가까운 것
         private Interactable Pick(WombatArea area)
         {
+            if (m_kind == k_Orchard)
+            {
+                // 닫힌 통로 자체를 우선하면 굴길을 파는 단추를 쓸 수 없다.
+                Village village = m_mall.Village;
+                int index = village.Count < VillageArea.k_Lots ? village.Count : HomeInteractable.k_Tunnel;
+                return village.First.Sites.FirstOrDefault(site => site.Index == index);
+            }
             if (m_kind == GoalCounter.k_Stock && area is BakeryArea shop)
             {
                 return StockTarget(shop);

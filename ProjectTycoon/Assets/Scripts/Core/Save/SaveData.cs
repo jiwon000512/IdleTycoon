@@ -69,6 +69,9 @@ namespace ZooTycoon.Core
         public bool? DewInvited;
         public CheckoutLesson ReadLesson;
         public MealMemory DewMeal;
+        public OrchardStage? Orchard;
+        public BranchState BrookBranch;
+        public BranchState PineBranch;
         public List<ClosingGuestSave> ClosingGuests;
         public string TrackedStory;
         public string SupperBread;

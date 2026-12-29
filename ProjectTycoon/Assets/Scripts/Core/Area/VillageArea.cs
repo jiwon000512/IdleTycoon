@@ -5,6 +5,8 @@ using System.Numerics;
 
 namespace ZooTycoon.Core
 {
+    public enum BranchState { Waiting, Carried, Grafted }
+
     public sealed class VillageArea : WombatArea
     {
         public const string k_Id = "village";
@@ -14,8 +16,18 @@ namespace ZooTycoon.Core
 
         public Village Village { get; }
         public override string Id => m_hill ? k_Hill : k_Id;
-        public BurrowShape.Result Ground { get; }
-        public BurrowNav Nav { get; }
+        private readonly BurrowShape.Result m_lane;
+        private readonly BurrowNav m_nav;
+        private readonly Lazy<(BurrowShape.Result ground, BurrowNav nav)> m_orchard;
+        public bool HasOrchard => m_hill && Village.Connected && Village.Orchard != OrchardStage.Closed;
+        public BurrowShape.Result Ground => HasOrchard ? m_orchard.Value.ground : m_lane;
+        public BurrowNav Nav => HasOrchard ? m_orchard.Value.nav : m_nav;
+        public Vector2 FruitTree => m_hill ? new Vector2(-1.72f, -9.36f) : new Vector2(1.52f, -5.64f);
+        public BranchState Branch { get; internal set; }
+        public Vector2 Stump => new Vector2(0.96f, -16.58f);
+        public Vector2 Glasshouse => new Vector2(-0.64f, -19.32f);
+        public Vector2 Bend => new Vector2(0.63f, -13.08f);
+        public IReadOnlyList<Vector2> StoneWall { get; } = Array.Empty<Vector2>();
         public Vector2 Gate => new Vector2(0f, -2.2f);
         public Vector2 Tunnel => new Vector2(0f, -12.35f);
         public Vector2 Bench => m_hill ? new Vector2(1.74f, -7.14f) : new Vector2(-1.82f, -6.96f);
@@ -46,7 +58,7 @@ namespace ZooTycoon.Core
                     lane.Add(new Cell(1, row));
                 }
             }
-            Ground = metrics.Build(lane);
+            m_lane = metrics.Build(lane);
             List<NavRect> walls = new List<NavRect>();
             List<HomeInteractable> sites = new List<HomeInteractable>();
             InteractableTable table = Tables.Get<InteractableTable>(HomeInteractable.k_Id);
@@ -93,7 +105,31 @@ namespace ZooTycoon.Core
             Sites = sites;
             Placed.AddRange(sites);
             Placed.Add(new PassageInteractable(Tables.Get<InteractableTable>(PassageInteractable.k_Exit), this, Gate, hill ? k_Id : PlazaArea.k_Id));
-            Nav = new BurrowNav(Ground, walls);
+            walls.Add(new NavRect(FruitTree.X - 0.22f, FruitTree.Y, FruitTree.X + 0.22f, FruitTree.Y + 0.24f));
+            m_nav = new BurrowNav(m_lane, walls);
+            if (!hill) return;
+
+            StoneWall = new[]
+            {
+                new Vector2(-2.48f, -13.57f), new Vector2(-1.36f, -13.63f),
+                new Vector2(2.58f, -14.26f), new Vector2(1.46f, -14.47f),
+                new Vector2(-2.47f, -15.36f), new Vector2(-1.35f, -15.18f),
+            };
+            // 마감 뒤 처음 산에 갈 때만 샘터 뒤의 땅과 길찾기 격자를 만든다.
+            m_orchard = new Lazy<(BurrowShape.Result, BurrowNav)>(() =>
+            {
+                for (int row = 6; row < 9; row++)
+                {
+                    lane.Add(new Cell(-1, row));
+                    lane.Add(new Cell(0, row));
+                }
+                foreach (Vector2 stone in StoneWall)
+                    walls.Add(new NavRect(stone.X - 0.53f, stone.Y, stone.X + 0.53f, stone.Y + 0.18f));
+                walls.Add(new NavRect(Stump.X - 0.37f, Stump.Y, Stump.X + 0.37f, Stump.Y + 0.24f));
+                walls.Add(new NavRect(Glasshouse.X - 1.26f, Glasshouse.Y, Glasshouse.X + 1.26f, Glasshouse.Y + 0.72f));
+                BurrowShape.Result ground = metrics.Build(lane);
+                return (ground, new BurrowNav(ground, walls));
+            });
         }
 
         protected override Vector2 EntranceFrom(WombatArea from) =>

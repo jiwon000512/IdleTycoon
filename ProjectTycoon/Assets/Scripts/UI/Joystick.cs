@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace ZooTycoon.UI
@@ -29,6 +30,8 @@ namespace ZooTycoon.UI
 
         public event Action<Vector2> Moved;
         public event Action<Vector2> Tapped;
+        internal event Func<Vector2, UnityEngine.TouchPhase, bool> WorldDrag;
+        private bool m_worldDrag;
         private bool m_dragged;
 
         private void Awake()
@@ -60,6 +63,12 @@ namespace ZooTycoon.UI
             m_dragged = false;
             m_pointerId = eventData.pointerId;
             m_pressed = true;
+            m_worldDrag = WorldDrag?.Invoke(eventData.position, UnityEngine.TouchPhase.Began) == true;
+            if (m_worldDrag)
+            {
+                OnMoved(Vector2.zero);
+                return;
+            }
             m_baseImage.rectTransform.anchoredPosition = Local(eventData);
             SetIdle(false);
             OnDrag(eventData);
@@ -69,6 +78,12 @@ namespace ZooTycoon.UI
         {
             if (!m_pressed || eventData.pointerId != m_pointerId)
             {
+                return;
+            }
+
+            if (m_worldDrag)
+            {
+                WorldDrag?.Invoke(eventData.position, UnityEngine.TouchPhase.Moved);
                 return;
             }
 
@@ -83,10 +98,34 @@ namespace ZooTycoon.UI
             OnMoved(move);
         }
 
+        private static bool Canceled(PointerEventData data)
+        {
+            if (!(data is ExtendedPointerEventData input) || !(input.device is Touchscreen screen)) return false;
+            foreach (var touch in screen.touches)
+            {
+                if (touch.touchId.ReadValue() == input.touchId)
+                    return touch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Canceled;
+            }
+            // 손가락을 잃었을 때 마지막 위치에 가지를 붙이지 않는다.
+            return true;
+        }
+
         public void OnPointerUp(PointerEventData eventData)
         {
             if (m_pressed && eventData.pointerId == m_pointerId)
             {
+                if (Canceled(eventData))
+                {
+                    Release();
+                    return;
+                }
+                if (m_worldDrag)
+                {
+                    m_worldDrag = false;
+                    WorldDrag?.Invoke(eventData.position, UnityEngine.TouchPhase.Ended);
+                    Release();
+                    return;
+                }
                 bool tap = !m_dragged && (eventData.pressPosition - eventData.position).sqrMagnitude <= k_DeadZone * k_DeadZone;
                 Release();
                 if (tap) Tapped?.Invoke(eventData.position);
@@ -122,6 +161,11 @@ namespace ZooTycoon.UI
                 return;
             }
 
+            if (m_worldDrag)
+            {
+                m_worldDrag = false;
+                WorldDrag?.Invoke(Vector2.zero, UnityEngine.TouchPhase.Canceled);
+            }
             m_pressed = false;
             m_keys = Vector2.zero;
             m_baseImage.rectTransform.anchoredPosition = m_rest;

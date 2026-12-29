@@ -146,8 +146,8 @@ namespace ZooTycoon.World
 #endif
             float goal = spot ? m_size / m_spotZoomNow : m_wide ? wideSize : m_size;
             // 좁은 밭에서 얼굴과 대사를 담을 너비를 남긴다. 추적 대상은 계속 주인공이다.
-            bool neighbors = Story != null && (Story.Helping || Story.AtSupper);
-            if (neighbors) goal = Mathf.Max(goal, 2.15f / m_camera.aspect);
+            bool neighbors = Story != null && (Story.Helping || Story.AtSupper || Story.InOrchard);
+            if (neighbors) goal = Mathf.Max(goal, (Story.InOrchard ? 2.52f : 2.15f) / m_camera.aspect);
             m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, goal, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
                 Time.unscaledDeltaTime);
 

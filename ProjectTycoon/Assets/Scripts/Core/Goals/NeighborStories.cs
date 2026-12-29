@@ -29,6 +29,7 @@ namespace ZooTycoon.Core
         public string Bread { get; private set; }
         public Resident Cloud { get; }
         public Resident Dew { get; }
+        public Resident Moss { get; }
         public bool DewInvited { get; private set; }
         public CheckoutLesson ReadLesson { get; private set; }
         public bool InvitationPending => Open && Bread != null && !DewInvited;
@@ -49,6 +50,7 @@ namespace ZooTycoon.Core
             m_village = mall.Village;
             Cloud = m_village.Roster.First(r => r.Id == k_Cloud);
             Dew = m_village.Roster.First(r => r.Id == k_Dew);
+            Moss = m_village.Roster.First(r => r.Id == k_Moss);
             bus.Subscribe<Events.ClerkHired>(e =>
             {
                 if (e.Clerk.Thing is CounterInteractable && m_village.Enabled)

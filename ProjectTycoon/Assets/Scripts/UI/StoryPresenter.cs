@@ -89,6 +89,21 @@ namespace ZooTycoon.UI
             }
 
             StoryScene scene = m_mall.Scene;
+            if (scene.InOrchard)
+            {
+                string next = scene.Action switch
+                {
+                    StoryAction.BrookKnot => "s_orchard_tree",
+                    StoryAction.PineKnot => "s_orchard_tree",
+                    StoryAction.OpenRoof => "s_orchard_open",
+                    StoryAction.TakeBranch => "s_orchard_take",
+                    StoryAction.GraftBrook => "s_orchard_graft",
+                    StoryAction.GraftPine => "s_orchard_graft",
+                    _ => null
+                };
+                Note(m_stories.Moss, next);
+                return;
+            }
             if (scene.Helping)
             {
                 Resident friend = scene.Neighbor.Resident;
@@ -123,6 +138,17 @@ namespace ZooTycoon.UI
             if (m_mall.Restaurant.CanBeginMeal && (m_stories.Tracked == null || !m_stories.Here(m_stories.Tracked)))
             {
                 Note(m_stories.Dew, "s_close_shop");
+                return;
+            }
+            Village village = m_mall.Village;
+            if (village.Open && village.Orchard != OrchardStage.Closed && village.Orchard != OrchardStage.Sunlit
+                && m_stories.Tracked == null && !m_stories.CanInviteDew && !m_stories.AtTable
+                && (m_mall.Active == m_mall.Restaurant && m_mall.Restaurant.Meal == MealMemory.Shared
+                    || m_mall.Active == m_mall.Plaza && (m_mall.Wombat.Mover.Position
+                        - m_mall.Plaza.Layout.StairsFloor).Length() <= village.Config.StoryRange
+                    || m_mall.Active == village.First && m_mall.Active.Target == null))
+            {
+                Note(m_stories.Moss, village.Connected ? "loc_hill" : village.Count < VillageArea.k_Lots ? "v_tunnel_hint" : "v_tunnel");
                 return;
             }
             if (!m_stories.Open)
@@ -188,6 +214,17 @@ namespace ZooTycoon.UI
         private void View_NotePressed()
         {
             var scene = m_mall.Scene;
+            if (m_noteKey == "loc_hill" || m_noteKey == "v_tunnel" || m_noteKey == "v_tunnel_hint")
+            {
+                m_mall.Guide.TryGuideOrchard();
+                return;
+            }
+            if (scene.InOrchard)
+            {
+                if (m_noteKey == "s_orchard_tree" || m_noteKey == "s_orchard_open"
+                    || m_noteKey == "s_orchard_take" || m_noteKey == "s_orchard_graft") scene.TryAction(scene.Action);
+                return;
+            }
             if (scene.Helping || scene.AtSupper)
             {
                 if (m_noteKey != null) scene.TryAction(scene.Action);

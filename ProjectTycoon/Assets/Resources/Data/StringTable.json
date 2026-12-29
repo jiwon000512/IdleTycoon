@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 83,
+  "version": 84,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -86,7 +86,8 @@
     "version 80 (2026-12-23): PC 메뉴와 조작 안내(기획 v1.31)",
     "version 81 (2026-12-29): 구름의 첫 계산과 이슬 초대 대화(기획 v1.41)",
     "version 82 (2026-12-29): 이슬의 마감과 주방의 대답(기획 v1.42)",
-    "version 83 (2026-12-29): 3장 솔바람 산 돌담길과 이끼의 온실 대사(기획 v1.44)"
+    "version 83 (2026-12-29): 3장 솔바람 산 돌담길과 이끼의 온실 대사(기획 v1.44)",
+    "version 84 (2026-12-29): 두 마을의 가지 찾기와 접붙이기(기획 v1.45)"
   ],
   "rows": [
     {
@@ -1995,6 +1996,15 @@
     {"id": "s_orchard_branch", "ko": "이 가지는 살아 있어!"},
     {"id": "s_orchard_open", "ko": "온실 열기"},
     {"id": "s_orchard_light", "ko": "빛이 안까지 들어와!"},
+    {"id": "s_orchard_take", "ko": "가지 받기"},
+    {"id": "s_orchard_carry", "ko": "온실로 가져가자."},
+    {"id": "s_orchard_tie", "ko": "같은 끈이야!"},
+    {"id": "s_orchard_graft", "ko": "가지 붙이기"},
+    {"id": "s_orchard_drag", "ko": "가지를 나무로 끌어 봐."},
+    {"id": "s_orchard_one", "ko": "사과가 열렸어!"},
+    {"id": "s_orchard_two", "ko": "한 나무에 두 가지야!"},
+    {"id": "s_orchard_hint", "ko": "빨간 끈을 찾아봐."},
+    {"id": "s_orchard_bird", "ko": "새를 따라가 봐."},
     {"id": "s_trade", "ko": "첫 계산"},
     {"id": "s_trade_line", "ko": "계산대 뒤에 서 봐."},
     {"id": "s_trade_hint", "ko": "계산대 뒤에서 잠깐 기다리기"},

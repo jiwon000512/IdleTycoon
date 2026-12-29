@@ -311,6 +311,8 @@ namespace ZooTycoon.World
                     bottom = delta.Y + 1.15f;
             }
             StoryScene scene = m_storyMall.Scene;
+            if (scene.Beat == StoryBeat.Sunlit || scene.Beat == StoryBeat.Grafting || scene.Beat == StoryBeat.Fruit)
+                bottom = Mathf.Max(bottom, m_storyMall.Village.Second.Glasshouse.Y - m_walker.Position.Y + 1.82f);
             Avoid(m_storyMall.Wombat.Mover.Position);
             if (scene.Cloud != null && scene.Cloud != m_walker) Avoid(scene.Cloud.Position);
             if (scene.Dew != null && scene.Dew != m_walker) Avoid(scene.Dew.Position);

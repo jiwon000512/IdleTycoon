@@ -36,7 +36,9 @@ namespace ZooTycoon.Tests
         [Test]
         public void Orchard_EntranceSpritesStandOnGroundAtWorldScale()
         {
-            foreach (string name in new[] { "orchard_wall", "orchard_tree", "orchard_glass" })
+            foreach (string name in new[] { "orchard_wall", "orchard_tree", "orchard_glass",
+                         "orchard_knot_creek", "orchard_knot_hill", "orchard_sapling",
+                         "orchard_fruit_crown", "orchard_fruit_scion", "orchard_fruit", "orchard_fruit_leaf" })
             {
                 Sprite sprite = Resources.Load<Sprite>("Sprites/Stories/" + name);
                 Assert.That(sprite, Is.Not.Null, name);

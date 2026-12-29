@@ -45,6 +45,8 @@ namespace ZooTycoon.Core
         }
     }
 
+    public enum OrchardStage { Closed, Trail, BrookKnot, PineKnot, Branch, Sunlit }
+
     public sealed class Village
     {
         private readonly Mall m_mall;
@@ -60,6 +62,28 @@ namespace ZooTycoon.Core
         public bool Enabled { get; internal set; }
         public bool Open => Enabled && (Count > 0 || m_mall.ClerksOpen);
         public bool Connected { get; private set; }
+        private OrchardStage m_orchard;
+        public OrchardStage Orchard
+        {
+            get => m_orchard == OrchardStage.Closed && m_mall.Restaurant.Meal == MealMemory.Shared
+                ? OrchardStage.Trail : m_orchard;
+            internal set => m_orchard = value;
+        }
+
+        // 예전 저장은 횟집을 열었다면 아직 굴길을 파지 않았어도 길을 기억한다.
+        internal void RestoreOrchard(VillageSave data)
+        {
+            OrchardStage stage = data?.Orchard ?? OrchardStage.Trail;
+            Orchard = RestaurantOpen && stage >= OrchardStage.Closed && stage <= OrchardStage.Sunlit
+                ? stage : OrchardStage.Closed;
+            First.Branch = RestoreBranch(data?.BrookBranch ?? BranchState.Waiting);
+            Second.Branch = RestoreBranch(data?.PineBranch ?? BranchState.Waiting);
+        }
+
+        private BranchState RestoreBranch(BranchState state) =>
+            Orchard == OrchardStage.Sunlit && (state == BranchState.Carried || state == BranchState.Grafted)
+                ? state : BranchState.Waiting;
+
         public int DecorCount => Math.Min(Config.DecorLimit, m_mall.Plaza.Decor.Count);
         public IReadOnlyList<Resident> Residents => m_residents;
         public IReadOnlyList<Resident> Roster => m_roster;

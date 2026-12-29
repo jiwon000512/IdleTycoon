@@ -164,7 +164,21 @@ namespace ZooTycoon.World
         {
             private readonly VillageArea m_area;
             private readonly Transform m_root;
-            private readonly Sprite m_ground;
+            private readonly PlazaView m_art;
+            private SpriteRenderer m_floor;
+            private BurrowShape.Result m_painted;
+            private Transform m_orchard;
+            private SpriteRenderer m_glass;
+            private SpriteRenderer m_window;
+            private SpriteRenderer m_roof;
+            private SpriteRenderer m_skylight;
+            private SpriteRenderer m_pane;
+            private SpriteRenderer m_sapling;
+            private SpriteRenderer m_treeKnot;
+            private Transform m_brookApple;
+            private Transform m_pineApple;
+            private SpriteRenderer m_creek;
+            private SpriteRenderer m_pine;
             private readonly List<Doorstep> m_homes = new List<Doorstep>();
             private Transform m_tunnel;
             private SpriteRenderer m_tunnelSign;
@@ -174,7 +188,20 @@ namespace ZooTycoon.World
 
             public Transform Wombat { get; }
             public Vector3 Origin => m_root.position;
-            public Rect Bounds { get; }
+            public Rect Bounds
+            {
+                get
+                {
+                    BurrowShape.Result shape = m_area.Ground;
+                    float unit = BurrowShape.k_PixelsPerUnit;
+                    float height = shape.Height / unit;
+#if !UNITY_STANDALONE
+                    height -= 1.08f;
+#endif
+                    return new Rect(Origin.x + shape.OriginX / unit, Origin.y - (shape.OriginY + shape.Height) / unit,
+                        shape.Width / unit, height);
+                }
+            }
 
             public Neighborhood(PlazaView art, VillageArea area, PlazaView prefab, Vector3 origin)
             {
@@ -184,18 +211,11 @@ namespace ZooTycoon.World
                 m_root.position = origin;
                 // 가로 화면에서 골목과 방의 가장자리를 넘는 부분에도 광장의 흙 벽을 이어 그린다.
                 Instantiate(prefab.transform.Find("Backdrop"), m_root, false);
-                BurrowShape.Result shape = area.Ground;
-                float unit = BurrowShape.k_PixelsPerUnit;
-                float x = shape.OriginX / unit;
-                float y = -shape.OriginY / unit;
-                float height = shape.Height / unit;
-#if !UNITY_STANDALONE
-                height -= 1.08f;
-#endif
-                Bounds = new Rect(origin.x + x, origin.y + y - shape.Height / unit, shape.Width / unit, height);
-                m_ground = BurrowPainter.PaintLane(area, new BurrowPainter.Textures(art.m_floorTile, art.m_wallTile, art.m_wallFace));
-                art.Place(m_root, m_ground, x, y, -2000);
+                m_art = art;
+                const float unit = BurrowShape.k_PixelsPerUnit;
+                RefreshLane();
                 bool hill = area.Id == VillageArea.k_Hill;
+                BuildFruitTree(hill);
 
                 Transform stairs = Instantiate(prefab.m_stairs, m_root);
                 stairs.localPosition = new Vector3(0f, -BurrowShape.k_EntranceFloorTop / unit, 0f);
@@ -245,6 +265,128 @@ namespace ZooTycoon.World
                     }
                 }
                 Refresh();
+            }
+
+            private void RefreshLane()
+            {
+                BurrowShape.Result ground = m_area.Ground;
+                if (m_painted == ground) return;
+                Sprite lane = BurrowPainter.PaintLane(m_area,
+                    new BurrowPainter.Textures(m_art.m_floorTile, m_art.m_wallTile, m_art.m_wallFace));
+                const float unit = BurrowShape.k_PixelsPerUnit;
+                if (m_floor == null)
+                {
+                    m_floor = m_art.Place(m_root, lane, ground.OriginX / unit, -ground.OriginY / unit, -2000);
+                }
+                else
+                {
+                    Destroy(m_floor.sprite.texture);
+                    Destroy(m_floor.sprite);
+                    m_floor.sprite = lane;
+                    m_floor.transform.localPosition = new Vector3(ground.OriginX, -ground.OriginY, 0f) / unit;
+                }
+                m_painted = ground;
+                if (m_area.HasOrchard && m_orchard == null) BuildOrchard();
+                if (m_orchard != null) m_orchard.gameObject.SetActive(m_area.HasOrchard);
+            }
+
+            private void BuildFruitTree(bool hill)
+            {
+                var at = m_area.FruitTree;
+                m_art.GroundShadow(m_root, at.X, at.Y);
+                Transform tree = m_art.Place(m_root, Resources.Load<Sprite>("Sprites/Stories/orchard_tree"),
+                    at.X, at.Y, 0, hill).transform;
+                tree.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>();
+                Sprite leaves = Resources.Load<Sprite>("Sprites/Stories/orchard_fruit_crown");
+                m_art.Place(tree, leaves, -0.35f, 0.67f, 1, true);
+                m_art.Place(tree, leaves, 0.35f, 0.67f, 1);
+                m_art.Place(tree, leaves, 0f, 0.92f, 2);
+                Apple(tree, hill, false);
+                m_treeKnot = m_art.Place(tree, Resources.Load<Sprite>(hill
+                    ? "Sprites/Stories/orchard_knot_hill" : "Sprites/Stories/orchard_knot_creek"), 0f, 0.36f, 5);
+                if (!hill) m_treeKnot.color = new Color(1f, 0.59f, 0.59f);
+            }
+
+            private Transform Apple(Transform parent, bool pine, bool graft)
+            {
+                float side = pine ? 1f : -1f;
+                var twig = m_art.Place(parent, Resources.Load<Sprite>("Sprites/Stories/orchard_fruit_scion"),
+                    0.19f * side, graft ? 0.33f : 0.56f, 4, !pine);
+                var fruit = m_art.Place(twig.transform, Resources.Load<Sprite>("Sprites/Stories/orchard_fruit"),
+                    0.21f * side, -0.06f, 5);
+                fruit.color = pine ? new Color(0.56f, 0.94f, 0.58f) : new Color(0.97f, 0.4f, 0.47f);
+                m_art.Place(fruit.transform, Resources.Load<Sprite>("Sprites/Stories/orchard_fruit_leaf"), 0.03f, 0.31f, 6, !pine);
+                return twig.transform;
+            }
+
+            private void BuildOrchard()
+            {
+                m_orchard = new GameObject("Orchard").transform;
+                m_orchard.SetParent(m_root, false);
+                Sprite wall = Resources.Load<Sprite>("Sprites/Stories/orchard_wall");
+                foreach (var stone in m_area.StoneWall)
+                    m_art.Place(m_orchard, wall, stone.X, stone.Y, 0, stone.X > 0f);
+                m_art.Place(m_orchard, m_art.m_mossStone, -2.28f, -15.44f);
+                m_art.Place(m_orchard, m_art.m_bankBloom, -2.55f, -15.53f);
+                m_art.Place(m_orchard, m_art.m_steppingStones, 0.38f, -13.71f, -1996);
+                m_art.Place(m_orchard, m_art.m_mossStone, 2.35f, -14.37f);
+                m_art.Place(m_orchard, m_art.m_steppingStones, 1.49f, -18.24f, -1996, true);
+
+                var stump = m_area.Stump;
+                m_art.GroundShadow(m_orchard, stump.X, stump.Y);
+                var tree = m_art.Place(m_orchard, Resources.Load<Sprite>("Sprites/Stories/orchard_tree"), stump.X, stump.Y, 0);
+                tree.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>();
+                m_creek = m_art.Place(tree.transform, Resources.Load<Sprite>("Sprites/Stories/orchard_knot_creek"), -0.2f, 0.2f, 1);
+                m_pine = m_art.Place(tree.transform, Resources.Load<Sprite>("Sprites/Stories/orchard_knot_hill"), 0.225f, 0.4f, 1);
+
+                var door = m_area.Glasshouse;
+                m_art.GroundShadow(m_orchard, door.X, door.Y).transform.localScale = new Vector3(2f, 1f, 1f);
+                m_glass = m_art.Place(m_orchard, Resources.Load<Sprite>("Sprites/Stories/orchard_glass"), door.X, door.Y, 0);
+                m_glass.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>();
+                m_window = m_art.Place(m_glass.transform, Resources.Load<Sprite>("Sprites/Interiors/oak_light"), 0f, 0.475f, 1);
+                m_roof = m_art.Place(m_glass.transform, Resources.Load<Sprite>("Sprites/Interiors/oak_ember"), -0.275f, 1.1f, 2);
+                m_roof.transform.localScale = m_window.transform.localScale = Vector3.one * 0.5f;
+                // 오른쪽 지붕의 깨진 유리 조각이 들리면서 그 자리에 볕이 비친다.
+                m_skylight = m_art.Place(m_glass.transform, m_window.sprite, 0.86f, 1.05f, 2);
+                m_skylight.transform.localScale = Vector3.one * 0.22f;
+                Sprite pane = Sprite.Create(m_glass.sprite.texture, new Rect(166, 78, 20, 12),
+                    Vector2.one * 0.5f, m_glass.sprite.pixelsPerUnit);
+                m_pane = m_art.Place(m_glass.transform, pane, 0.8625f, 1.05f, 3);
+                m_sapling = m_art.Place(m_glass.transform, Resources.Load<Sprite>("Sprites/Stories/orchard_sapling"), 0f, 0.1f, 3);
+                m_brookApple = Apple(m_glass.transform, false, true);
+                m_pineApple = Apple(m_glass.transform, true, true);
+            }
+
+            private void RefreshOrchard()
+            {
+                OrchardStage stage = m_area.Village.Orchard;
+                StoryScene scene = m_art.m_mall.Scene;
+                bool opened = stage == OrchardStage.Sunlit;
+                float light = scene.Beat == StoryBeat.Sunlit
+                    ? Mathf.SmoothStep(0f, 1f, (float)(scene.Elapsed / m_area.Village.Config.ReplyDelay)) : opened ? 1f : 0f;
+                float pulse = scene.Beat == StoryBeat.Knots ? 0.04f * Mathf.Sin(Time.time * 5f) : 0f;
+                bool creek = stage == OrchardStage.Trail || stage == OrchardStage.PineKnot;
+                bool pine = stage == OrchardStage.Trail || stage == OrchardStage.BrookKnot;
+                m_creek.transform.localPosition = new Vector3(-0.2f, creek ? 0.2f + pulse : 0.2f, 0f);
+                m_pine.transform.localPosition = new Vector3(0.225f, pine ? 0.4f + pulse : 0.4f, 0f);
+                m_creek.color = new Color(1f, 0.59f, 0.59f, creek ? 1f : 0.56f);
+                m_pine.color = new Color(1f, 1f, 1f, pine ? 1f : 0.56f);
+                bool brook = m_area.Village.First.Branch == BranchState.Grafted;
+                bool pineFruit = m_area.Branch == BranchState.Grafted;
+                if (m_brookApple.gameObject.activeSelf != brook) m_brookApple.gameObject.SetActive(brook);
+                if (m_pineApple.gameObject.activeSelf != pineFruit) m_pineApple.gameObject.SetActive(pineFruit);
+                float sunshine = light * (0.66f + (brook ? 0.17f : 0f) + (pineFruit ? 0.17f : 0f));
+                m_glass.color = Color.Lerp(new Color(0.77f, 0.83f, 0.9f), Color.white, sunshine);
+                m_window.color = new Color(1f, 1f, 1f, 0.12f + sunshine * 0.88f);
+                m_roof.color = new Color(1f, 1f, 1f, sunshine);
+                m_skylight.color = new Color(1f, 1f, 1f, light * 0.9f);
+                m_pane.enabled = light > 0f && light < 1f;
+                if (m_pane.enabled)
+                {
+                    m_pane.transform.localPosition = new Vector3(0.8625f, 1.05f + light * 0.14f, 0f);
+                    m_pane.color = new Color(1f, 1f, 1f, 1f - light);
+                }
+                m_sapling.color = new Color(1f, 1f, 1f, light);
             }
 
             private void BuildGarden(PlazaView art)
@@ -318,8 +460,12 @@ namespace ZooTycoon.World
                     home.Refresh();
                 }
 
+                m_treeKnot.enabled = m_area.Village.Orchard == OrchardStage.Sunlit
+                    && m_area.Branch == BranchState.Waiting && (m_spring == null || m_art.m_mall.Scene.Beat == StoryBeat.Picking);
                 if (m_spring != null)
                 {
+                    RefreshLane();
+                    if (m_area.HasOrchard) RefreshOrchard();
                     m_spring.sprite = m_water[(int)(Time.time * 5f) % m_water.Length];
                 }
 
@@ -337,8 +483,9 @@ namespace ZooTycoon.World
                 {
                     home.Dispose();
                 }
-                Destroy(m_ground.texture);
-                Destroy(m_ground);
+                if (m_pane != null) Destroy(m_pane.sprite);
+                Destroy(m_floor.sprite.texture);
+                Destroy(m_floor.sprite);
             }
 
             public void SetEditing(bool editing) { }

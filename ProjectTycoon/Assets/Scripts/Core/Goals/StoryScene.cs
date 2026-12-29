@@ -27,8 +27,8 @@ namespace ZooTycoon.Core
         internal void Step(double dt) => Mover.Advance(WalkSpeed * dt);
     }
 
-    public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Request, Response, Gathering, Bench, Bag, Bite, Cheers, Guest, Sign, Chair, Knock, Reply, Join, Shared }
-    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat }
+    public enum StoryBeat { None, Lesson, Waiting, Wave, Approach, Offer, Received, Request, Response, Gathering, Bench, Bag, Bite, Cheers, Trail, Knots, Branch, Roof, Sunlit, Homeward, Picking, Carried, Grafting, Fruit, Guest, Sign, Chair, Knock, Reply, Join, Shared }
+    public enum StoryAction { None, Unfold, Stamp, Wave, Flip, Sit, Knock, Help, Gather, SitTogether, Unwrap, Eat, BrookKnot, PineKnot, OpenRoof, TakeBranch, GraftBrook, GraftPine }
 
     // 화면에 잠깐 있는 동선과 대사만 맡는다. 초대와 식사의 기억은 기존 저장에 남긴다.
     public sealed partial class StoryScene
@@ -72,6 +72,7 @@ namespace ZooTycoon.Core
             get
             {
                 if (m_editing) return StoryAction.None;
+                if (InOrchard) return OrchardAction();
                 if (Helping || AtSupper) return NeighborAction();
                 if ((Beat == StoryBeat.None || Beat == StoryBeat.Waiting) && Stories.SupperReady && !Stories.SupperSeen && Stories.AtTable)
                     return StoryAction.Gather;
@@ -90,7 +91,8 @@ namespace ZooTycoon.Core
 
         public bool RightStamp => Player.X > Stories.Point(Stories.Cloud).X;
         public Vector2 Stamp(bool right) => Stories.Point(Stories.Cloud) + new Vector2(right ? 0.62f : -0.62f, 0.43f);
-        public Vector2 Target => Helping ? RequestPoint
+        public Vector2 Target => InOrchard ? OrchardPoint
+            : Helping ? RequestPoint
             : AtSupper || Action == StoryAction.Gather ? SupperPoint
             : Action == StoryAction.Stamp ? Stamp(RightStamp)
             : Action == StoryAction.Unfold ? Stories.Point(Stories.Cloud) + Vector2.UnitY
@@ -117,6 +119,8 @@ namespace ZooTycoon.Core
         {
             if (Dining) Shop.EndMeal();
             ClearNeighbors();
+            Dragged = null;
+            Bird = null;
             if (Cloud != null) Stories.Cloud.OnStage = false;
             if (Dew != null) Stories.Dew.OnStage = false;
             Change(StoryBeat.None);
@@ -157,6 +161,9 @@ namespace ZooTycoon.Core
                 Cloud.Mover.Facing = Dew.Mover.Facing = Facing.Right;
                 Change(StoryBeat.Waiting);
             }
+            if (Orchard == OrchardStage.Sunlit && m_mall.Active is VillageArea street && Hill.HasOrchard)
+                FindBranches(street, dt);
+            else if (Beat == StoryBeat.None && m_mall.Active == Hill) MeetMoss();
             if (Beat == StoryBeat.None) return;
             Elapsed += dt;
             m_sinceTap += dt;
@@ -171,12 +178,14 @@ namespace ZooTycoon.Core
             else if (Outside) TickInvitation();
             else if (Helping) TickRequest(dt);
             else if (AtSupper) TickSupper(dt);
+            else if (InOrchard) TickOrchard(dt);
             else TickMeal();
         }
 
         public bool TryTap(Vector2 point)
         {
             if (Action == StoryAction.None) return false;
+            if (InOrchard) return TapOrchard(point);
             if (ChoosingLight && Vector2.Distance(point, Reflection) < 0.51f)
             {
                 Neighbor.Line = "s_retry";
@@ -202,6 +211,12 @@ namespace ZooTycoon.Core
             if (expected == StoryAction.None || expected != Action) return false;
             switch (expected)
             {
+                case StoryAction.TakeBranch: return PickBranch();
+                case StoryAction.GraftBrook: return Attach(Brook);
+                case StoryAction.GraftPine: return Attach(Hill);
+                case StoryAction.BrookKnot:
+                case StoryAction.PineKnot:
+                case StoryAction.OpenRoof: return ActInOrchard(expected);
                 case StoryAction.Help: return HelpNeighbor();
                 case StoryAction.Gather: return BeginSupper();
                 case StoryAction.SitTogether:

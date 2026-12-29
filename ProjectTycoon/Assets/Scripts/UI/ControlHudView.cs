@@ -45,6 +45,7 @@ namespace ZooTycoon.UI
         public event Action<System.Numerics.Vector2> JoystickMoved;
         public event Action InteractClicked;
         public event Action<Vector2> WorldTapped;
+        public event Func<Vector2, UnityEngine.TouchPhase, bool> WorldDrag;
         // 설계 52 우물 낚시: 누르고 있는 동안(줄다리기 감기)을 위해 누름 · 뗌도 알린다
         public event Func<bool> InteractPressed;
         public event Action InteractReleased;
@@ -55,6 +56,7 @@ namespace ZooTycoon.UI
             m_interactButton.onClick.AddListener(InteractButton_Clicked);
             m_joystick.Moved += Joystick_Moved;
             m_joystick.Tapped += at => WorldTapped?.Invoke(at);
+            m_joystick.WorldDrag += (at, phase) => WorldDrag?.Invoke(at, phase) == true;
             PointerRelay relay = m_interactButton.gameObject.AddComponent<PointerRelay>();
             relay.PointerDown += InteractButton_PointerDown;
             relay.PointerUp += InteractButton_PointerUp;
@@ -121,12 +123,13 @@ namespace ZooTycoon.UI
             if (!focused)
             {
                 CancelAction();
+                CancelWorldDrag();
             }
         }
 
         private void OnDisable()
         {
-            m_worldPointer = null;
+            CancelWorldDrag();
             ReleaseInteract();
         }
 
@@ -219,25 +222,53 @@ namespace ZooTycoon.UI
         // 2026-09-24 사용자 요청: 행동을 할 수 있을 때 버튼이 숨쉰다(1 → 1 + breathScale → 1, breathSeconds 주기). 켜질 때마다 1배부터
         private UnityEngine.InputSystem.Pointer m_worldPointer;
         private Vector2 m_worldDown;
+        private bool m_worldDrag;
+
+        private void CancelWorldDrag()
+        {
+            if (m_worldDrag) WorldDrag?.Invoke(Vector2.zero, UnityEngine.TouchPhase.Canceled);
+            m_worldDrag = false;
+            m_worldPointer = null;
+        }
 
         // 아래쪽은 조이스틱이 탭과 드래그를 구분한다. 그 밖의 월드와 PC 클릭도 같은 동작으로 보낸다.
         private void LateUpdate()
         {
             var pointer = UnityEngine.InputSystem.Pointer.current;
-            if (pointer == null || Editing || !Application.isFocused)
+            if (pointer == null || Editing || !Application.isFocused || m_worldPointer != null && m_worldPointer != pointer)
             {
-                m_worldPointer = null;
+                CancelWorldDrag();
                 return;
             }
             Vector2 at = pointer.position.ReadValue();
+            if (pointer is Touchscreen touch && touch.primaryTouch.phase.ReadValue() == UnityEngine.InputSystem.TouchPhase.Canceled)
+            {
+                CancelWorldDrag();
+                return;
+            }
             int id = pointer is Touchscreen screen ? screen.primaryTouch.touchId.ReadValue() : pointer.deviceId;
             if (pointer.press.wasPressedThisFrame)
             {
+                CancelWorldDrag();
                 m_worldPointer = EventSystem.current.IsPointerOverGameObject(id) ? null : pointer;
+                m_worldDrag = m_worldPointer != null && WorldDrag?.Invoke(at, UnityEngine.TouchPhase.Began) == true;
                 m_worldDown = at;
             }
             if (m_worldPointer == null) return;
-            if (pointer != m_worldPointer || (at - m_worldDown).sqrMagnitude > 9f)
+            if (m_worldDrag)
+            {
+                if (pointer.press.wasReleasedThisFrame)
+                {
+                    WorldDrag?.Invoke(at, EventSystem.current.IsPointerOverGameObject(id)
+                        ? UnityEngine.TouchPhase.Canceled : UnityEngine.TouchPhase.Ended);
+                    m_worldPointer = null;
+                    m_worldDrag = false;
+                }
+                else if (!pointer.press.isPressed) CancelWorldDrag();
+                else WorldDrag?.Invoke(at, UnityEngine.TouchPhase.Moved);
+                return;
+            }
+            if ((at - m_worldDown).sqrMagnitude > 9f)
                 m_worldPointer = null;
             else if (pointer.press.wasReleasedThisFrame)
             {

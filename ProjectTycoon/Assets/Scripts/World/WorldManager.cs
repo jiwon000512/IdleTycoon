@@ -76,10 +76,10 @@ namespace ZooTycoon.World
             plazaView.Expanded += View_Expanded;
             m_views[mall.Bakery] = m_shopView;
             m_views[mall.Plaza] = plazaView;
+            plazaView.BindDeliveries(mall);
             m_views[mall.Village.First] = plazaView.CreateNeighborhood(mall.Village.First, m_plazaPrefab, new Vector3(-60f, 60f, 0f));
             m_views[mall.Village.Second] = plazaView.CreateNeighborhood(mall.Village.Second, m_plazaPrefab, new Vector3(-120f, 60f, 0f));
             m_views[mall.Village.Room] = plazaView.CreateRoom(mall.Village.Room, m_plazaPrefab, new Vector3(-180f, 60f, 0f));
-            plazaView.BindDeliveries(mall);
 
             for (int i = 0; i < mall.Farms.Count; i++)
             {
@@ -108,12 +108,26 @@ namespace ZooTycoon.World
             FollowWombat();
         }
 
-        // 곳 원점(월드). 곳 좌표 = 월드 − 원점
+        private System.Numerics.Vector2 StoryPoint(Vector2 screen)
+        {
+            Vector3 at = m_camera.GetComponent<Camera>().ScreenToWorldPoint(screen);
+            return new System.Numerics.Vector2(at.x, at.y) - OriginOf(m_mall.Active);
+        }
+
         public void TapStory(Vector2 screen)
         {
-            if (m_mall.Scene.Action == StoryAction.None) return;
-            Vector3 at = m_camera.GetComponent<Camera>().ScreenToWorldPoint(screen);
-            m_mall.Scene.TryTap(new System.Numerics.Vector2(at.x, at.y) - OriginOf(m_mall.Active));
+            if (m_mall.Scene.Action != StoryAction.None) m_mall.Scene.TryTap(StoryPoint(screen));
+        }
+
+        public bool DragStory(Vector2 screen, UnityEngine.TouchPhase phase)
+        {
+            StoryScene scene = m_mall.Scene;
+            if (scene.Beat != StoryBeat.Grafting) return false;
+            if (phase == UnityEngine.TouchPhase.Began) return scene.GrabBranch(StoryPoint(screen));
+            if (phase == UnityEngine.TouchPhase.Canceled) scene.DropBranch(null);
+            else if (phase == UnityEngine.TouchPhase.Ended) scene.DropBranch(StoryPoint(screen));
+            else scene.MoveBranch(StoryPoint(screen));
+            return true;
         }
 
         internal void StoryFocus(StoryBeat beat, System.Numerics.Vector2 point)
@@ -126,6 +140,11 @@ namespace ZooTycoon.World
             if (reply && (Mathf.Abs(point.X - player.X) > camera.orthographicSize * camera.aspect ||
                 Mathf.Abs(point.Y - player.Y) > camera.orthographicSize)) point = m_mall.Scene.Table;
             var center = OriginOf(m_mall.Active) + System.Numerics.Vector2.Lerp(player, point, 0.55f);
+            if (beat == StoryBeat.Sunlit)
+            {
+                // 문 안쪽 묘목과 문 옆에 선 이끼를 함께 담는다.
+                center.X = OriginOf(m_mall.Active).X + (point.X + m_mall.Scene.Neighbor.Position.X) * 0.5f - 0.37f;
+            }
             float duration = (float)m_mall.Village.Config.LineSeconds * (reply ? 3f : 1f);
             m_camera.Spot(() => new Vector2(center.X, center.Y + k_BodyCenter), duration,
                 () => (reply ? m_mall.Scene.Beat < StoryBeat.Reply : m_mall.Scene.Beat != beat) ||

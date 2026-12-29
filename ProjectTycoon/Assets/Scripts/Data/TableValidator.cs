@@ -686,6 +686,8 @@ namespace ZooTycoon.Data
                 "s_knock_dew", "s_quiet", "s_kitchen", "s_together_dew", "s_seed", "s_resume_shop",
                 "s_orchard_follow", "s_orchard_tree", "s_orchard_mark", "s_orchard_branch",
                 "s_orchard_open", "s_orchard_light",
+                "s_orchard_take", "s_orchard_carry", "s_orchard_tie", "s_orchard_graft", "s_orchard_drag",
+                "s_orchard_one", "s_orchard_two", "s_orchard_hint", "s_orchard_bird",
                 "s_story", "s_help", "s_all", "s_supper", "s_invite", "s_watch",
                 "s_near", "s_go", "s_later", "s_note", "s_next", "s_stay",
                 "s_rest", "s_b01", "s_b02", "s_stop", "s_chair", "s_envelope",
