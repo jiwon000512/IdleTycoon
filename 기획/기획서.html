@@ -225,16 +225,94 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
 #cafe-demo .demo-caption{display:flex;align-items:center;justify-content:space-between;padding:0 14px 2px;font-size:13px;color:#6d5748}
 #cafe-demo .demo-caption button{background:transparent;color:#76482e;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:400px){#cafe-demo .shelf{right:-37px}#cafe-demo .owner{left:73%}#cafe-demo .visitor{left:24%}#cafe-demo .pot{left:-6px}}
+/* 5~6장. 같은 여행 수첩에서 방과 열차를 고른다. */
+#trip-book{max-width:460px;margin:20px auto;border-radius:16px;border:2px solid #563629;overflow:hidden;background:#fff8e8;color:#392b23;line-height:1.52;font-size:15px;--dark:#283b4a;--leaf:#296153}
+#dew-trial{max-width:420px;margin:14px auto 18px;color:#3c261c;background:#fffaed;overflow:hidden;border:2px solid #694736;border-radius:15px}
+#dew-trial [hidden]{display:none!important}
+#dew-trial .dusk{height:208px;position:relative;background:linear-gradient(180deg,#4b3750 0%,#755458 42%,#432f3b 42% 46%,transparent 46%),repeating-linear-gradient(0deg,#885337 0 4px,#ac724c 4px 21px)}
+#dew-trial .dusk img{position:absolute;left:50%;bottom:38px;transform:translateX(-50%);image-rendering:pixelated;max-width:34%;height:78px;object-fit:contain}
+#dew-trial img.curtain{bottom:auto;height:68px;top:-3px;max-width:45%}
+#dew-trial img.light{left:12%;height:56px;top:5px;filter:drop-shadow(0 3px 17px #ffc960)}
+#dew-trial img.chef{left:77%;bottom:47px}
+#dew-trial img.hero,#dew-trial img.guest{left:23%;bottom:45px}
+#dew-trial img.friend{bottom:78px}
+#dew-trial img.table{bottom:10px;height:89px;max-width:54%}
+#dew-trial img.fish{height:35px;bottom:54px}
+#dew-trial .cup{position:absolute;left:calc(50% - 37px);bottom:59px;border:3px solid #59393b;border-radius:50% 50% 10px 10px;background:#e8f2f7;width:26px;height:15px;box-shadow:inset 0 4px #7198aa}
+#dew-trial .cup+.cup{left:calc(50% + 10px)}
+#dew-trial .dusk strong{position:absolute;top:18px;left:50%;transform:translateX(-50%);padding:4px 13px;background:#fff6d3;border-radius:12px}
+#dew-trial .meal-story{padding:16px}
+#dew-trial .meal-story p{color:inherit;margin:4px 0 0}
+#dew-trial .meal-actions{padding:0 12px 12px;display:flex;gap:8px}
+#dew-trial button{font:inherit;font-weight:bold;flex:1;min-height:48px;background:#286254;color:white;cursor:pointer;border:0;border-radius:8px}
+#dew-trial button+button{background:#854628}
+#dew-trial[data-scene="one"] .cup:first-of-type{bottom:65px}
+#trip-book [hidden]{display:none!important}
+#trip-book .pass-head{background:var(--dark);color:#ffefce;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+#trip-book .pass-head small{color:#edc589;font-size:.82rem}
+#trip-book .stay{position:relative;height:189px;background:#784334;overflow:hidden}
+#trip-book img{image-rendering:pixelated}
+#trip-book .stay img{position:absolute}
+#trip-book .base{inset:0;width:100%;height:100%;object-fit:cover}
+#trip-book .boards{position:absolute;inset:auto 0 0;height:65px;background:repeating-linear-gradient(#b77646 0 3px,#d9a56b 3px 17px);border-top:5px solid #573823}
+#trip-book .porthole{position:absolute;top:12px;left:24%;width:52%;height:92px;background:#26425d;border:6px solid #503125;box-shadow:inset 0 0 0 4px #b57943,0 4px #d89c5d}
+#trip-book .porthole:before{content:"";position:absolute;top:12px;right:25%;width:22px;height:22px;border-radius:50%;background:#ffecbc}
+#trip-book .porthole:after{content:"";position:absolute;inset:59% 4px 4px;background:linear-gradient(90deg,#357b83 0 58%,#d8c789 58% 75%,#357b83 75%);border-top:3px solid #579398}
+#trip-book .stay.inside .porthole{background:repeating-linear-gradient(90deg,#547168 0 12px,#739385 12px 20px)}
+#trip-book .stay.inside .porthole:after,#trip-book .stay.inside .porthole:before{display:none}
+#trip-book .lamp{left:8%;top:0}
+#trip-book .bookcase{right:-10px;bottom:45px}
+#trip-book .bed{left:1%;bottom:18px}
+#trip-book .guest{bottom:28px;left:48%;transform:translateX(-50%)}
+#trip-book .host{bottom:17px;left:75%;transform:translateX(-50%)}
+#trip-book .bag{bottom:7px;right:3%;width:42px}
+#trip-book .train-scene{position:relative;height:189px;background:#cee0d9;isolation:isolate;overflow:hidden}
+#trip-book .train-scene>img{position:absolute;bottom:46px;z-index:-1}
+#trip-book .pine{left:-9px;width:88px}
+#trip-book .cabin{right:-20px;width:155px}
+#trip-book .line-name{margin:12px auto 0;background:#fff8ec;border:2px solid #734632;padding:4px 9px;width:fit-content;font-size:.83rem;font-weight:700;border-radius:6px}
+#trip-book .rail{position:absolute;bottom:0;width:100%;height:49px;background:#a78b6f;border-top:5px solid #395064}
+#trip-book .rail:before{content:"";position:absolute;inset:0 0 18px;background:repeating-linear-gradient(90deg,#bb9773 0 13px,#775444 13px 23px);border-bottom:5px solid #506378}
+#trip-book .coaches{position:absolute;left:0;right:0;bottom:50px;display:flex;align-items:end;justify-content:center;gap:7px}
+#trip-book .engine,#trip-book .coach{position:relative;border:3px solid #523426;box-shadow:0 4px #39271f}
+#trip-book .engine:after,#trip-book .coach:after{content:"";position:absolute;height:20px;bottom:-21px;left:4px;right:4px;background:radial-gradient(circle at 10px 10px,#ce9854 0 4px,#3c3534 4px 10px,transparent 10px),radial-gradient(circle at calc(100% - 10px) 10px,#ce9854 0 4px,#3c3534 4px 10px,transparent 10px)}
+#trip-book .engine{background:#8c3e2c;width:67px;height:67px;border-top-width:7px;border-radius:4px 4px 0 0}
+#trip-book .engine:before{content:"";position:absolute;left:-30px;bottom:-3px;background:#354e52;width:30px;height:33px;border:3px solid #523426;border-radius:8px 0 0 0}
+#trip-book .engine span{display:block;position:absolute;left:-24px;bottom:34px;width:14px;height:17px;background:#353130;box-shadow:0 -4px 0 2px #553d32}
+#trip-book .engine img{width:42px;display:block;margin:4px auto}
+#trip-book .coach{height:65px;min-width:102px;border-top:7px solid #3c372b;background:#2f6457;display:flex;justify-content:space-evenly;align-items:center;padding-inline:4px;gap:4px}
+#trip-book .cargo{background:#ae6737}
+#trip-book .coach img{width:38px;height:42px;object-fit:contain;background:#fff1d0;border-radius:4px}
+#trip-book .route-map{height:189px;position:relative;display:flex;align-items:center;justify-content:space-around;background:linear-gradient(90deg,#fff4d2 0%,#f4dfb0 48%,#dcc494 50%,#f4dfb0 52%,#fff4d2 100%);border:9px solid #945538;box-sizing:border-box}
+#trip-book .route-map:before{content:"";position:absolute;left:23%;right:23%;top:46%;border-top:3px dashed #976947}
+#trip-book .route-map>*{width:43%;display:flex;flex-direction:column;align-items:center;z-index:1;font-size:14px;font-weight:bold;gap:7px}
+#trip-book .route-map img{width:78px;height:70px;object-fit:contain}
+#trip-book .route-map button{color:#864725;flex:none;background:none;font-size:14px}
+#trip-book .route-map span{padding:2px 9px;border-radius:6px;background:#fff8e3;box-shadow:0 1px 0 #c99965}
+#trip-book .route-map button span{background:#854628;color:white}
+#trip-book[data-stop="marked"] .route-map:before{border-top:5px double #256a53}
+#trip-book[data-stop="marked"] .route-map button span{background:#286254}
+#trip-book .turn{padding:13px 16px 10px}
+#trip-book .turn strong{display:block;font-size:18px;margin-bottom:6px}
+#trip-book .pass-record{border-top:1px dashed #bba882;padding:9px 16px;font-size:13px;color:#72563d}
+#trip-book .pass-buttons{display:flex;gap:8px;padding:0 12px 12px}
+#trip-book button{font:inherit;cursor:pointer;border:0;border-radius:9px;min-height:46px;background:var(--leaf);color:white;font-weight:700;flex:1;padding:7px 6px}
+#trip-book .pass-buttons button+button{background:#854628}
+#trip-book button:focus-visible{outline:3px solid #dc9631;outline-offset:2px}
+#trip-book .book-footer{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #dfceae;margin:0 14px}
+#trip-book .book-footer button{background:none;color:#76412d;font-size:13px;text-decoration:underline;text-underline-offset:3px;flex:none}
+#trip-book .book-footer small{color:#705744}
+@media(max-width:385px){#trip-book .bed{width:90px}#trip-book .bookcase{right:-35px}#trip-book .host{left:73%}#trip-book .coach{min-width:79px}#trip-book .coach img{width:32px}#trip-book .engine{width:52px}}
 </style>
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">기획서 v1.39 · 2026-12-29 · 모바일 우선</div>
+  <div class="eyebrow">기획서 v1.42 · 2026-12-29 · 모바일 우선</div>
   <h1>사업가 웜뱃</h1>
   <p class="meta">Android 세로판 → iOS → Steam 후속 검토</p>
   <p class="lead"><b>산불 뒤 흩어진 이웃들은 어디서 밥을 먹고 있을까?</b> 장사에 능숙한 옛 친구와 빵집을 살린다. 친구는 내게 가게를 맡기는 법을 가르쳐 주고, 나는 친구가 저녁에 먼저 부를 사람을 만들어 준다.</p>
   <nav class="mobile-links" aria-label="모바일 기획 바로가기">
-    <a href="#six-stories">첫 두 이야기</a><a href="#new-places">이끼의 온실</a><a href="#cafe-demo">카페 첫 영업</a><a href="#lantern-hotel">등대 호텔</a><a href="#train-choice">열차 편성</a><a href="#after-six-homes">저녁상과 야시장</a><a href="#mobile-store">수익 모델</a><a href="#mobile-test">검증 순서</a><a href="#decisions">결정 이력</a>
+    <a href="#six-stories">첫 두 이야기</a><a href="#new-places">이끼의 온실</a><a href="#cafe-demo">카페 첫 영업</a><a href="#trip-book">기차로 지점 열기</a><a href="#train-choice">열차 편성</a><a href="#after-six-homes">저녁상과 야시장</a><a href="#mobile-store">수익 모델</a><a href="#mobile-test">검증 순서</a><a href="#decisions">결정 이력</a>
   </nav>
 </header>
 
@@ -275,6 +353,62 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
         <p class="meta">낚시 도감 완성, 거물 전종, 가구 전부 구매는 자유 목표로 남긴다. 이 작은 식사 뒤에도 광장에 모두 모일 날은 남아 있다.</p>
       </div>
     </div>
+      <details class="dew-meal"><summary>2장 · 둘만의 마감 시간</summary>
+        <div id="dew-trial" data-scene="order">
+          <div class="dusk" aria-hidden="true">
+            <img class="curtain" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/restaurant_noren.png">
+            <img class="light" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/oak_lamp.png">
+            <img class="guest" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/Rabbit/Rabbit.png">
+            <img class="chef" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatSushi/WombatSushi.png">
+            <img class="friend" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatGray/WombatGray.png" hidden>
+            <img class="hero" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Stories/wombat_front.png" hidden>
+            <img class="table" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/dining_table.png">
+            <img class="fish" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Dishes/dish_crucian.png">
+            <span class="cup" hidden></span><span class="cup" hidden></span>
+            <strong hidden>똑똑!</strong>
+          </div>
+          <div class="meal-story" aria-live="polite"><b>손님 몫은 끝까지</b><p>회 한 접시가 남았다. 이슬이 빈 그릇 두 개를 들고 손님이 앉은 자리를 바라본다.</p></div>
+          <div class="meal-actions" hidden><button type="button">접시 건네기</button><button type="button" hidden>나중에</button></div>
+        </div>
+        <script>
+        (()=>{
+          const meal=document.getElementById("dew-trial"),el=q=>meal.querySelector(q);
+          const steps=[
+            ["order","손님 몫은 끝까지","회 한 접시가 남았다. 이슬이 빈 그릇 두 개를 들고 손님이 앉은 자리를 바라본다.","접시 건네기"],
+            ["leave","잘 먹었습니다!","마지막 손님이 빈 접시를 주방에 돌려준다. 이슬이 앞치마를 풀었다가 다시 맨다.","간판 뒤집기"],
+            ["seat","오늘은 여기까지","이슬은 늘 주방 쪽에만 서 있었다. 빈 의자를 한 칸 끌어내자 그릇 두 개가 나란히 놓인다.","손님 자리에 앉기"],
+            ["wait","옆집에 밥 먹자고 할 땐…","이슬이 말을 멈추고 빈 그릇을 내 쪽으로 조금 밀어 준다.","그릇 두드리기"],
+            ["one","똑.","주방의 물소리가 잠깐 멎었다. 이슬이 귀를 쫑긋 세운다.","한 번 더"],
+            ["answer","주방에서 똑똑!","구름이 젖은 손을 닦으며 나온다. “왜 이제 불러. 나도 같이 먹으려고 기다렸는데.”","이슬 옆자리 내주기"],
+            ["fruit","식탁 위에 굴러온 사과 한 알","“저 나무, 불이 난 뒤에도 살아 있었구나.” 문밖에서 이끼가 사과를 가리킨다. 두 친구가 나란히 앉아 사과를 나눠 먹는다.","영업 다시 열기"],
+            ["again","다시 영업 중","첫 식사를 기억해 둔다. 다음 장에서 이끼와 함께 사과가 자란 곳을 찾아간다.","처음부터"]
+          ];
+          const [main,exit]=meal.querySelectorAll("button");
+          function draw(i){
+            const [scene,title,words,action]=steps[i];
+            meal.dataset.scene=scene;
+            el(".meal-story b").textContent=title;el("p").textContent=words;
+            el(".guest").hidden=i>1 && i!==7; el(".fish").hidden=i!==0 && i!==7;
+            el(".hero").hidden=i<3 || i===7;el(".friend").hidden=i!==5 && i!==6;
+            el("strong").hidden=i!==4 && i!==5;el("strong").textContent=i===4?"똑.":"똑똑!";
+            meal.querySelectorAll(".cup").forEach(c=>c.hidden=i<2 || i>6);
+            main.textContent=action; main.onclick=()=>draw((i+1)%steps.length);
+            exit.hidden=i<2||i>4;exit.onclick=()=>{draw(1);main.focus({preventScroll:true})};
+          }
+          draw(0);el(".meal-actions").hidden=false;
+        })();
+        </script>
+        <p><b>확정 · 영업을 지키는 조건</b>　기존 서빙 기록부터 확인한다. 한 번이라도 대접한 가게는 두 번째 주문을 요구하지 않는다. 손님이 많아도 빈자리를 기다리지 않게 마감 장면을 따로 보여 준다. 간판을 뒤집고 손님 자리에 앉는다. 장면 동안 횟집 입장과 주문 처리를 잠시 멈춘다. 끝내거나 나가면 바로 다시 연다. 다른 가게와 마을의 시간은 흐른다. 평가 중에는 평가를 먼저 마친다.</p>
+        <p><b>나중에 이어 볼 때</b>　두 번 두드리기 전에 나가면 다시 손님 자리에 앉는다. 구름의 대답을 들은 뒤엔 저녁 약속을 기억하고, 이끼의 사과로 이어 간다. 이 식사는 여섯 주민이 모이는 광장 저녁상과 따로 남긴다.</p>
+      </details>
+    <details open><summary>1~3장을 어디서 이어 갈까?</summary>
+      <ol>
+        <li><b>첫 계산과 빵 봉투.</b> 빵이 진열되면 계산대에서 기다리라는 구름의 조언을 볼 수 있다. 첫 판매가 끝나면 줄을 보고 계산을 맡기는 법을 알려 준다. 실제로 계산을 맡긴 뒤 빵집 진열대에서 봉투를 펴고 크루아상을 열면 계산대에서 식빵과 크루아상 중 하나를 찍는다. 광장 빵집 문 앞에서 이슬을 부르고 구름이 빵을 건네면 1장을 마친다.</li>
+        <li><b>두 그릇에 답하기.</b> 이슬이 집을 얻기 전에는 문가에서 그릇 소리를 듣고, 입주한 뒤에는 집 식탁에서 만난다. 물길을 열고 낚시를 배운다. 지금 횟집은 빵집 별 다섯과 1만 코인으로 연다. 개업 후 첫 서빙을 마친 가게에서 손님 자리에 앉아 답하면 이끼가 과수원 이야기를 꺼낸다. 먼저 개업·서빙한 기록도 인정한다.</li>
+        <li><b>온실로 가는 길.</b> 두 번째 마을이 아직 닫혔다면 기존 마을의 세 집과 굴길부터 안내한다. 두 마을의 나뭇가지를 찾아 어느 쪽부터 붙여도 두 품종이 남는다. 마을마다 다른 가게의 첫 주문까지 받아야 묘목 나눔과 카페로 이어진다. 딸기 찻잔은 기존 개인 부탁으로 남긴다.</li>
+      </ol>
+      <p>현재 안내 35개의 일곱 묶음과 여섯 주인공의 이야기를 따로 기록한다. 먼저 끝낸 일은 다시 시키지 않는다. 횟집까지 연 기존 마을은 3장 도입을 바로 볼 수 있고, 놓친 초대는 따로 이어 본다. 이미 저녁상을 본 마을에 완료한 봉투나 초대를 다시 요구하지 않는다.</p>
+    </details>
     <details><summary>입주 순서가 다르거나 이미 가게를 키웠다면?</summary>
       <ul>
         <li>주역은 집 번호나 고용 순서와 분리한다. 이사 전에는 방문객으로, 이미 산다면 집이나 일터에서 만난다. 구름 외의 점원이 먼저 계산을 맡아도 그 판매를 인정한다. 주역을 만나려고 해고하거나 집을 비울 이유가 없다.</li>
@@ -465,20 +599,157 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
     </section>
     <section id="lantern-hotel" class="chapter-next">
       <h3>05　안개의 등대 호텔 · 늦게 오는 손님</h3>
-      <p>막배가 끊긴 밤, 안개는 등대 아래층에서 낡은 간이침대를 찾아 토끼에게 내준다. 창밖으로 물에 비친 두 번째 달이 보인다. 이튿날 침대맡에 남은 달 그림을 호텔의 첫 간판으로 건다.</p>
-      <div class="grid2">
-        <div class="box"><h3>내가 처음 해 볼 일</h3><p>프런트에서 손님 짐에 달린 그림을 보고 방 열쇠를 건넨다. 창가에서 일출을 그릴 손님에게는 물가 방을, 지친 가족에게는 조용한 안쪽 방을 내준다. 이튿날 아침 식사를 놓고 빈방을 정돈한다.</p></div>
-        <div class="box"><h3>호텔이 커지면</h3><p>굴을 더 파서 붙어 있는 방을 가족실로 합치거나 서로 다른 손님을 받는다. 청소와 조식은 직원에게 맡긴다. 아침에는 빵집의 빵과 과수원의 사과, 카페에서 내린 커피가 한 상에 오른다. 손님은 체크아웃 전 가보고 싶은 가게를 고른다.</p></div>
+      <div id="trip-book" aria-label="등대 호텔에서 산 너머까지 이어 보는 이야기">
+        <div class="pass-head"><strong>안개의 등대 호텔</strong><small>5장　첫 손님</small></div>
+        <div class="stay" aria-hidden="true">
+          <img class="base" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/oak_earth.png">
+          <div class="porthole"></div><div class="boards"></div>
+          <img class="lamp" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/oak_lamp.png">
+          <img class="bookcase" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/bookshelf.png">
+          <img class="bed" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/bed.png">
+          <img class="host" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatAngler/WombatAngler.png">
+          <img class="guest" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/Rabbit/Rabbit.png">
+          <img hidden class="guest" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/Hedgehog/Hedgehog.png">
+          <img class="bag" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Stories/paper.png">
+        </div>
+        <div class="route-map" hidden>
+          <div><img alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Waymarks/hill.png"><span>솔바람 산</span></div>
+          <button type="button"><img alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Neighborhood/hill_home.png"><span>지붕 찍기</span></button>
+        </div>
+        <div class="train-scene" aria-hidden="true" hidden>
+          <img class="pine" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Neighborhood/pine.png"><img class="cabin" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Neighborhood/hill_home.png">
+          <div class="line-name">솔바람 산　⇄　밤나무 고개</div>
+          <div class="rail"></div>
+          <div class="coaches">
+            <div class="engine"><span></span><img class="driver" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/WombatAngler/WombatAngler.png"></div>
+            <div class="coach passenger"><img class="traveler" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/Rabbit/Rabbit.png"><img class="traveler" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Visitors/Hedgehog/Hedgehog.png"></div>
+            <div class="coach cargo" hidden><img class="load" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Decor/plant_pot.png"><img class="load" alt="" src="../ProjectTycoon/Assets/Resources/Sprites/Interiors/cart_load.png"></div>
+          </div>
+        </div>
+        <div class="turn" aria-live="polite" aria-atomic="true"><strong>갈 곳을 잃은 토끼</strong><p>안개가 짙어져 막배가 취소됐다. 등대 아래층에는 한동안 아무도 쓰지 않은 침대가 있다.</p></div>
+        <div class="pass-record">토끼 손님의 첫날</div>
+        <div class="pass-buttons" hidden><button type="button"></button><button type="button"></button></div>
+        <div class="book-footer"><small>5~6장 이야기 시안</small><button type="button" hidden>처음부터</button></div>
       </div>
+      <script>
+      (() => {
+        const book = document.getElementById("trip-book");
+        const pick = selector => book.querySelector(selector);
+        const keys = book.querySelectorAll(".pass-buttons button");
+        const guests = book.querySelectorAll(".guest");
+        const reset = pick(".book-footer button");
+        let room, visit, firstTrain;
+        const stops = {
+          door: ["첫 숙박", "닫힌 나루 앞의 토끼", "막배가 취소됐다. 스케치북을 품은 토끼에게 안개가 등대 아래층 문을 열어 준다.", ["침대를 펴고 창 닦기","moon"]],
+          moon: ["첫 숙박", "“창밖에 달이 두 개예요.”", "이튿날 베개 옆에 물에 비친 달 그림이 남았다. 종이를 뒤집으니 벽 뒤의 복도까지 그려져 있다.", ["그림을 걸고 복도 열기","checkin"]],
+          checkin: ["객실 배정", "밤새 산길을 걸어온 손님", "고슴도치가 아침 햇살에 눈을 찡그린다. 조용히 잘 수 있는 곳을 찾고 있다.", ["물가 방","bright"],["안쪽 방","rest"]],
+          bright: ["객실 배정", "열쇠를 쥔 채로 커튼을 가리킨다", "아침 햇살이 침대까지 닿는다. 고슴도치가 푹 잘 수 있도록 방을 손봐 주자.", ["커튼 닫기","shade"],["안쪽 방으로","rest"]],
+          rest: ["아침 식사", "푹 잔 손님이 조식 쟁반을 살핀다", "고슴도치가 참새 무늬 커피잔과 잎 달린 사과를 번갈아 본다. 열쇠를 돌려받기 전에 산책길을 하나 그려 주자.", ["참새 카페","cafe"],["유리 온실","apple"]],
+          shade: ["아침 식사", "커튼 사이로 고개를 내민 손님", "“오랜만에 늦잠을 잤어요.” 고슴도치가 조식 쟁반을 들여다본다. 쉬었다 가기 좋은 곳을 알려 주자.", ["참새 카페","cafe"],["유리 온실","apple"]],
+          cafe: ["손님 수첩", "오래 앉던 자리에 새 그림이", "고슴도치가 토끼와 그렸던 참새를 발견한다. 다음엔 산 너머 친구에게도 이 그림을 보여 주고 싶단다.", ["열쇠를 걸고 빈방 정돈","return"]],
+          apple: ["손님 수첩", "사과 한 알의 고향", "고슴도치가 한 나무에 다른 사과가 열리는 걸 보고 두 색으로 나무를 그린다. 친구에게 묘목을 보내고 싶단다.", ["열쇠를 걸고 빈방 정돈","return"]],
+          return: ["방명록", "아직 배가 남았는데요?", "토끼가 스케치북을 들고 돌아왔다. “오늘은 자고 가려고 왔어요.” 방명록 속 고향 그림에서 자갈이 익숙한 역 지붕을 알아본다.", ["역 지붕에 도장 찍기","marked"]],
+          marked: ["새 노선", "토끼의 집은 밤나무 고개 너머", "기울어진 지붕에 도장을 찍자 두 마을이 한 줄로 이어졌다. 자갈이 한동안 묵혀 둔 차표를 꺼낸다.", ["자갈과 폐역으로","track"]],
+          track: ["선로 복구", "키를 재던 그 나무 기둥", "낡은 대합실의 기둥에 두 이름이 남아 있다. 자갈이 산 너머 친구 쪽으로 녹슨 분기기를 밀어 본다.", ["끊긴 선로 잇기","empty"]],
+          empty: ["시운전", "비어 있는 첫 객차", "다녀온 열차의 의자에 쪽지 한 장. “나도 여기 가게를 열었어. 네 자리는 비워 놨어.” 자갈이 차표 두 장을 내민다.", ["둘이 기차 타기","visit"]],
+          visit: ["산 너머", "가게 안에 나란히 놓인 두 의자", "친구는 나루 의자에 남아 있던 치수대로 새 의자를 만들었다. 자갈이 앉았다가 웃는다. “우리 이제 이만큼 컸는데.”", ["빈 역사 둘러보기","site"]],
+          site: ["밤나무 고개", "이 마을의 첫 지점", "빈 역사의 창문 너머로 등굣길 아이들과 고개를 넘어온 길손이 보인다. 어느 쪽을 먼저 맞을까?", ["빵집 가판대","bakery"],["참새 카페","coffee"]],
+          bakery: ["지점 개업", "종이 봉투를 든 아이들", "산 너머 첫 손님에게 직접 식빵을 건넨다. 봉투에 찍은 그림을 본 아이가 다음 열차 시간표에도 빵집을 그려 준다.", ["본점으로 돌아가기","dispatch"]],
+          coffee: ["지점 개업", "고갯길의 첫 커피", "긴 벤치에 찻상을 붙이고 길손에게 첫 잔을 건넨다. 창가에 남긴 컵받침에는 참새 옆에 밤송이가 하나 더 그려졌다.", ["본점으로 돌아가기","dispatch"]],
+          dispatch: ["열차 편성", "짧은 승강장, 남은 자리는 한 칸", "", ["객차 연결","guests"],["화차 연결","cargo"]],
+          guests: ["객차 도착", "친구와 돌아온 손님", "", ["화차도 운행하기","both"],["역으로 마중 가기","end"]],
+          cargo: ["화차 도착", "마을로 돌아온 선물", "", ["객차도 운행하기","both"],["역으로 마중 가기","end"]],
+          both: ["승강장 확장", "기다리던 두 칸을 함께", "", ["다음 편을 기관사에게 맡기기","end"]],
+          end: ["저녁상으로", "이번엔 구름이 먼저 묻는다", "다음 열차에서 자갈의 친구가 내린다. 구름이 빵 봉투를 내밀며 묻는다. “다음 장날에 우리랑 같이 앉을래?” 광장에서 똑똑, 그릇 소리가 난다.", ["다른 지점 시험","site"]]
+        };
+        const railStops = new Set(["track","empty","visit","site","bakery","coffee","dispatch","guests","cargo","both","end"]);
+        function show(id) {
+          if (id==="site" || id==="door") { book.dataset.branch=""; firstTrain=""; }
+          if (id==="bakery" || id==="coffee") book.dataset.branch=id==="bakery"?"고개 빵집":"고개 카페";
+          if (id==="door") { room=""; visit=""; firstTrain=""; }
+          if (id==="bright" || id==="shade") room="물가 방";
+          if (id==="rest") room="안쪽 방";
+          if (id==="cafe" || id==="apple") visit=id==="cafe"?"참새 카페":"유리 온실";
+          if (id==="dispatch") firstTrain="";
+          if (id==="guests" || id==="cargo") firstTrain=id;
+          const rail=railStops.has(id);
+          const cafe=visit==="참새 카페";
+          const [stage,title,line,...choices]=stops[id];
+          const changes={
+            dispatch:book.dataset.branch+" 문을 열었다. 호텔에는 빈방이 있고 온실에는 보낼 묘목이 있다. 고슴도치가 "+visit+"에서 보낸 엽서도 도착했다.",
+            guests:"고슴도치가 친구를 데려왔다. "+room+" 열쇠를 받아 짐을 풀고 "+visit+"에 둘이 들른다. 묘목은 다음 편까지 보관한다.",
+            cargo:cafe?"묘목을 보냈더니 산 너머에서 커피잔을 놓을 작은 나무 쟁반이 왔다. 오늘 호텔은 나루에서 오는 손님을 받는다.":"묘목을 보내고 다른 품종의 사과 가지를 받았다. 오늘 호텔은 나루에서 오는 손님을 받는다.",
+            both:(firstTrain==="guests"?"손님이 떠난 자리에 묘목을 실어 보냈다. ":"고슴도치가 친구와 함께 "+visit+"에 들렀다. ")+"두 운행을 마쳐 승강장이 길어졌다. 이제 객차와 화차가 함께 달린다."
+          };
+          book.dataset.stop=id;
+          pick(".pass-head strong").textContent=rail?"자갈의 산악 기차":"안개의 등대 호텔";
+          pick(".pass-head small").textContent=(rail?"6장　":"5장　")+stage;
+          pick(".turn strong").textContent=title;
+          pick(".turn p").textContent=changes[id]||line;
+          pick(".pass-record").textContent=[room,book.dataset.branch||visit,firstTrain?(firstTrain==="guests"?"객차 먼저":"화차 먼저"):""].filter(Boolean).join("　→　") || "방명록에 첫 장을 남겨 보자";
+          const map=id==="return" || id==="marked";
+          pick(".route-map").hidden=!map;
+          const roof=pick(".route-map button");
+          roof.querySelector("span").textContent=id==="marked"?"밤나무 고개":"지붕 찍기";
+          roof.disabled=id==="marked";
+          roof.onclick=()=>keys[0].click();
+          pick(".stay").hidden=rail||map;
+          pick(".stay").classList.toggle("inside",["rest","shade","cafe","apple"].includes(id));
+          pick(".train-scene").hidden=!rail;
+          pick(".line-name").textContent=book.dataset.branch ? "솔바람 산　⇄　"+book.dataset.branch : "솔바람 산　⇄　밤나무 고개";
+          const rabbit=["door","moon","return"].includes(id);
+          guests[0].hidden=!rabbit; guests[1].hidden=rabbit;
+          pick(".passenger").hidden=!["empty","visit","guests","both","end"].includes(id);
+          pick(".cargo").hidden=!["cargo","both"].includes(id);
+          book.querySelectorAll(".traveler").forEach(img=>img.hidden=id==="empty");
+          keys.forEach((button,i)=>{
+            button.hidden=!choices[i];
+            if (choices[i]) {
+              button.textContent=choices[i][0];
+              button.onclick=()=>{ show(choices[i][1]); keys[0].focus({preventScroll:true}); };
+            }
+          });
+        }
+        pick(".pass-buttons").hidden=false;
+        reset.hidden=false; reset.onclick=()=>show("door");
+        show("door");
+      })();
+      </script>
+      <p class="meta">기존 그림과 간단한 기차 도식으로 영업을 따라가는 기획 시안이다. 손님을 맞고 방명록에서 역을 찾은 뒤 기차를 타고 첫 지점을 연다.</p>
+      <p><b>막배가 끊긴 밤</b>　카페에 남은 토끼를 따라 나루 끝 등대로 간다. 안개는 늘 불을 켜서 손님을 집으로 돌려보냈다. 돌아갈 수 없는 밤에 무엇을 해 줄지는 생각해 본 적이 없다.</p>
+      <div class="grid3">
+        <div class="box"><h3>첫 손님은 내가 맞는다</h3><p>막힌 덧창을 밀고 접힌 침대를 펼친다. 열쇠를 집어 토끼에게 건네면 침대 옆에 스케치북이 놓인다. 창밖 물결에 달이 하나 더 뜬다. 아침에 남긴 두 달 그림을 문에 걸면 등대 호텔이 열린다.</p></div>
+        <div class="box"><h3>다음 손님은 짐을 본다</h3><p>프런트에서 손님 가방에 달린 그림을 보고 열쇠를 고른다. 스케치북을 들고 온 손님은 물가 창을, 밤새 걸어온 손님은 안쪽의 조용한 침대를 찾는다. 마음에 안 맞으면 손님이 직접 커튼이나 베개를 가리킨다.</p></div>
+        <div class="box"><h3>아침엔 마을이 움직인다</h3><p>빵과 사과, 커피를 쟁반에 올린다. 조식을 맛본 손님이 잔에 찍힌 참새를 보고 카페를 찾는다. 열쇠가 돌아오면 간판을 청소 중으로 뒤집는다. 침대를 정돈해야 다음 손님을 맞는다.</p></div>
+      </div>
+      <details><summary>호텔을 넓히면 무엇을 맡길 수 있을까?</summary>
+        <p><b>방을 늘리는 순서</b>　첫 방은 물가 단칸방이다. 토끼가 남긴 그림 뒷면에서 벽에 가려진 복도를 발견한다. 복도를 파면 안쪽 방이 생긴다. 옆으로 이어진 빈방은 문을 터서 가족실로 합치거나 다시 나눌 수 있다. 이미 받은 예약과 머무는 손님을 내보내지 않는다.</p>
+        <p><b>내가 맡기는 일</b>　직접 첫 손님을 배웅하면 프런트와 객실 일을 점원에게 맡길 수 있다. 프런트는 빈방을 보고 열쇠를 내주고, 객실 담당은 조식과 청소를 맡는다. 한 명이면 두 일을 순서대로 한다. 서로 다른 가게에서 같은 점원을 동시에 쓰지 않는다.</p>
+        <p><b>영업이 막히지 않게</b>　조식 재료가 모자라면 기본 차를 낸다. 손님이 머무는 동안에는 방을 합칠 수 없다. 빈방이 없으면 다음 예약을 받고 나루에서 줄을 세우지 않는다. 밤과 아침은 장면의 순서다. 실제 시간을 기다리지 않는다.</p>
+      </details>
       <p><b>다시 온 첫 손님</b>　토끼는 이번엔 아직 배가 남았는데도 열쇠를 청한다. “오늘은 자고 가려고 왔어요.” 안개가 밝은 대낮에 처음으로 등대 불을 켠다. 토끼가 방명록에 그린 산 너머 고향을 보던 자갈이 옛 기차역의 이름을 알아본다.</p>
     </section>
     <section id="mountain-train" class="chapter-next">
       <h3>06　자갈의 산악 기차 · 첫 차표 두 장</h3>
-      <p>옛 나루 의자에 자갈과 나란히 키를 재던 친구의 마을이 방명록에 있다. 산길은 끊겼고 묘목을 실은 수레는 고개 앞에서 돌아온다. 자갈과 함께 솔바람 산 너머 폐역의 셔터를 올린다.</p>
-      <div class="grid2">
-        <div class="box"><h3>길을 잇고 직접 탄다</h3><p>무너진 구간을 손으로 쓸어 선로를 놓는다. 첫 열차가 돌아오지만 객차는 텅 비었다. 빈자리에 쪽지가 한 장 놓여 있다. “나도 여기 가게를 열었어. 네 자리는 비워 놨어.” 자갈이 차표 두 장을 내민다. 이번엔 우리가 손님이다.</p></div>
-        <div class="box"><h3>돌아온 뒤엔 운행을 맡는다</h3><p>산 너머 마을을 직접 둘러보고 돌아와 객차와 화차를 편성한다. 남은 객실과 주문을 보고 다음 편을 정한다. 승강장이 길어지면 두 칸을 함께 연결한다. 마음에 드는 편성은 자동으로 왕복한다.</p></div>
+      <p><b>방명록에 그려진 지붕</b>　토끼가 그린 산 너머 역에 익숙한 눈금이 보인다. 옛 나루 의자에 자갈과 친구가 함께 키를 재던 표시다. 묘목을 실은 수레는 여전히 고개 앞에서 돌아온다. 자갈이 낡은 역 열쇠를 내민다.</p>
+      <div class="grid3">
+        <div class="box"><h3>길을 놓는다</h3><p>솔바람 산 뒤 폐역의 문을 연다. 남아 있는 침목 위로 손가락을 밀면 레일이 놓인다. 한 구간씩 눌러도 된다. 마지막 구간에서 자갈이 직접 분기기를 당긴다. 고개 너머로 첫 열차가 출발한다.</p></div>
+        <div class="box"><h3>처음엔 우리가 손님이다</h3><p>돌아온 첫 객차가 비었다. 좌석에 놓인 쪽지 한 장. “나도 여기서 가게를 열었어. 네 자리는 비워 놨어.” 자갈이 표 두 장을 끊는다. 직접 올라타서 산 너머 가게를 방문하면 양쪽 역에서 손님과 주문이 오가기 시작한다.</p></div>
+        <div class="box"><h3>다음 운행을 고른다</h3><p>역에서 호텔 열쇠판과 화물 주문서를 함께 본다. 기관차 뒤에 붙일 칸을 누르면 도착할 손님이나 내보낼 짐이 보인다. 짧은 승강장은 한 칸만 받는다. 첫 왕복을 마치면 같은 편성을 기관사에게 맡긴다.</p></div>
       </div>
+      <details><summary>자동 운행과 마을 살림</summary>
+        <p><b>다음 열차부터 바꾸기</b>　출발한 뒤에는 지금 실은 사람과 짐을 그대로 두고 다음 편만 바꾼다. 객차와 화차를 각각 운행해 본 뒤 승강장을 늘리면 두 칸을 함께 잇는다. 하나만 써도 첫 여행과 저녁상까지 진행할 수 있다.</p>
+        <p><b>손님이 몰리는 시간</b>　객차는 호텔에서 받을 수 있는 숙박객과 당일 손님을 나눠 태운다. 빈방이 없으면 숙박 예약은 다음 편으로 남긴다. 하차한 손님은 방문할 곳이 비는 순서로 출발한다. 나루와 역에 한꺼번에 줄을 만들지 않는다.</p>
+        <p><b>물건이 모자랄 때</b>　온실에 남길 묘목과 가게·납품 수레에 배정한 물건은 빼고 싣는다. 부족한 짐은 다음 편에 보낸다. 출발 전 취소하면 물건이 돌아온다. 운송 중 저장했다가 다시 열어도 같은 짐이 두 번 팔리지 않는다.</p>
+      </details>
+      <div class="callout"><b>확정 · 새로운 마을 개척</b>　호텔에 묵은 손님이 방명록에 자기 동네를 그린다. 역 지붕 표식을 누르면 다음 목적지가 노선도에 찍힌다. 직접 기차를 타고 가서 거리를 걸어 보고, 그 마을에 어울리는 가게를 골라 새 지점을 연다.</div>
+      <div class="grid2">
+        <div class="box"><h3>첫 지점 · 밤나무 고개</h3><p>자갈의 친구와 빈 역사를 연다. 등굣길 아이들은 들고 갈 빵을 찾고, 고개를 넘은 길손은 앉아서 마실 것을 찾는다. 가판대를 수리해 빵집을 열거나 벤치에 찻상을 붙여 카페를 연다. 첫 손님에게 직접 건네면 기차 시간표에 지점 간판이 찍힌다.</p></div>
+        <div class="box"><h3>돌아온 뒤 · 다음 목적지</h3><p>본점에서 익힌 메뉴와 점원에게 맡기는 방식을 이어 쓴다. 지점은 기본 메뉴로 영업한다. 화차에 재료를 실으면 지역 메뉴를 더하고 객차로 손님을 보낼 수 있다. 지점 첫 단골이 등대 호텔에 묵으며 아직 노선도에 없는 다음 역을 그린다.</p></div>
+      </div>
+      <p><b>지점을 열어도 남는 것</b>　원래 두 마을과 가게, 집, 점원은 그대로다. 열쇠나 차표를 잃을 일이 없도록 발견·개통·첫 방문·지점 개업을 따로 저장한다. 편성을 바꾸기 위해 지점을 닫지 않는다. 두 번째 개척은 저녁상 뒤 자유롭게 이어 간다.</p>
+      <p><b>다시 돌아왔을 때</b>　직원이 맡은 영업과 기관사의 운행은 기존 오프라인 정산 시간 안에서만 이어진다. 한 손님이 숙박·관광·귀가 순서로 움직인다. 호텔과 카페에서 동시에 손님을 세지 않는다. 다음 장면이 남아 있으면 열쇠판이나 승차권 한 곳에만 표시한다.</p>
+      <details><summary>첫 운행에서 비교할 두 선택</summary>
     <div class="orchard" id="train-choice">
       <div class="eyebrow">첫 노선 개통 뒤　 /　 편성 체험</div>
       <h3>다음 기차에 어떤 칸을 붙일까?</h3>
@@ -494,6 +765,7 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
       </fieldset>
       <p class="meta">두 선택 모두 다음 운행부터 바꿀 수 있다. 접속을 쉬어도 주문이 취소되거나 예약 손님이 사라지지 않는다.</p>
     </div>
+      </details>
       <p><b>저녁상으로</b>　다음 열차에서 자갈의 친구가 내린다. 역 벤치에는 스케치북을 편 토끼가 두 친구의 재회를 그린다. 역에 먼저 마중 나온 구름이 챙겨 둔 빵을 건네며 직접 묻는다. “다음 장날에 우리랑 같이 앉을래?” 역 앞 길등을 따라가면 광장에 기다리던 식탁이 놓여 있다.</p>
     </section>
     <div class="callout"><b>여섯 자리가 다 차는 날</b>　구름이 챙긴 봉투를 열면 첫날 내가 찍은 그림이 나온다. 이슬이 그릇을 두 번 두드리자 이번엔 마을 여기저기서 답이 온다. 마지막까지 서 있던 내 발밑으로 자갈이 의자를 밀어 준다. “다 왔는데, 넌 왜 서 있어?”</div>
@@ -570,6 +842,14 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
       <div class="box"><h3>3　보너스 없이도 다음 일이 궁금한가?</h3><p>첫 고용과 개업, 온실 복귀까지 광고 없이 먼저 본다. 이후 같은 저장에서 기본 정산, 순수익 두 배, 추가 1,000코인 상한을 비교한다. 상한이 있으면 추가 금액만 적는다.</p></div>
     </div>
     <p><b>후반 세 장의 연결</b>　좌석 방향에 따라 단골의 주문이 달라지는지, 카페에서 만난 토끼를 호텔과 역에서 다시 알아보는지, 예약 상황과 주문을 보고 기차 편성을 바꾸는지 확인한다. 빈방이 없어도 화물을 보낼 수 있고 주문이 없어도 객차를 운행할 수 있어야 한다. 같은 자리에 손님이 몰리지 않도록 역에서 출발 시점을 나눈다.</p>
+    <details><summary>호텔과 기차를 실제로 만들 때 확인할 것</summary>
+      <ul>
+        <li>첫 침대, 두 번째 방과 첫 선로는 재료가 없는 저장에서도 이야기 안에서 복구한다. 확장 비용은 별도 검증한다. 카페의 두 경로와 선행 기록을 모두 인정한다.</li>
+        <li>아침에 돌아온 열쇠, 청소 완료, 다음 손님 배정 순서가 지켜져야 한다. 조식을 준비하다 앱을 닫아도 같은 재료를 다시 쓰지 않는다. 예약이 있는 가족실은 편집할 때 보호한다.</li>
+        <li>시운전의 빈 객차는 한 번만 나온다. 화차부터 운행해도 친구가 탄 이야기 열차는 따로 도착한다. 둘 다 운행해서 승강장을 늘리는 일은 선택이다.</li>
+        <li>아직 호텔이나 기차가 없는 저장도 기존 저녁상을 다시 볼 수 있다. 여섯 장을 마친 뒤에는 새 초대 장면만 이어 붙인다. 광고, 가구 도감, 모든 여행 수첩은 조건에서 뺀다.</li>
+      </ul>
+    </details>
     <p><b>두 배를 바로 확정하지 않는 이유</b>　세 번째 고용 직후 저장 5개의 8시간 평균 순수익은 계산대 첫 강화 전 2,701코인, 강화 뒤 3,606코인이었다. 두 배면 각각 5,402와 7,212코인이다. 강화 전에도 1,000코인을 더하면 케이크 비용 3,000코인을 넘긴다. 보너스를 1,000코인으로 제한할 때도 계산대 강화와 직접 판매를 건너뛰는지 살핀다. 보너스 없이 진행이 답답하면 기본 경제부터 조정한다.</p>
     <p><b>수익 판정</b>　같은 기간 신규 이용자 1명당 광고 수익과 영구 상품별 구매액을 분리해 본다. 광고는 기회가 있던 사람 중 선택·완료 비율, 상품은 미리 본 사람 중 구매 비율을 함께 본다. 건너뛰기 구매 후 줄어든 광고 수익까지 포함해 전체를 비교한다. 재방문이나 첫 고용이 줄어들면 원인을 확인할 때까지 확대를 보류한다.</p>
     <p class="meta">근거는 기획/포트폴리오.md의 복귀 정산 실험과 Tools/Balance 기록이다. 후반 두 판은 첫날 100분, 이후 하루 50분으로 자동 진행했다. 실제 플레이 시간, 구매율과 매출은 미측정이다. 보상액과 가격은 개발 검증 전까지 시험값으로 둔다.</p>
@@ -578,7 +858,7 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
 </section>
 
 <section id="decisions">
-  <div class="sec-head"><span class="n">00</span><h2>확정 결정 · 변경 이력</h2></div><p class="meta">같은 항목은 최근 결정을 따른다. <a class="mobile-jump" href="#cafe-plan">v1.39 결정으로 이동</a></p>
+  <div class="sec-head"><span class="n">00</span><h2>확정 결정 · 변경 이력</h2></div><p class="meta">같은 항목은 최근 결정을 따른다. <a class="mobile-jump" href="#closing-time">v1.42 결정으로 이동</a></p>
   <div class="tbl"><table>
     <tr><th>항목</th><th>결정</th><th>날짜</th></tr>
     <tr><td><b>지상</b></td><td><b>전부 폐기</b>(존 맵·타일·숲·동물원 레벨). 게임은 곧장 빵집 굴에서 시작한다. 10장 Q4는 이것으로 대체</td><td>09-23</td></tr>
@@ -727,8 +1007,12 @@ footer{margin-top:60px;color:var(--muted);font-size:.8rem}
   <tr id="latest-chapters"><td><b>4~6장 순서</b></td><td>이끼의 유리 온실 뒤에 4장 새 상점, 5장 호텔, 6장 기차를 연다. 그 뒤 여섯 이웃과 저녁상을 차리고 냇가 야시장을 이어 간다. 4장 업종은 v1.38에서 카페로 정했다. 세부 연출과 운영 방식은 시안이다. <a class="mobile-jump" href="#long-stories">후반 세 이야기</a> · <a class="mobile-jump" href="#train-choice">열차 편성 체험</a></td><td>2026-12-29</td></tr>
   <tr id="latest-cafe"><td><b>4장 카페</b></td><td>이끼의 유리 온실과 과일 가게 다음에 카페를 열고, 호텔과 기차를 잇는다. 도토리의 참새 카페라는 이름, 좌석에 따라 달라지는 단골과 토끼 여행자 이야기는 시안이다. <a class="mobile-jump" href="#shop-four">4장 이야기</a> · <a class="mobile-jump" href="#cafe-choice">좌석 배치 체험</a></td><td>2026-12-29</td></tr>
   <tr id="cafe-plan"><td><b>4장 단골의 지정석</b></td><td>점원에게 판매를 맡긴 뒤에는 자리를 꾸며 새 단골을 맞는다. 서로 알게 된 손님들이 다음에는 함께 온다. 첫 두 손님과 컵받침, 그림·메뉴, 호텔로 이어지는 연출은 시험안이다. <a class="mobile-jump" href="#cafe-demo">카페 첫 영업 체험</a></td><td>2026-12-29</td></tr>
+  <tr id="ongoing-work"><td><b>작업 이어가기</b></td><td>끝난 일은 검증한 뒤 다음 작업으로 이어 간다. 다음 할 일이 불분명하면 추천안을 담은 객관식으로 제안한다.</td><td>2026-12-29</td></tr>
+  <tr><td><b>호텔과 기차 · 세부 기획</b></td><td>토끼의 첫 숙박에서 자갈의 첫 여행으로 이어진다. 장기 성장 방향은 v1.41에서 정했다. <a class="mobile-jump" href="#trip-book">5~6장 체험</a></td><td>2026-12-29</td></tr>
+  <tr id="closing-time"><td><b>둘만의 마감 시간</b></td><td>이슬과 마지막 손님을 배웅하고 간판을 뒤집는다. 손님 자리에 앉아 그릇을 두 번 두드리면 구름이 답한다. 마감 중에는 주문을 지키고 끝나면 곧바로 영업한다. 먼저 서빙한 마을도 인정한다.</td><td>2026-12-29</td></tr>
+  <tr id="expansion"><td><b>마을 개척과 첫 구현</b></td><td>호텔 방명록에서 다음 역을 발견하고 직접 기차로 찾아가 지점을 연다. 실제 게임에는 구름의 첫 계산부터 빵 봉투, 이슬 초대까지 1장을 먼저 연결한다. 기존 계산 담당자와 빵 선택을 보존한다. 방문 중인 구름도 봉투를 남긴다. 확인한 계산 안내와 이슬 초대는 저장하고, 초대를 나중에 해도 다른 주민 부탁은 이어진다.</td><td>2026-12-29</td></tr>
 </table></div>
-  <p class="meta">v1.39 (2026-12-29) 4장 핵심을 단골의 지정석으로 정했다. 첫 영업과 두 갈래의 만남, 마지막 주문 체험을 추가했다. · v1.38 (2026-12-29) 4장 업종을 카페로 정했다. · v1.37 (2026-12-29) 후반 세 장의 순서를 새 상점·호텔·기차로 정했다. · v1.36 (2026-12-29) 현재 분량은 두 주민의 이야기로 잡고, 이끼의 유리 온실과 두 마을 과일 가게를 첫 확장으로 정했다. · v1.35 (2026-12-29) Android 세로판을 먼저 개발한다. 모바일 수익 모델과 복귀 흐름을 기획하고 저녁상 다음 이야기는 냇가 야시장으로 정했다. · v1.34 (2026-12-28) 기존 그림을 고친 뒤 원본과 겹쳐 검수하기로 했다. · v1.33 (2026-12-27) 빵집과 냇가 광장에 참나무 굴 화풍과 물가 반사광을 선택했다. · v1.32 (2026-12-23) PC 시작 배치와 가로 메뉴를 정했다. · v1.31 (2026-12-23) Steam PC판을 먼저 개발하고 추후 모바일로 이식한다. · v1.30 (2026-12-23) 친구가 장사를 가르쳐 주고 주인공은 친구가 이웃과 가까워지도록 돕는 관계를 정했다. · v1.29 (2026-12-23) 첫 사업을 함께하는 오랜 친구의 역할과 이름 짓기를 정했다. · v1.28 (2026-12-23) 편집 실수 방지와 첫 고용, 장소 표시와 편지 수령을 다듬는다. · v1.27 (2026-12-23) 플레이 피드백을 게임 디자인 철학으로 정리하고 작업 시작과 검증에 연결했다. · v1.26 (2026-12-22) 굴 복구와 첫 고용 안내, 얼굴 명패, 모바일 이동 및 화면 여백과 편지 동봉 그림을 반영했다. · v1.25 (2026-12-22) 이웃 여섯의 이삿짐, 열두 부탁과 광장 저녁상을 넣었다. · v1.24 (2026-12-22) 마을부터 가방까지 여섯 단계에 걸쳐 그림과 동작, 상태 표시를 다듬었다. · v1.23 (2026-12-22) 냇물 마을의 꽃길과 솔바람 산의 샘터 골목을 구분했다. · v1.22 (2026-12-22) 흙을 파는 방향, 냇가 잔교, 찌와 큰 입질 연출을 고쳤다. · v1.21 (2026-12-22) 검증한 앞 작업의 자동 커밋과 푸시 범위를 확정했다. · v1.20 (2026-12-22) 입질을 잡는 손으로 바로 감고, 섬에서 찌가 떨어질 자리를 표시한다. · v1.19 (2026-12-22) 첫 고용 준비량과 농장·오븐 안내를 다듬고 강화 계산대의 유예 시간을 15분 30초에서 14분으로 조정했다. · v1.18 (2026-12-20) 글자 가독성과 그림 간판을 정했다. · v1.17 (2026-12-20) 냇물과 호수에 높낮이가 다른 물가를 만든다. · v1.16 (2026-12-19) 냇가 골목과 두 나루의 물가 풍경을 정했다. · v1.15 (2026-12-19) 영상 검토로 가독성, 방, 가게, 주민 행동, 광장 성장 순으로 개선한다. · v1.14 (2026-12-19) 주민 집 방문과 가구 꾸미기를 정했다. · v1.13 (2026-12-19) 계산대 강화와 접속 간격별 수입, 여섯 주민의 집 앞 소원을 정했다. · v1.12 (2026-12-19) 부재 시간에 따라 점원 부탁이 매출에 주는 영향을 조정하고 복귀 보상을 나눴다. · v1.11 (2026-12-19) 손낚시 강화, 횟집 운영, 배치와 팁, 소리·진동과 고용 안내를 정했다. · v1.10 (2026-12-19) 가방에 개인 낚시 기록과 미발견 물고기의 장소를 보여 준다. · v1.09 (2026-12-19) 빵집 매니저의 승진과 동료 복귀를 정했다. · v1.08 (2026-12-19) 낚시터 확장 A, 거품과 등불, 명물 요리와 유물 조각을 정했다. · v1.07 (2026-12-19) 첫 빵집까지 파는 순서와 안내 편지, 파기 값과 보상을 정했다. · v1.06 (2026-12-19) 첫 집, 주민 고용과 단골, 광장 휴식, 품질과 납품, 도감과 이웃 산 확장, 선택 절차를 반영했다. · v1.05 (2026-12-16) 설계 65의 배 손님과 행상, 나루, 폭포와 호수, 웜뱃 집을 연결했다. · v1.04 (2026-11-22) 굴 속 냇물 마을(설계 65): 광장 다시 기획 — 전제 넷 중 A 냇물 마을, 첫 슬라이스는 둑 세 번 두드려 터뜨리기 · 얕은 냇물 · 새 그림 없음. · v1.03 (2026-10-15) 가지 굴 광장 · 튜토리얼 뼈대(설계 64): 광장을 마당 2 × 2에서 파 내려가는 굴길 + 주머니로, 문 · 석상 · 행상은 주머니, 장식 · 석상 · 행상은 횟집 뒤, 편지 = 까닭 · 퀘스트 = 손. · v1.02 (2026-10-15) 편지 단추(설계 63): 우체통 삭제 · 편지는 오른쪽 메뉴 줄 맨 아래 · 새 편지 빛 테 + 봉투 날아옴 + 10초 톡. · v1.01 (2026-10-14) 우편함 알림(설계 62): 광장 우체통 · 날아오는 봉투 · 10초 톡, 카드 자동 열림 없앰. · v1.00 (2026-10-14) 지하 호수의 섬들(설계 61): 낚시터를 작은 갈대섬에서 다리로 넓히는 섬들로, 그림자 명물 · 떠내려온 상자 · v0.99 (2026-10-12) 낚시터 되돌림: 설계 58 · 60 폐기, 설계 53 가로 구간으로 · v0.98 (2026-10-12) 비버 댐 낚시터(설계 60): 둑 칸 파기 대신 비버에게 물고기 주기 → 물 넓히기 → 댐 헐기 → 아래 층 · v0.97 (2026-10-12) 대화로 이어지는 시작 흐름 · 점원(설계 59): 우편함 편지 + 손님 소문 · 빵집 닫힌 문 · 점원은 손이 모자랄 때 · 특기 · 부탁 · 매니저 · v0.96 (2026-10-12) 층계 웅덩이 낚시터(설계 58): 작은 웅덩이에서 시작 · 세로 층(상류 · 하류) · 광장 젖은 벽 파기 · 물속 발견 · v0.95 (2026-10-12) 낚시 손질: 잔해는 순수 끌기 · 찌는 끌려감 · v0.94 (2026-10-12) 레드닷 알림(설계 57, 그림 A) · 연 빵 칩 자물쇠 · 손님은 계산해 줄 사람이 있는 계산대로 · 점원 스크롤 · 길잡이 화살표 A 26×30 · v0.93 (2026-10-12) 행동 단추 값 표시(설계 56): 흙 밭 · 굴 칸 값 표식 삭제, 단추 아래 CoinPill 값(모자라면 빨강) · v0.92 (2026-10-12) 카드 크기 복구 · 곳 이름표 삭제 · 화살표 반 · v0.91 (2026-10-12) 할 일 카드 0.75배(한 텍셀 3px) · 길잡이 곳 이름표 글자 2배 · v0.90 (2026-10-12) 할 일 카드 그림: 아트방 화풍 A 「물건 하나」 16장(3배) · v0.89 (2026-10-12) 길잡이는 가리키기만(자동 이동 삭제, 계산대 · 도마 자리 붙기는 그대로) · 곁에 닿으면 행동 단추 톡톡 · v0.88 (2026-10-12) HUD 손질: 편집 단추 줄 복귀 · 행상은 왼쪽 소식 줄 · 자동 이동 끝엔 앞 보기 · 길잡이 도착 시 행동 단추 톡톡 · v0.87 (2026-10-12) 할 일 카드 다시 짜기(설계 55 3단계): 이름 아랫줄에 진행 점 · 늘 보이는 보상 캡슐(진행 중 크림 · 다 함 금빛) · 화살표와 「안내 중」 · 「완료」 글 없앰 · 새 할 일마다 톡 + 빛줄기 한 바퀴 · 도장은 카드 한가운데 · 걸음 그림은 행동 그림으로 새로(아트방) · v0.86 (2026-10-12) HUD 구조 기획 2회차: 할 일 카드는 위 가운데 그대로 · 평가 중 숨김 · 카메라가 위쪽 카드 띠만큼 더 올라감 · v0.85 (2026-10-12) 점원이 일하지 않는 계산대는 웜뱃이 대신 계산 · 「가기」는 점원 없는 사물 먼저 · v0.84 (2026-10-12) 낚시터 넓히기 그림 확정: 바위벽 · 댐 · 마른 강바닥 · 잔해는 권장안 A · v0.83 (2026-10-09) 할 일 카드(설계 55 2단계): 카드 자체가 버튼 · 안내 중은 화살표 톡톡 + 테두리 빛줄기 · 받기는 도장 쾅과 함께 코인이 코인 알약으로 · 테두리 B 주황 한 칸 · 도장 A 동그라미 · 메뉴 단추 C 둥근 네모 104px · 가방 아이콘 A 가죽 배낭 · 행상 칸(18칸 얼굴 · 없을 때 회색 · 시간 이름표) · v0.82 (2026-10-09) HUD 구조 1단계(설계 55): 오른쪽 메뉴 줄 104px(행상 · 점원 · 가방 · 오늘의 일) · 행상 시간은 줄 칸 · 창고 + 유물 = 가방(마지막 탭) · 편집은 행동 단추 위 · v0.81 (2026-10-09) HUD 구조 기획 1회차: 할 일 카드는 위 가운데(카드 자체가 버튼) · 메뉴는 오른쪽 줄 104px(상점 자리 · 행상 · 점원 · 가방 · 오늘의 일) · 편집은 행동 단추 위 · 창고 + 유물 = 가방 · 행상 시간은 아이콘 밑 · v0.80 (2026-10-09) 설계 54 마무리: 보상 숫자 B · 퀘스트 순서(별 5 · 좌대 당김) · 길잡이 화살표 A 금빛 세모 · 화면 끝 90도 · 오프라인 빵 비중 나눔 · 점원은 빈 진열대를 진열대 없는 빵에 비켜 줌 · v0.79 (2026-10-09) 가이드 · 퀘스트 · 일일 미션 구현(설계 54): 할 일 알약 · 「가기」로 걸어감 + 화살표(키 큰 사물 위 · 화면 끝은 HUD를 비킴) · 이미 된 걸음 모아 지급 · 메뉴 걸음은 버튼 톡톡 · 오늘의 일 다섯 → 점수 → 상자 셋(장마다 1분 수입) · 숫자 · 그림은 임시 · v0.78 (2026-10-08) 가이드 · 퀘스트 · 일일 미션 기획 1회차: 위 가운데 할 일 알약(평가 중에는 평가 카드) · 「가기」로 웜뱃이 걸어감 + 화살표 · 퀘스트는 안내만 · 일일 미션 다섯과 점수 상자 셋 · 숫자는 밸런스방 · v0.77 (2026-10-07) 낚시터 넓히기(설계 53): 구간이 양옆으로 이어진 한 굴 · 바위 뚫기 → 댐 허물기(잔해 줄다리기) → 물이 차 새 물고기 · 어종과 무게는 구간 · 크기 표에서 · 좌대에 광장 손님 · v0.76 (2026-10-07) 강가 낚시 2회차 기획: 먼저 낚시터 넓히기(한 공간 · 돌 뚫기 · 손님 낚시) · 깊이는 댐 허물기 · 강이 웜뱃을 데려오는 것은 넣지 않음 · v0.75 (2026-10-07) 낚시 손질: 둑 선 −6.4(물이 방의 ⅔) · 손에 맞는 대(앞 · 옆 같은 막대, 피벗 = 쥐는 점) · 줄 · 찌는 몸 위 · 찌 포물선 · 낚으면 만세(털썩 삭제) · 둑 띠는 벽 안쪽만 · 둑 · 물 소품 넷 · v0.74 (2026-10-07) 강가 낚시 1회차(설계 52): 낚시 디펜스를 지우고 굴 속 강가에서 직접 던지는 손맛 낚시(처음 우물 → 사용자 「강가 느낌」) · 줄다리기(쉴 때 감고 달릴 때 놓기, 긴장이 차면 끊김) · 붕어 한 종 · 설계 51 폐기 · v0.73 (2026-10-06) 대물 소식(설계 50): 단계별 대물 셋(바위잉어 · 대왕 메기 · 황금 비단잉어, 되풀이) · 낚이는 순간 드러남 · 낚시 소식에서 「다음 단계로」를 눌러야 단계 · 대물마다 다른 재료 + 반짝돌 · v0.72 (2026-10-06) 낚시 소리 셋(대물 등장 「두둥」 · 대물 낚음 「큰 첨벙 + 부표 종 화음」 · 합치기 「물방울 둘이 하나로」, stage_up 삭제) · 곳마다 다른 점원 머리쓰개(농장 밀짚모자 · 낚시터 벙거지 + 찌 · 횟집 남색 두건) · v0.71 (2026-10-06) 낚시 연출 개선: 물때는 상단 알약 · 대물이 들어올 때 카메라 1.2초 · 감는 물고기마다 줄 · 그물 물결 · 대물 게이지 2배 · 끌 때 합칠 곳과 사거리 · 대물 그림은 아트방 · v0.70 (2026-10-06) 물때 디펜스(설계 49): 물때 10번째 대물이 벽(낚으면 단계 · 놓치면 1부터) · 단계 사기 삭제 · 3단계마다 재료 +1 · 별 대신 종류 열둘(같은 종류 둘 → 윗 종류) · 대물로 그물 계열 열림 · 낚시판 보기(탭으로 사고 끌어서 합치기 · 옮기기) · v0.69 (2026-10-06) 월척 건지기: 낚시 점원은 붙잡힌 월척을 바로 건짐(가장 오래 붙잡힌 것부터) · 도르래 업그레이드 삭제 · 오프라인도 바로 건짐 · 그림은 그대로 · v0.68 (2026-10-06) 낚시터 아트 다듬기: 감기 게이지 B 「릴」 · 찌 A 「동글 찌」 · 단계 팻말은 노점 위 「물고기 N단계」 · 물가 소품 없음 · v0.67 (2026-10-06) 수조 횟집(설계 47): 웜뱃이 수조에서 물고기를 꺼내 도마에 놓고 뜸 · 접시는 손에 1.5배 · 도마 자리 0.8 · 광장 오른쪽 끝 문(빵집 ★5 + 10,000) · 수조에서 고르고 탁자에 앉아 도마에서 뜬 회를 받음 · 탁자에서 값 · 가게마다 손님 따로 · 아트방 수조 · 도마 · 탁자 · 접시 · v0.66 (2026-10-05) 낚시터 개편(설계 46): 대는 말뚝 시트에서 골라 사고 등급 뽑기 · 다시 사면 바뀜 · 대 들기 · 합성 · 대물 · 특별한 대 · 앉기 · 놓침 팻말 삭제 · 단계는 미끼 노점에서 코인으로 · 노점 업그레이드 셋(불빛 · 도르래 · 소용돌이) · v0.65 (2026-10-05) 그림 변형 규칙 삭제(원본 그대로) · 편집 패널 D · 석상 팝업 A · 유물 화면 B 정리 · 낚시터 문 B · 오두막 B · 낚시 행동 아이콘 A · 웜뱃 쿵 · 털썩 A · 팝업은 HUD 위로 · v0.64 (2026-10-05) 물길 파기(설계 45): 막다른 끝 · 절반에서 시작해 한 칸씩 파기 · 대는 위 반원 · 방 6줄 · 말뚝 여덟 · 낚싯대 A 「말뚝에 맞춘 대」(당김 판) · 물고기 B 「둥근 귀염」 · 월드 글자 1배 · v0.63 (2026-10-05) 설계 44 낚시 디펜스 슬라이스 구현(광장 문 표 · 낚은 대물 시트 3택 1 · 흙 도랑 · 나무 말뚝) · 흙 계단 A · 돌아왔을 때 팝업 A · 유물 화면 B · v0.62 (2026-10-05) 낚시 디펜스: S자 물길 · 둑 말뚝 낚싯대 · 물때 웨이브 · 대물 보스 · 소환과 셋 합성 · 계열 다섯 · 웜뱃 영웅 동작 셋 · 놓침 벌 없음 · v0.61 (2026-10-05) 굴 파기: 파는 동안 판 칸 쪽을 보고 서 있음 · 동작 0.96 → 0.72초(wombatDigSeconds) · v0.60 (2026-10-05) 굴 파기 동작 2차 A 「웅크려 퍼 던지기」: 누르면 바로 · 흙덩이는 던질 때 · Codex로 그린 새 자세 · v0.59 (2026-10-04) 저장 · 오프라인(설계 43): 파일 한 장 · 새 게임 위에 덮기 · 점원 몫만 공식 근사(시뮬과 ±10%) · 상한 8시간 · 월급은 번 돈 안에서 · 웜뱃은 계산대 뒤 · 돌아왔을 때 팝업 · v0.58 (2026-10-02) 시작 배치 C 「빵 굽는 구석」: 오븐 입구 왼쪽 · 진열대 오른쪽 위 · 계산대 가운데(A는 카메라가 웜뱃을 따라가 오른쪽 열이 가려 버림) · 진열대 손님 자리는 구멍에서 가까운 쪽부터 · v0.57 (2026-10-02) 곳 이름 팻말(설계 42): 들어갈 때마다 1.2초 · 화면 위에서 560px · v0.56 (2026-10-02) 평가 화면 다듬기(설계 41): 아이콘 칸 평가판 · 소식지 틀 B3 · 위 가운데 평가 카드 · 평가단 수첩 표식(말풍선 동안 숨김) · 평가단장 부엉이 · v0.55 (2026-10-02) 주인공 표식(별 배지)은 뒤로: 시안 셋(별 핀 · 리본 메달 · 보안관 배지)이 웜뱃 몸과 안 맞아 모두 버림 · v0.54 (2026-10-02) 별 평가(설계 40): 칠판에서 부르는 평가 · 맛 평가단(손님 두 배) · 조건 셋 · 끝없는 별(5개마다 색) · 별마다 빵 값 · 손님 · 팁 · 마일스톤 상한 · 가게 지키기 · 간판 별 · 소식지 · 감탄 ✨ · v0.53 (2026-10-02) 층별 흙: 5층마다(6층~ 붉은 흙 C) · 색조 삭제 · 내려가는 계단 B3 · 계단 굴 1.5 × 1.0 · 곳 · 층 이름 팝업은 다음 설계 · v0.52 (2026-10-02) 농장 아래층(설계 39): 다 판 층의 계단 값으로 아래층 · 층마다 파기 값 · 작업대 점원 · 임시 색조, 3층까지 · v0.51 (2026-10-02) 퇴비통 폐지: 치운 똥이 곧 거름이라 장치가 필요 없다 · 청소 점원은 보류(설계 24 · 28 행의 퇴비통 · 청소 점원을 대체) · v0.50 (2026-10-01) 농장 점원(설계 38): 점원 명부 곳 공용 · 농장 작업대 점원(거두고 고른 작물 심기) · 월급날 모든 곳 공통 · 점원 팝업 가게 탭 · 오븐 · 농장 점원 만들 것 고르기 · v0.49 (2026-10-01) 뽑기 돌 깨기: 카드 뒤집기 대신 반짝돌 원석이 금 세 번 → 일곱 조각 → 유물이 빛살과 솟음 · 소리 「칩튠 돌」 · v0.48 (2026-10-01) 어디서나 똥(설계 37): 빵집 · 광장 · 농장 어디서나 · 광장 손님도 피함 · 거름 「+N」 · 창고 버튼 톡 · v0.47 (2026-10-01) 반짝돌 뽑기(설계 36): 반짝돌 5로 유물 하나 · 뽑기 메인과 결과 팝업 분리 · 딸기 다 익음 원판 「한 알」 · v0.46 (2026-10-01) 유물은 UI에만: 가게에 거는 그림 · 발동 튐 삭제 · 다 익음 원판은 작물마다 · v0.45 (2026-10-01) 시트 칩 정보 A 「배지 + 시계 줄」: 개수 배지 · 시계 + 초 · 자물쇠 + 코인 값, 같은 아이콘 · 거두는 개수 삭제 · 딸기 작물 그림 A · v0.44 (2026-10-01) 웜뱃 마을 살리기 세부: 주민은 웜뱃만 · 산불로 흩어짐 · 광장 계단과 깊은 층으로 옴 · 고르지 않은 웜뱃은 대기 텐트 · 차이는 직업 · 털빛 · 꾸미기 · 해고 대신 집에서 쉼 · 작업은 낚시 · 횟집 다음 · v0.43 (2026-10-01) 게임 컨셉 「웜뱃 마을 살리기」: 돈이 없는 웜뱃들을 위해 장사하는 웜뱃 한 마리, 번 돈으로 흩어진 웜뱃을 굴에 하나씩 들인다(A + B 방향, 주민 = 웜뱃은 검토 중) · v0.42 (2026-10-01) 작물 · 밭 시트(설계 35): 빈 밭 버튼 → 밭 시트에서 작물 골라 심기 · 다음 작물 해금 칩 · 둘째 작물 딸기(60초 · 2개 · 1,000) · 케이크 밀 2 · 딸기 2 · v0.41 (2026-10-01) 다음 행상은 회색 얼굴 + 시간 · 메뉴 아이콘 72px · 유물 버튼 옛 항아리 · v0.40 (2026-10-01) 행상과 대화로 뽑기(설계 34): 수레를 버리고 행상이 좌판 자리에 서서 인사 뒤 뽑기 팝업 · 대화 버튼 · v0.39 (2026-10-01) 행상 수레 움직임(설계 33): 길 따라 끌고 밀기 · 손잡이는 늘 오른쪽 · v0.38 (2026-10-01) 행상 다듬기(설계 32): 수레를 끌고 와 펼침(위아래로는 늘 행상 뒤) · 유리 진열장 수레 C · 행상은 좌판 왼쪽 앞 · 세운 동안만 길막이 · 다음 행상은 상단 알약 · 좌판은 뽑기 · 연출만 · HUD 유물 화면 · v0.37 (2026-10-01) 유물 행상: 수레를 떠돌이 행상으로(15분마다 와서 3분 좌판, 다음 행상 표식, 상단 알약) · 끼운 유물이 가게에 걸려 발동 때 튐 · v0.36 (2026-10-01) 유물 수레(설계 31): 반짝돌 5로 셋 중 하나 · 칸 셋 · 별 ★3 · 축복과 곱 · 유물 아홉(퍼센트 다섯 + 규칙 넷) · 그림은 아트방이 맡는다 · 똥 그림 A 「한 덩이」 · v0.35 (2026-09-30) 석상 축복(설계 30): 능력치 돌리기 삭제 · 무료 시간제 축복 하나 무작위 · 5분 · 쉬는 10분 · 반짝돌은 유물(다음 설계 31, 광장 유물 수레 · 3택 1 · 칸 셋 · 별) · 그림 옮기기는 원본 격자 그대로 · 물체 하나 12색 · 농장 입구 장식 원본 그대로 · v0.34 (2026-09-30) 웜뱃 석상(설계 29): 분수 자리 · 반짝돌로 능력 세 줄 굴리기 · 잠금 · 능력 일곱 · 농장 입구 장식(자루 · 허수아비 · 작업대 · 도구), 밭 햇빛은 넣지 않음 · v0.33 (2026-09-30) 획득 팝업은 겹치지 않고 쌓인다 · 작물 연출 C 「무럭무럭」(밀 5단계) · 진행 게이지 C 「새싹 원판」 · v0.32 (2026-09-30) UI 글자 규칙: 굵은 11 · 보통 9 두 벌, 글꼴은 갈무리 유지(Galmuri14 · 보통 11 삭제, 테스트로 지킴) · 거름 C · 반짝돌 B 아이콘 · v0.31 (2026-09-30) 창고 다듬기 시안 A · 값 표식 시안 A 「크림 알약」(아트방 시안, 사용자 선택) · v0.30 (2026-09-30) 똥 거름 · 덤(설계 28): 치운 똥 = 거름 · 심을 때 자동 1개(자람 −40% · 덤 ×2) · 덤 「반짝돌」 20% · v0.29 (2026-09-30) 농장 피드백 3차 시안 선택(밀 아이콘 = 밭 포기 · 흙판 A · 걸음 소리 a · 행동 아이콘 B/B/A · 창고 버튼 B) · v0.28 (2026-09-30) 농장 피드백 2차(칸 안쪽 밭 · 표시 · 발소리 · 곳 소리 · 창고 · 점원 팝업) · v0.27 (2026-09-30) 농장 그림(soil_b · wheat_a) · 농장 BGM(farm_c) · 창고 배지 · 연출 QA 2차(편집 패널 여백) · v0.26 (2026-09-30) 칸 밭(설계 27): 농장 굴 파기 · 갈기 · 밭 칸 · 밟고 거두기, 파기 코드 굴 공용 · v0.25 (2026-09-30) 「굴 하나 = 업종 하나」는 규칙이 아님 · 농사 사업장 뼈대(3회차) 결정 · 농장 크기 C(문 하나 아래로 층) · v0.24 (2026-09-29) 창고 화면(설계 26): 점원 버튼 아래 칸 격자, 칸을 누르면 정보 창(획득처 · 사용처), 상단 바 재료 알약 삭제 · v0.23 (2026-09-29) 밀 농사(설계 25): 광장 농장 굴 · 밭 심기와 저절로 거두기 · 창고 재료 알약 · 빵마다 레시피 · v0.22 (2026-09-29) 진열대는 받침대 위 나무 빵 상자 · Codex에는 시점 블록아웃 그림 · v0.21 (2026-09-29) 웜뱃 똥(설계 24): 걸으며 싸는 네모 똥 · 손님은 둘레를 피해 가고 길이 없으면 포기 · 버튼으로 치우기 · v0.20 (2026-09-29) 리소스 시점(앞쪽 위에서 내려다본 평행 투영) · 빵집 소품 C 「웜뱃 굴 공방」 · v0.19 (2026-09-29) 숨쉬기를 몸 전체로 · 종마다 다른 딴짓 · v0.18 (2026-09-29) 캐릭터 애니메이션: 부위 조립 걷기 8프레임 · 눈 깜빡임 · 손님 박자 섞기 · v0.17 (2026-09-28) 점원 수다: 불러 세워 마주 보고 대사 주고받기 · v0.16 (2026-09-28) 웜뱃 비켜 가기 · 고용 줌인(점원 연출의 「카메라 이동 없음」 대체) · v0.15 (2026-09-28) 과묵한 주인공: 웜뱃은 말하지 않는다 · v0.14 (2026-09-28) 점원 연출 1단계 · 해고 확인 창 · v0.13 (2026-09-28) 월급 표기는 숫자만 + 공통 월급날 게이지 · v0.12 (2026-09-27) 점원 후보 5명 → 3명(팝업을 3줄에 맞춰 줄임) · v0.11 (2026-09-26) 점원 깨우기·대화 시스템·이모지 말풍선·딴짓 3종(설계 22) · v0.10 (2026-09-26) 점원: 자리 점원·일머리·후보 5명·월급 협상 타이밍 바·월급 해고(설계 21) · v0.9 (2026-09-26) 상점 카드는 탭 → 화면 가운데 근처 빈 자리에 생성(설계 20) · v0.8 (2026-09-26) 계산은 자리에 붙어서(웜뱃 시스템 이동, 설계 19) · v0.7 (2026-09-26) 자유 배치·편집 모드·계산대 여러 대(설계 18) · v0.6 (2026-09-26) 굴 이동 자동 · v0.5 (2026-09-26) 진열대 자유 배정·빵 해금은 오븐 시트·진열대는 빈 자리에서 구입(설계 17) · v0.4 (2026-09-24) 가게 밖 광장·꾸미기·같은 지갑·순서대로 개업·광장 아트 두 벌 · v0.3 (2026-09-24) 굴 환경 A2 확정, C는 내부 업그레이드로 보류(아트방 비교 https://claude.ai/artifact/Ki69WVFBAiA9HNYgT2byBo ) · v0.2 (2026-09-23) 설계 09 웜뱃 조작 https://claude.ai/artifact/G8DPXpRRK9p6CVEWL586k3 · v0.1 (2026-09-18) 통합 컨셉 초안</p>
+  <p class="meta">v1.42 (2026-12-29) 이슬의 마감 장면과 재개 조건을 정했다. · v1.41 (2026-12-29) 첫 세 장의 진행 조건과 1장 구현 범위를 정했다. 호텔과 기차의 장기 목표는 새로운 마을 개척이다. · v1.40 (2026-12-29) 작업을 이어 가는 절차를 정하고 호텔의 첫 숙박부터 기차 운행까지 이어 보는 시안을 추가했다. · v1.39 (2026-12-29) 4장 핵심을 단골의 지정석으로 정했다. 첫 영업과 두 갈래의 만남, 마지막 주문 체험을 추가했다. · v1.38 (2026-12-29) 4장 업종을 카페로 정했다. · v1.37 (2026-12-29) 후반 세 장의 순서를 새 상점·호텔·기차로 정했다. · v1.36 (2026-12-29) 현재 분량은 두 주민의 이야기로 잡고, 이끼의 유리 온실과 두 마을 과일 가게를 첫 확장으로 정했다. · v1.35 (2026-12-29) Android 세로판을 먼저 개발한다. 모바일 수익 모델과 복귀 흐름을 기획하고 저녁상 다음 이야기는 냇가 야시장으로 정했다. · v1.34 (2026-12-28) 기존 그림을 고친 뒤 원본과 겹쳐 검수하기로 했다. · v1.33 (2026-12-27) 빵집과 냇가 광장에 참나무 굴 화풍과 물가 반사광을 선택했다. · v1.32 (2026-12-23) PC 시작 배치와 가로 메뉴를 정했다. · v1.31 (2026-12-23) Steam PC판을 먼저 개발하고 추후 모바일로 이식한다. · v1.30 (2026-12-23) 친구가 장사를 가르쳐 주고 주인공은 친구가 이웃과 가까워지도록 돕는 관계를 정했다. · v1.29 (2026-12-23) 첫 사업을 함께하는 오랜 친구의 역할과 이름 짓기를 정했다. · v1.28 (2026-12-23) 편집 실수 방지와 첫 고용, 장소 표시와 편지 수령을 다듬는다. · v1.27 (2026-12-23) 플레이 피드백을 게임 디자인 철학으로 정리하고 작업 시작과 검증에 연결했다. · v1.26 (2026-12-22) 굴 복구와 첫 고용 안내, 얼굴 명패, 모바일 이동 및 화면 여백과 편지 동봉 그림을 반영했다. · v1.25 (2026-12-22) 이웃 여섯의 이삿짐, 열두 부탁과 광장 저녁상을 넣었다. · v1.24 (2026-12-22) 마을부터 가방까지 여섯 단계에 걸쳐 그림과 동작, 상태 표시를 다듬었다. · v1.23 (2026-12-22) 냇물 마을의 꽃길과 솔바람 산의 샘터 골목을 구분했다. · v1.22 (2026-12-22) 흙을 파는 방향, 냇가 잔교, 찌와 큰 입질 연출을 고쳤다. · v1.21 (2026-12-22) 검증한 앞 작업의 자동 커밋과 푸시 범위를 확정했다. · v1.20 (2026-12-22) 입질을 잡는 손으로 바로 감고, 섬에서 찌가 떨어질 자리를 표시한다. · v1.19 (2026-12-22) 첫 고용 준비량과 농장·오븐 안내를 다듬고 강화 계산대의 유예 시간을 15분 30초에서 14분으로 조정했다. · v1.18 (2026-12-20) 글자 가독성과 그림 간판을 정했다. · v1.17 (2026-12-20) 냇물과 호수에 높낮이가 다른 물가를 만든다. · v1.16 (2026-12-19) 냇가 골목과 두 나루의 물가 풍경을 정했다. · v1.15 (2026-12-19) 영상 검토로 가독성, 방, 가게, 주민 행동, 광장 성장 순으로 개선한다. · v1.14 (2026-12-19) 주민 집 방문과 가구 꾸미기를 정했다. · v1.13 (2026-12-19) 계산대 강화와 접속 간격별 수입, 여섯 주민의 집 앞 소원을 정했다. · v1.12 (2026-12-19) 부재 시간에 따라 점원 부탁이 매출에 주는 영향을 조정하고 복귀 보상을 나눴다. · v1.11 (2026-12-19) 손낚시 강화, 횟집 운영, 배치와 팁, 소리·진동과 고용 안내를 정했다. · v1.10 (2026-12-19) 가방에 개인 낚시 기록과 미발견 물고기의 장소를 보여 준다. · v1.09 (2026-12-19) 빵집 매니저의 승진과 동료 복귀를 정했다. · v1.08 (2026-12-19) 낚시터 확장 A, 거품과 등불, 명물 요리와 유물 조각을 정했다. · v1.07 (2026-12-19) 첫 빵집까지 파는 순서와 안내 편지, 파기 값과 보상을 정했다. · v1.06 (2026-12-19) 첫 집, 주민 고용과 단골, 광장 휴식, 품질과 납품, 도감과 이웃 산 확장, 선택 절차를 반영했다. · v1.05 (2026-12-16) 설계 65의 배 손님과 행상, 나루, 폭포와 호수, 웜뱃 집을 연결했다. · v1.04 (2026-11-22) 굴 속 냇물 마을(설계 65): 광장 다시 기획 — 전제 넷 중 A 냇물 마을, 첫 슬라이스는 둑 세 번 두드려 터뜨리기 · 얕은 냇물 · 새 그림 없음. · v1.03 (2026-10-15) 가지 굴 광장 · 튜토리얼 뼈대(설계 64): 광장을 마당 2 × 2에서 파 내려가는 굴길 + 주머니로, 문 · 석상 · 행상은 주머니, 장식 · 석상 · 행상은 횟집 뒤, 편지 = 까닭 · 퀘스트 = 손. · v1.02 (2026-10-15) 편지 단추(설계 63): 우체통 삭제 · 편지는 오른쪽 메뉴 줄 맨 아래 · 새 편지 빛 테 + 봉투 날아옴 + 10초 톡. · v1.01 (2026-10-14) 우편함 알림(설계 62): 광장 우체통 · 날아오는 봉투 · 10초 톡, 카드 자동 열림 없앰. · v1.00 (2026-10-14) 지하 호수의 섬들(설계 61): 낚시터를 작은 갈대섬에서 다리로 넓히는 섬들로, 그림자 명물 · 떠내려온 상자 · v0.99 (2026-10-12) 낚시터 되돌림: 설계 58 · 60 폐기, 설계 53 가로 구간으로 · v0.98 (2026-10-12) 비버 댐 낚시터(설계 60): 둑 칸 파기 대신 비버에게 물고기 주기 → 물 넓히기 → 댐 헐기 → 아래 층 · v0.97 (2026-10-12) 대화로 이어지는 시작 흐름 · 점원(설계 59): 우편함 편지 + 손님 소문 · 빵집 닫힌 문 · 점원은 손이 모자랄 때 · 특기 · 부탁 · 매니저 · v0.96 (2026-10-12) 층계 웅덩이 낚시터(설계 58): 작은 웅덩이에서 시작 · 세로 층(상류 · 하류) · 광장 젖은 벽 파기 · 물속 발견 · v0.95 (2026-10-12) 낚시 손질: 잔해는 순수 끌기 · 찌는 끌려감 · v0.94 (2026-10-12) 레드닷 알림(설계 57, 그림 A) · 연 빵 칩 자물쇠 · 손님은 계산해 줄 사람이 있는 계산대로 · 점원 스크롤 · 길잡이 화살표 A 26×30 · v0.93 (2026-10-12) 행동 단추 값 표시(설계 56): 흙 밭 · 굴 칸 값 표식 삭제, 단추 아래 CoinPill 값(모자라면 빨강) · v0.92 (2026-10-12) 카드 크기 복구 · 곳 이름표 삭제 · 화살표 반 · v0.91 (2026-10-12) 할 일 카드 0.75배(한 텍셀 3px) · 길잡이 곳 이름표 글자 2배 · v0.90 (2026-10-12) 할 일 카드 그림: 아트방 화풍 A 「물건 하나」 16장(3배) · v0.89 (2026-10-12) 길잡이는 가리키기만(자동 이동 삭제, 계산대 · 도마 자리 붙기는 그대로) · 곁에 닿으면 행동 단추 톡톡 · v0.88 (2026-10-12) HUD 손질: 편집 단추 줄 복귀 · 행상은 왼쪽 소식 줄 · 자동 이동 끝엔 앞 보기 · 길잡이 도착 시 행동 단추 톡톡 · v0.87 (2026-10-12) 할 일 카드 다시 짜기(설계 55 3단계): 이름 아랫줄에 진행 점 · 늘 보이는 보상 캡슐(진행 중 크림 · 다 함 금빛) · 화살표와 「안내 중」 · 「완료」 글 없앰 · 새 할 일마다 톡 + 빛줄기 한 바퀴 · 도장은 카드 한가운데 · 걸음 그림은 행동 그림으로 새로(아트방) · v0.86 (2026-10-12) HUD 구조 기획 2회차: 할 일 카드는 위 가운데 그대로 · 평가 중 숨김 · 카메라가 위쪽 카드 띠만큼 더 올라감 · v0.85 (2026-10-12) 점원이 일하지 않는 계산대는 웜뱃이 대신 계산 · 「가기」는 점원 없는 사물 먼저 · v0.84 (2026-10-12) 낚시터 넓히기 그림 확정: 바위벽 · 댐 · 마른 강바닥 · 잔해는 권장안 A · v0.83 (2026-10-09) 할 일 카드(설계 55 2단계): 카드 자체가 버튼 · 안내 중은 화살표 톡톡 + 테두리 빛줄기 · 받기는 도장 쾅과 함께 코인이 코인 알약으로 · 테두리 B 주황 한 칸 · 도장 A 동그라미 · 메뉴 단추 C 둥근 네모 104px · 가방 아이콘 A 가죽 배낭 · 행상 칸(18칸 얼굴 · 없을 때 회색 · 시간 이름표) · v0.82 (2026-10-09) HUD 구조 1단계(설계 55): 오른쪽 메뉴 줄 104px(행상 · 점원 · 가방 · 오늘의 일) · 행상 시간은 줄 칸 · 창고 + 유물 = 가방(마지막 탭) · 편집은 행동 단추 위 · v0.81 (2026-10-09) HUD 구조 기획 1회차: 할 일 카드는 위 가운데(카드 자체가 버튼) · 메뉴는 오른쪽 줄 104px(상점 자리 · 행상 · 점원 · 가방 · 오늘의 일) · 편집은 행동 단추 위 · 창고 + 유물 = 가방 · 행상 시간은 아이콘 밑 · v0.80 (2026-10-09) 설계 54 마무리: 보상 숫자 B · 퀘스트 순서(별 5 · 좌대 당김) · 길잡이 화살표 A 금빛 세모 · 화면 끝 90도 · 오프라인 빵 비중 나눔 · 점원은 빈 진열대를 진열대 없는 빵에 비켜 줌 · v0.79 (2026-10-09) 가이드 · 퀘스트 · 일일 미션 구현(설계 54): 할 일 알약 · 「가기」로 걸어감 + 화살표(키 큰 사물 위 · 화면 끝은 HUD를 비킴) · 이미 된 걸음 모아 지급 · 메뉴 걸음은 버튼 톡톡 · 오늘의 일 다섯 → 점수 → 상자 셋(장마다 1분 수입) · 숫자 · 그림은 임시 · v0.78 (2026-10-08) 가이드 · 퀘스트 · 일일 미션 기획 1회차: 위 가운데 할 일 알약(평가 중에는 평가 카드) · 「가기」로 웜뱃이 걸어감 + 화살표 · 퀘스트는 안내만 · 일일 미션 다섯과 점수 상자 셋 · 숫자는 밸런스방 · v0.77 (2026-10-07) 낚시터 넓히기(설계 53): 구간이 양옆으로 이어진 한 굴 · 바위 뚫기 → 댐 허물기(잔해 줄다리기) → 물이 차 새 물고기 · 어종과 무게는 구간 · 크기 표에서 · 좌대에 광장 손님 · v0.76 (2026-10-07) 강가 낚시 2회차 기획: 먼저 낚시터 넓히기(한 공간 · 돌 뚫기 · 손님 낚시) · 깊이는 댐 허물기 · 강이 웜뱃을 데려오는 것은 넣지 않음 · v0.75 (2026-10-07) 낚시 손질: 둑 선 −6.4(물이 방의 ⅔) · 손에 맞는 대(앞 · 옆 같은 막대, 피벗 = 쥐는 점) · 줄 · 찌는 몸 위 · 찌 포물선 · 낚으면 만세(털썩 삭제) · 둑 띠는 벽 안쪽만 · 둑 · 물 소품 넷 · v0.74 (2026-10-07) 강가 낚시 1회차(설계 52): 낚시 디펜스를 지우고 굴 속 강가에서 직접 던지는 손맛 낚시(처음 우물 → 사용자 「강가 느낌」) · 줄다리기(쉴 때 감고 달릴 때 놓기, 긴장이 차면 끊김) · 붕어 한 종 · 설계 51 폐기 · v0.73 (2026-10-06) 대물 소식(설계 50): 단계별 대물 셋(바위잉어 · 대왕 메기 · 황금 비단잉어, 되풀이) · 낚이는 순간 드러남 · 낚시 소식에서 「다음 단계로」를 눌러야 단계 · 대물마다 다른 재료 + 반짝돌 · v0.72 (2026-10-06) 낚시 소리 셋(대물 등장 「두둥」 · 대물 낚음 「큰 첨벙 + 부표 종 화음」 · 합치기 「물방울 둘이 하나로」, stage_up 삭제) · 곳마다 다른 점원 머리쓰개(농장 밀짚모자 · 낚시터 벙거지 + 찌 · 횟집 남색 두건) · v0.71 (2026-10-06) 낚시 연출 개선: 물때는 상단 알약 · 대물이 들어올 때 카메라 1.2초 · 감는 물고기마다 줄 · 그물 물결 · 대물 게이지 2배 · 끌 때 합칠 곳과 사거리 · 대물 그림은 아트방 · v0.70 (2026-10-06) 물때 디펜스(설계 49): 물때 10번째 대물이 벽(낚으면 단계 · 놓치면 1부터) · 단계 사기 삭제 · 3단계마다 재료 +1 · 별 대신 종류 열둘(같은 종류 둘 → 윗 종류) · 대물로 그물 계열 열림 · 낚시판 보기(탭으로 사고 끌어서 합치기 · 옮기기) · v0.69 (2026-10-06) 월척 건지기: 낚시 점원은 붙잡힌 월척을 바로 건짐(가장 오래 붙잡힌 것부터) · 도르래 업그레이드 삭제 · 오프라인도 바로 건짐 · 그림은 그대로 · v0.68 (2026-10-06) 낚시터 아트 다듬기: 감기 게이지 B 「릴」 · 찌 A 「동글 찌」 · 단계 팻말은 노점 위 「물고기 N단계」 · 물가 소품 없음 · v0.67 (2026-10-06) 수조 횟집(설계 47): 웜뱃이 수조에서 물고기를 꺼내 도마에 놓고 뜸 · 접시는 손에 1.5배 · 도마 자리 0.8 · 광장 오른쪽 끝 문(빵집 ★5 + 10,000) · 수조에서 고르고 탁자에 앉아 도마에서 뜬 회를 받음 · 탁자에서 값 · 가게마다 손님 따로 · 아트방 수조 · 도마 · 탁자 · 접시 · v0.66 (2026-10-05) 낚시터 개편(설계 46): 대는 말뚝 시트에서 골라 사고 등급 뽑기 · 다시 사면 바뀜 · 대 들기 · 합성 · 대물 · 특별한 대 · 앉기 · 놓침 팻말 삭제 · 단계는 미끼 노점에서 코인으로 · 노점 업그레이드 셋(불빛 · 도르래 · 소용돌이) · v0.65 (2026-10-05) 그림 변형 규칙 삭제(원본 그대로) · 편집 패널 D · 석상 팝업 A · 유물 화면 B 정리 · 낚시터 문 B · 오두막 B · 낚시 행동 아이콘 A · 웜뱃 쿵 · 털썩 A · 팝업은 HUD 위로 · v0.64 (2026-10-05) 물길 파기(설계 45): 막다른 끝 · 절반에서 시작해 한 칸씩 파기 · 대는 위 반원 · 방 6줄 · 말뚝 여덟 · 낚싯대 A 「말뚝에 맞춘 대」(당김 판) · 물고기 B 「둥근 귀염」 · 월드 글자 1배 · v0.63 (2026-10-05) 설계 44 낚시 디펜스 슬라이스 구현(광장 문 표 · 낚은 대물 시트 3택 1 · 흙 도랑 · 나무 말뚝) · 흙 계단 A · 돌아왔을 때 팝업 A · 유물 화면 B · v0.62 (2026-10-05) 낚시 디펜스: S자 물길 · 둑 말뚝 낚싯대 · 물때 웨이브 · 대물 보스 · 소환과 셋 합성 · 계열 다섯 · 웜뱃 영웅 동작 셋 · 놓침 벌 없음 · v0.61 (2026-10-05) 굴 파기: 파는 동안 판 칸 쪽을 보고 서 있음 · 동작 0.96 → 0.72초(wombatDigSeconds) · v0.60 (2026-10-05) 굴 파기 동작 2차 A 「웅크려 퍼 던지기」: 누르면 바로 · 흙덩이는 던질 때 · Codex로 그린 새 자세 · v0.59 (2026-10-04) 저장 · 오프라인(설계 43): 파일 한 장 · 새 게임 위에 덮기 · 점원 몫만 공식 근사(시뮬과 ±10%) · 상한 8시간 · 월급은 번 돈 안에서 · 웜뱃은 계산대 뒤 · 돌아왔을 때 팝업 · v0.58 (2026-10-02) 시작 배치 C 「빵 굽는 구석」: 오븐 입구 왼쪽 · 진열대 오른쪽 위 · 계산대 가운데(A는 카메라가 웜뱃을 따라가 오른쪽 열이 가려 버림) · 진열대 손님 자리는 구멍에서 가까운 쪽부터 · v0.57 (2026-10-02) 곳 이름 팻말(설계 42): 들어갈 때마다 1.2초 · 화면 위에서 560px · v0.56 (2026-10-02) 평가 화면 다듬기(설계 41): 아이콘 칸 평가판 · 소식지 틀 B3 · 위 가운데 평가 카드 · 평가단 수첩 표식(말풍선 동안 숨김) · 평가단장 부엉이 · v0.55 (2026-10-02) 주인공 표식(별 배지)은 뒤로: 시안 셋(별 핀 · 리본 메달 · 보안관 배지)이 웜뱃 몸과 안 맞아 모두 버림 · v0.54 (2026-10-02) 별 평가(설계 40): 칠판에서 부르는 평가 · 맛 평가단(손님 두 배) · 조건 셋 · 끝없는 별(5개마다 색) · 별마다 빵 값 · 손님 · 팁 · 마일스톤 상한 · 가게 지키기 · 간판 별 · 소식지 · 감탄 ✨ · v0.53 (2026-10-02) 층별 흙: 5층마다(6층~ 붉은 흙 C) · 색조 삭제 · 내려가는 계단 B3 · 계단 굴 1.5 × 1.0 · 곳 · 층 이름 팝업은 다음 설계 · v0.52 (2026-10-02) 농장 아래층(설계 39): 다 판 층의 계단 값으로 아래층 · 층마다 파기 값 · 작업대 점원 · 임시 색조, 3층까지 · v0.51 (2026-10-02) 퇴비통 폐지: 치운 똥이 곧 거름이라 장치가 필요 없다 · 청소 점원은 보류(설계 24 · 28 행의 퇴비통 · 청소 점원을 대체) · v0.50 (2026-10-01) 농장 점원(설계 38): 점원 명부 곳 공용 · 농장 작업대 점원(거두고 고른 작물 심기) · 월급날 모든 곳 공통 · 점원 팝업 가게 탭 · 오븐 · 농장 점원 만들 것 고르기 · v0.49 (2026-10-01) 뽑기 돌 깨기: 카드 뒤집기 대신 반짝돌 원석이 금 세 번 → 일곱 조각 → 유물이 빛살과 솟음 · 소리 「칩튠 돌」 · v0.48 (2026-10-01) 어디서나 똥(설계 37): 빵집 · 광장 · 농장 어디서나 · 광장 손님도 피함 · 거름 「+N」 · 창고 버튼 톡 · v0.47 (2026-10-01) 반짝돌 뽑기(설계 36): 반짝돌 5로 유물 하나 · 뽑기 메인과 결과 팝업 분리 · 딸기 다 익음 원판 「한 알」 · v0.46 (2026-10-01) 유물은 UI에만: 가게에 거는 그림 · 발동 튐 삭제 · 다 익음 원판은 작물마다 · v0.45 (2026-10-01) 시트 칩 정보 A 「배지 + 시계 줄」: 개수 배지 · 시계 + 초 · 자물쇠 + 코인 값, 같은 아이콘 · 거두는 개수 삭제 · 딸기 작물 그림 A · v0.44 (2026-10-01) 웜뱃 마을 살리기 세부: 주민은 웜뱃만 · 산불로 흩어짐 · 광장 계단과 깊은 층으로 옴 · 고르지 않은 웜뱃은 대기 텐트 · 차이는 직업 · 털빛 · 꾸미기 · 해고 대신 집에서 쉼 · 작업은 낚시 · 횟집 다음 · v0.43 (2026-10-01) 게임 컨셉 「웜뱃 마을 살리기」: 돈이 없는 웜뱃들을 위해 장사하는 웜뱃 한 마리, 번 돈으로 흩어진 웜뱃을 굴에 하나씩 들인다(A + B 방향, 주민 = 웜뱃은 검토 중) · v0.42 (2026-10-01) 작물 · 밭 시트(설계 35): 빈 밭 버튼 → 밭 시트에서 작물 골라 심기 · 다음 작물 해금 칩 · 둘째 작물 딸기(60초 · 2개 · 1,000) · 케이크 밀 2 · 딸기 2 · v0.41 (2026-10-01) 다음 행상은 회색 얼굴 + 시간 · 메뉴 아이콘 72px · 유물 버튼 옛 항아리 · v0.40 (2026-10-01) 행상과 대화로 뽑기(설계 34): 수레를 버리고 행상이 좌판 자리에 서서 인사 뒤 뽑기 팝업 · 대화 버튼 · v0.39 (2026-10-01) 행상 수레 움직임(설계 33): 길 따라 끌고 밀기 · 손잡이는 늘 오른쪽 · v0.38 (2026-10-01) 행상 다듬기(설계 32): 수레를 끌고 와 펼침(위아래로는 늘 행상 뒤) · 유리 진열장 수레 C · 행상은 좌판 왼쪽 앞 · 세운 동안만 길막이 · 다음 행상은 상단 알약 · 좌판은 뽑기 · 연출만 · HUD 유물 화면 · v0.37 (2026-10-01) 유물 행상: 수레를 떠돌이 행상으로(15분마다 와서 3분 좌판, 다음 행상 표식, 상단 알약) · 끼운 유물이 가게에 걸려 발동 때 튐 · v0.36 (2026-10-01) 유물 수레(설계 31): 반짝돌 5로 셋 중 하나 · 칸 셋 · 별 ★3 · 축복과 곱 · 유물 아홉(퍼센트 다섯 + 규칙 넷) · 그림은 아트방이 맡는다 · 똥 그림 A 「한 덩이」 · v0.35 (2026-09-30) 석상 축복(설계 30): 능력치 돌리기 삭제 · 무료 시간제 축복 하나 무작위 · 5분 · 쉬는 10분 · 반짝돌은 유물(다음 설계 31, 광장 유물 수레 · 3택 1 · 칸 셋 · 별) · 그림 옮기기는 원본 격자 그대로 · 물체 하나 12색 · 농장 입구 장식 원본 그대로 · v0.34 (2026-09-30) 웜뱃 석상(설계 29): 분수 자리 · 반짝돌로 능력 세 줄 굴리기 · 잠금 · 능력 일곱 · 농장 입구 장식(자루 · 허수아비 · 작업대 · 도구), 밭 햇빛은 넣지 않음 · v0.33 (2026-09-30) 획득 팝업은 겹치지 않고 쌓인다 · 작물 연출 C 「무럭무럭」(밀 5단계) · 진행 게이지 C 「새싹 원판」 · v0.32 (2026-09-30) UI 글자 규칙: 굵은 11 · 보통 9 두 벌, 글꼴은 갈무리 유지(Galmuri14 · 보통 11 삭제, 테스트로 지킴) · 거름 C · 반짝돌 B 아이콘 · v0.31 (2026-09-30) 창고 다듬기 시안 A · 값 표식 시안 A 「크림 알약」(아트방 시안, 사용자 선택) · v0.30 (2026-09-30) 똥 거름 · 덤(설계 28): 치운 똥 = 거름 · 심을 때 자동 1개(자람 −40% · 덤 ×2) · 덤 「반짝돌」 20% · v0.29 (2026-09-30) 농장 피드백 3차 시안 선택(밀 아이콘 = 밭 포기 · 흙판 A · 걸음 소리 a · 행동 아이콘 B/B/A · 창고 버튼 B) · v0.28 (2026-09-30) 농장 피드백 2차(칸 안쪽 밭 · 표시 · 발소리 · 곳 소리 · 창고 · 점원 팝업) · v0.27 (2026-09-30) 농장 그림(soil_b · wheat_a) · 농장 BGM(farm_c) · 창고 배지 · 연출 QA 2차(편집 패널 여백) · v0.26 (2026-09-30) 칸 밭(설계 27): 농장 굴 파기 · 갈기 · 밭 칸 · 밟고 거두기, 파기 코드 굴 공용 · v0.25 (2026-09-30) 「굴 하나 = 업종 하나」는 규칙이 아님 · 농사 사업장 뼈대(3회차) 결정 · 농장 크기 C(문 하나 아래로 층) · v0.24 (2026-09-29) 창고 화면(설계 26): 점원 버튼 아래 칸 격자, 칸을 누르면 정보 창(획득처 · 사용처), 상단 바 재료 알약 삭제 · v0.23 (2026-09-29) 밀 농사(설계 25): 광장 농장 굴 · 밭 심기와 저절로 거두기 · 창고 재료 알약 · 빵마다 레시피 · v0.22 (2026-09-29) 진열대는 받침대 위 나무 빵 상자 · Codex에는 시점 블록아웃 그림 · v0.21 (2026-09-29) 웜뱃 똥(설계 24): 걸으며 싸는 네모 똥 · 손님은 둘레를 피해 가고 길이 없으면 포기 · 버튼으로 치우기 · v0.20 (2026-09-29) 리소스 시점(앞쪽 위에서 내려다본 평행 투영) · 빵집 소품 C 「웜뱃 굴 공방」 · v0.19 (2026-09-29) 숨쉬기를 몸 전체로 · 종마다 다른 딴짓 · v0.18 (2026-09-29) 캐릭터 애니메이션: 부위 조립 걷기 8프레임 · 눈 깜빡임 · 손님 박자 섞기 · v0.17 (2026-09-28) 점원 수다: 불러 세워 마주 보고 대사 주고받기 · v0.16 (2026-09-28) 웜뱃 비켜 가기 · 고용 줌인(점원 연출의 「카메라 이동 없음」 대체) · v0.15 (2026-09-28) 과묵한 주인공: 웜뱃은 말하지 않는다 · v0.14 (2026-09-28) 점원 연출 1단계 · 해고 확인 창 · v0.13 (2026-09-28) 월급 표기는 숫자만 + 공통 월급날 게이지 · v0.12 (2026-09-27) 점원 후보 5명 → 3명(팝업을 3줄에 맞춰 줄임) · v0.11 (2026-09-26) 점원 깨우기·대화 시스템·이모지 말풍선·딴짓 3종(설계 22) · v0.10 (2026-09-26) 점원: 자리 점원·일머리·후보 5명·월급 협상 타이밍 바·월급 해고(설계 21) · v0.9 (2026-09-26) 상점 카드는 탭 → 화면 가운데 근처 빈 자리에 생성(설계 20) · v0.8 (2026-09-26) 계산은 자리에 붙어서(웜뱃 시스템 이동, 설계 19) · v0.7 (2026-09-26) 자유 배치·편집 모드·계산대 여러 대(설계 18) · v0.6 (2026-09-26) 굴 이동 자동 · v0.5 (2026-09-26) 진열대 자유 배정·빵 해금은 오븐 시트·진열대는 빈 자리에서 구입(설계 17) · v0.4 (2026-09-24) 가게 밖 광장·꾸미기·같은 지갑·순서대로 개업·광장 아트 두 벌 · v0.3 (2026-09-24) 굴 환경 A2 확정, C는 내부 업그레이드로 보류(아트방 비교 https://claude.ai/artifact/Ki69WVFBAiA9HNYgT2byBo ) · v0.2 (2026-09-23) 설계 09 웜뱃 조작 https://claude.ai/artifact/G8DPXpRRK9p6CVEWL586k3 · v0.1 (2026-09-18) 통합 컨셉 초안</p>
 </section>
 
 <details class="legacy"><summary>초기 구상과 일정 보기 · 01~06, 08~10장에는 이후 바뀐 업종·수익안이 포함되어 있다.</summary>
