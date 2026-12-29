@@ -14,7 +14,7 @@ namespace ZooTycoon.Tests
     {
         [TestCase("VillageTable", 6)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 82)]
+        [TestCase("StringTable", 83)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -520,6 +520,7 @@ namespace ZooTycoon.Tests
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_trade_line")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_call")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_kitchen")), Is.Not.Empty);
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "s_orchard_branch")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "v_give")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "neighbor_cloud_wish")), Is.Not.Empty);
             Assert.That(TableValidator.Validate(slowRush), Is.Not.Empty);

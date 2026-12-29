@@ -1,6 +1,6 @@
 {
   "table": "StringTable",
-  "version": 82,
+  "version": 83,
   "notes": [
     "화면에 보이는 모든 문자열. 데이터-테이블-규칙 8.5.",
     "{0}, {1}은 string.Format 인자 순서. 숫자 서식은 호출부(BigNumberFormatter, N0)가 만든다.",
@@ -85,7 +85,8 @@
     "version 79 (2026-12-23): 편집 손실과 배치 실패, 집터와 첫 고용 안내(기획 v1.28)",
     "version 80 (2026-12-23): PC 메뉴와 조작 안내(기획 v1.31)",
     "version 81 (2026-12-29): 구름의 첫 계산과 이슬 초대 대화(기획 v1.41)",
-    "version 82 (2026-12-29): 이슬의 마감과 주방의 대답(기획 v1.42)"
+    "version 82 (2026-12-29): 이슬의 마감과 주방의 대답(기획 v1.42)",
+    "version 83 (2026-12-29): 3장 솔바람 산 돌담길과 이끼의 온실 대사(기획 v1.44)"
   ],
   "rows": [
     {
@@ -1988,6 +1989,12 @@
     {"id": "s_together_dew", "ko": "항상 비워 뒀지."},
     {"id": "s_seed", "ko": "이 사과, 어디서 났어?\n우리 집 나무가 살아 있나 봐.\n내가 가는 길을 그려 줄게."},
     {"id": "s_resume_shop", "ko": "영업 다시 열기"},
+    {"id": "s_orchard_follow", "ko": "돌담을 따라와."},
+    {"id": "s_orchard_tree", "ko": "나무 보기"},
+    {"id": "s_orchard_mark", "ko": "여기에도 자국이 있어."},
+    {"id": "s_orchard_branch", "ko": "이 가지는 살아 있어!"},
+    {"id": "s_orchard_open", "ko": "온실 열기"},
+    {"id": "s_orchard_light", "ko": "빛이 안까지 들어와!"},
     {"id": "s_trade", "ko": "첫 계산"},
     {"id": "s_trade_line", "ko": "계산대 뒤에 서 봐."},
     {"id": "s_trade_hint", "ko": "계산대 뒤에서 잠깐 기다리기"},
