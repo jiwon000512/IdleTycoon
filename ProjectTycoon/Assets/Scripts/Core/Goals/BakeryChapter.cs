@@ -23,6 +23,7 @@ namespace ZooTycoon.Core
         public bool LastRoute;
         public bool PlainLoad, PicnicSale;
         public int WaterLevel;
+        public WheatfieldSave Field;
         public string StationJob;
         public int LargeWater, SmallWater, Folded, Prepared, OrdersServed;
         public double StallCoins;
@@ -40,6 +41,7 @@ namespace ZooTycoon.Core
             var copy = (BakeryChapterSave)MemberwiseClone();
             copy.Finished = Finished == null ? null : new HashSet<string>(Finished);
             copy.Answers = Answers == null ? null : new HashSet<string>(Answers);
+            copy.Field = Field?.Copy();
             copy.Seconds = CopyTimes(Seconds);
             copy.Moving = CopyTimes(Moving);
             copy.HandsOn = CopyTimes(HandsOn);
@@ -209,11 +211,17 @@ namespace ZooTycoon.Core
         {
             Enabled = data != null;
             m_log = data?.Copy() ?? new BakeryChapterSave();
+            if (m_log.Finished == null) m_log.Field = null;
             RestoreWork();
+            RestoreField();
             RestoreStations();
             if (Enabled && !Done("team") && (Shipped > 0 || Packed > 0 || Reserving || Done("separate")))
                 m_log.PlainLoad = true;
-            if (Enabled && m_log.PlainLoad) m_log.Finished.Add("share_pack");
+            if (Enabled && m_log.PlainLoad)
+            {
+                m_log.Finished.Add("share_pack");
+                m_log.Finished.Add("specialty");
+            }
             m_previousArea = null;
             m_touch = false;
             Companion = null;

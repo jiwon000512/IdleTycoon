@@ -200,7 +200,8 @@ namespace ZooTycoon.Core
             var chapter = m_mall.Chapter;
             if (m_editing) return false;
             // 봉투를 풀 공간이 없어도 같은 탭이 포장 버튼으로 이어지지 않는다.
-            if (chapter.Packed > 0 && m_mall.Active == m_mall.Bakery &&
+            // 덧굽는 동안 윗줄은 봉투별 진행 표시다. 옮긴 선반이 작업대와 겹쳐도 포장을 풀지 않는다.
+            if (chapter.WorkId != "specialty" && chapter.Packed > 0 && m_mall.Active == m_mall.Bakery &&
                 Vector2.Distance(point, chapter.Bench + Vector2.UnitY) < 0.55f) return chapter.TryUnpack();
             if (chapter.Work != null && Action == StoryAction.Errand) return chapter.TouchWork(point);
             if (chapter.TryRestPlank(point)) return true;

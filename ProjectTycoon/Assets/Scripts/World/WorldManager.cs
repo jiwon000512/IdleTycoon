@@ -260,7 +260,28 @@ namespace ZooTycoon.World
         {
             IAreaView view = m_views[m_mall.Active];
             Func<Vector2, Vector2> framing = view is PlazaView plaza ? plaza.FrameShore : null;
-            if (m_mall.Active is MillArea) framing = at => new Vector2(view.Origin.x, at.y);
+            if (m_mall.Active == m_mall.Bakery)
+            {
+                // 확장한 빵집에서는 작업대 아래에 서도 구름의 말풍선이 위쪽 안내 띠에 가리지 않게 한다.
+                framing = at =>
+                {
+                    BakeryChapter chapter = m_mall.Chapter;
+                    if (chapter.WorkId != "specialty") return at;
+                    float lift = view.Origin.y + chapter.Bench.Y - at.y;
+                    at.y += Mathf.Clamp(lift, 0f, 1.35f);
+                    return at;
+                };
+            }
+            else if (m_mall.Active is MillArea)
+            {
+                // 본관과 뱃길에서는 가운데를 보고, 동쪽 둑길로 나오면 밭까지 따라간다.
+                framing = at =>
+                {
+                    float x = view.Wombat.position.x - view.Origin.x;
+                    float shift = Mathf.Lerp(0f, 9.6f, Mathf.InverseLerp(2.3f, 7.6f, x));
+                    return new Vector2(view.Origin.x + Mathf.Max(shift, x - 2.3f), at.y);
+                };
+            }
 #if !UNITY_STANDALONE
             if (m_mall.Active is VillageArea || m_mall.Active is RoomArea)
             {

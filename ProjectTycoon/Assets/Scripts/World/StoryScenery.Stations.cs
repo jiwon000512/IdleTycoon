@@ -17,14 +17,20 @@ namespace ZooTycoon.World
                 int start = bag * chapter.BagSize;
                 int filled = Mathf.Clamp(chapter.Packed - start, 0, chapter.BagSize);
                 Draw(k_Bag, at, 0.49f, 4095, filled > 0 ? 1f : 0.45f);
-                Draw("Sprites/Shop/Breads/" + chapter.LunchBread(start), at, 0.25f, 4096);
-                if (filled == chapter.BagSize) Draw(k_Ready, at + new Point(0.14f, 0.18f), 0.2f, 4097);
-                else if (chapter.Packed >= start) Draw(k_Mark, at - Point.UnitY * 0.35f, 0.14f, 4097);
+                bool baked = chapter.RestoredField && chapter.FinishStep >= (bag + 1) * 3;
+                Draw(baked ? chapter.SpecialBread(bag) : "Sprites/Shop/Breads/" + chapter.LunchBread(start), at, 0.28f, 4096);
+                if (filled == chapter.BagSize && (chapter.WorkId != "specialty" || baked)) Draw(k_Ready, at + new Point(0.14f, 0.18f), 0.2f, 4097);
+                else if (chapter.WorkId == "specialty" ? chapter.FinishStep / 3 == bag : chapter.Packed >= start) Draw(k_Mark, at - Point.UnitY * 0.35f, 0.14f, 4097);
             }
         }
 
         private void DrawStations(BakeryChapter chapter, Point hero)
         {
+            if (chapter.AtFieldJob)
+            {
+                DrawFieldWork(chapter);
+                return;
+            }
             if (chapter.Work.Gate is MillGateData gate)
             {
                 Tank(chapter.StationPoint(0), gate.Large, chapter.LargeWater, gate.Target);

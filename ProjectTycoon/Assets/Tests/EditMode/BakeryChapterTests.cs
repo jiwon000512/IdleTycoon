@@ -51,7 +51,7 @@ namespace ZooTycoon.Tests
                 if (c.Work.Gate is MillGateData gate)
                     index = c.SmallWater == gate.Small ? 2 : c.LargeWater == 0 ? 0 : 1;
                 else if (c.FoldPattern != null) index = c.FoldPattern[c.Folded] == 'L' ? 0 : 1;
-                else index = c.NextIngredient;
+                else index = c.AtFieldJob ? c.FieldNext : c.NextIngredient;
                 Assert.That(Press(mall, index), Is.True, id);
                 Assert.That(++steps, Is.LessThan(50), id);
             }
@@ -294,7 +294,163 @@ namespace ZooTycoon.Tests
             Assert.That(chapter.WorkId, Is.EqualTo("flow"));
             Visit(mall, BakeryTask.Work);
             Assert.That(chapter.WaterLevel, Is.Zero);
+            Assert.That(chapter.WorkId, Is.EqualTo("irrigate"));
+            FinishStation(mall);
             Assert.That(chapter.Task, Is.EqualTo(BakeryTask.Hinge));
+        }
+
+        private static Mall BeginFieldJob(TestGame game, string id, bool rolls = false)
+        {
+            SaveData save = Start(game);
+            var log = ToWindow(game, save);
+            log.Finished = BakeryChapterSave.NewVillage().Finished;
+            log.Field = new WheatfieldSave();
+            foreach (var job in game.Mall.Village.Config.MillOrder.Work)
+            {
+                if (job.Id == id) break;
+                log.Finished.Add(job.Id);
+            }
+            log.Hinge = log.Window = log.Opened = log.Accepted = id != "irrigate";
+            if (id == "specialty")
+            {
+                log.Equipped = log.PicnicSale = true;
+                log.Packed = game.Mall.Chapter.Load;
+                if (rolls) log.Answers.Add("picnic");
+            }
+            Restore(game, save);
+            Mall mall = game.Mall;
+            mall.Start(mall.Chapter.Area.Id);
+            Assert.That(mall.Chapter.WorkId, Is.EqualTo(id));
+            return mall;
+        }
+
+        [Test]
+        public void Field_SowOutOfOrderDivertDrainAndHarvestAfterReload()
+        {
+            var game = new TestGame();
+            Mall mall = BeginFieldJob(game, "irrigate");
+            BakeryChapter c = mall.Chapter;
+            for (int i = 0; i < c.StationCount; i++)
+                Assert.That(mall.Mill.Nav.IsWalkable(c.StationPoint(i)), Is.True, i.ToString());
+            Assert.That(c.TryFieldStep(), Is.False);
+            Assert.That(mall.Scene.TryTap(c.StationPoint(3)), Is.False);
+            Assert.That(Press(mall, 3), Is.True);
+            Assert.That(Press(mall, 3), Is.False);
+            Assert.That(Press(mall, 6), Is.True);
+            Assert.That(c.WetBed, Is.Zero);
+            Assert.That(Press(mall, 4), Is.True);
+            Assert.That(c.WetBed, Is.EqualTo(3));
+            Assert.That(Press(mall, 3), Is.True);
+            Assert.That(Press(mall, 3), Is.False);
+            Restore(game, GameSave.Capture(game.State, mall));
+            Assert.That(c.BedPhase(3), Is.EqualTo(2));
+            Assert.That(Press(mall, 6), Is.True);
+            Assert.That(c.BedPhase(3), Is.EqualTo(3));
+            mall.Wombat.Mover.Place(c.StationPoint(3));
+            Assert.That(c.TryFieldStep(), Is.True);
+            Assert.That(Press(mall, 3), Is.False);
+            FinishStation(mall);
+            Restore(game, GameSave.Capture(game.State, mall));
+            Assert.That(c.RestoredField, Is.True);
+            Assert.That(c.Task, Is.EqualTo(BakeryTask.Hinge));
+        }
+
+        [Test]
+        public void Field_GuideBypassesBothPillarsAndLeadsBackToTheWorkshop()
+        {
+            var game = new TestGame();
+            var mall = BeginFieldJob(game, "irrigate");
+            foreach (Vector2 start in new[] { new Vector2(-1.9f, -5.34f), new Vector2(1.9f, -17.34f),
+                new Vector2(3f, -9.2f), new Vector2(11.38f, -14.06f), new Vector2(7.62f, -9.54f) })
+            {
+                Vector2 at = start;
+                bool enter = start.X < 3.4f;
+                for (int i = 0; i < 90 && (enter ? at.X < 7.3f : at.X > 3.5f); i++)
+                {
+                    at += mall.Mill.FieldDirection(at, enter) * 0.2f;
+                    Assert.That(mall.Mill.Nav.IsWalkable(at), Is.True, at.ToString());
+                }
+                Assert.That(enter ? at.X >= 7.3f : at.X <= 3.5f, Is.True, start.ToString());
+            }
+        }
+
+        [Test]
+        public void Field_MovedShelfAndBagMarkerNeverUnpackDuringFinishing()
+        {
+            var game = new TestGame();
+            var mall = BeginFieldJob(game, "specialty");
+            var data = GameSave.Capture(game.State, mall);
+            var shelf = data.Areas.Single(a => a.Id == BakeryArea.k_Id).Things.First(t => t.Kind == ShelfInteractable.k_Id);
+            shelf.X = 1.4f;
+            shelf.Y = -3.4f;
+            Restore(game, data);
+            var c = mall.Chapter;
+            Assert.That(Press(mall, 0), Is.True);
+            Assert.That(Press(mall, 1), Is.True);
+            Assert.That(Press(mall, 0), Is.True);
+            Assert.That(c.FinishStep, Is.EqualTo(3));
+            mall.Wombat.Mover.Place(c.StationPoint(1));
+            Assert.That(mall.Scene.TryTap(c.Bench + Vector2.UnitY * 0.46f), Is.False);
+            Assert.That(c.Packed, Is.EqualTo(c.Load));
+            Assert.That(c.FinishStep, Is.EqualTo(3));
+            Assert.That(Press(mall, 1), Is.True);
+        }
+
+        [Test]
+        public void Field_RedGrainFirstWrongSieveAndBagPreserveTheHopper()
+        {
+            var game = new TestGame();
+            Mall mall = BeginFieldJob(game, "grind");
+            var c = mall.Chapter;
+            Assert.That(Press(mall, 1), Is.True);
+            Assert.That(Press(mall, 2), Is.False);
+            Assert.That(Press(mall, 3), Is.True);
+            Assert.That(Press(mall, 4), Is.False);
+            Restore(game, GameSave.Capture(game.State, mall));
+            Assert.That(c.FieldNext, Is.EqualTo(5));
+            Assert.That(Press(mall, 5), Is.True);
+            Assert.That(c.Sacks(true), Is.EqualTo(1));
+            Assert.That(Press(mall, 1) && Press(mall, 3) && Press(mall, 5), Is.True);
+            Assert.That(Press(mall, 1), Is.False);
+            FinishStation(mall);
+            Assert.That(c.Sacks(true), Is.EqualTo(2));
+            Assert.That(c.Sacks(false), Is.EqualTo(2));
+            Assert.That(c.WorkId, Is.EqualTo("fine"));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Field_ThreeRecipesUseTheirOwnFlourAndKeepOneSack(bool rolls)
+        {
+            var game = new TestGame();
+            Mall mall = BeginFieldJob(game, "specialty", rolls);
+            var c = mall.Chapter;
+            string choices = rolls ? "LRLRLRRLR" : "LRLRLRLRL";
+            for (int i = 0; i < choices.Length; i++)
+            {
+                int side = choices[i] == 'L' ? 0 : 1;
+                Assert.That(Press(mall, 1 - side), Is.False);
+                Assert.That(c.FinishStep, Is.EqualTo(i));
+                Assert.That(Press(mall, side), Is.True);
+                if (i == 2)
+                {
+                    mall.Wombat.Mover.Place(c.StationPoint(1));
+                    Assert.That(mall.Scene.TryTap(c.Bench + Vector2.UnitY * 0.46f), Is.False);
+                    Assert.That(c.FinishStep, Is.EqualTo(3));
+                }
+                if (i == 3) Restore(game, GameSave.Capture(game.State, mall));
+            }
+            Restore(game, GameSave.Capture(game.State, mall));
+            Assert.That(c.Packed, Is.EqualTo(c.Load));
+            Assert.That(c.SpecialBags, Is.True);
+            Assert.That(c.Sacks(rolls), Is.Zero);
+            Assert.That(c.Sacks(!rolls), Is.EqualTo(1));
+            Assert.That(c.WorkId, Is.EqualTo("separate"));
+            double balance = game.State.Coins;
+            FinishWork(mall);
+            Visit(mall, BakeryTask.Dispatch);
+            Assert.That(c.Shipped, Is.EqualTo(6));
+            Assert.That(game.State.Coins - balance, Is.EqualTo(rolls ? 120 : 90));
         }
 
         [Test]
@@ -479,6 +635,31 @@ namespace ZooTycoon.Tests
             Assert.That(game.State.Coins - before, Is.EqualTo((6 - c.PicnicRolls) * loaf.Price + c.PicnicRolls * roll.Price));
             Restore(game, GameSave.Capture(game.State, mall));
             Assert.That(c.Task, Is.EqualTo(BakeryTask.Grain));
+        }
+
+        [Test]
+        public void OldMill_InProgressLoadKeepsItsFoldAndNeverCreatesHarvest()
+        {
+            var game = new TestGame();
+            var save = Start(game);
+            var log = ToWindow(game, save);
+            log.Field = null;
+            log.Finished = BakeryChapterSave.NewVillage().Finished;
+            log.Window = log.Opened = log.Accepted = true;
+            foreach (var job in game.Mall.Village.Config.MillOrder.Work)
+            {
+                if (job.Id == "fold") break;
+                if (job.Id != "irrigate" && job.Id != "grind") log.Finished.Add(job.Id);
+            }
+            log.StationJob = "fold";
+            log.Folded = 1;
+            Restore(game, save);
+            Restore(game, GameSave.Capture(game.State, game.Mall));
+            var c = game.Mall.Chapter;
+            Assert.That(c.WorkId, Is.EqualTo("fold"));
+            Assert.That(c.Folded, Is.EqualTo(1));
+            Assert.That(c.SpecialBags || c.RestoredField, Is.False);
+            Assert.That(c.Sacks(false) + c.Sacks(true), Is.Zero);
         }
 
         [Test]

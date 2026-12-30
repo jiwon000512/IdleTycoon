@@ -67,7 +67,7 @@ namespace ZooTycoon.World
             if (chapter.Done("mesh"))
             {
                 Draw(art + "mesh", new Point(left, -27.125f), 0.5f, parts);
-                Draw(art + "flour", new Point(0, -30.3f), 1.6f, parts);
+                if (chapter.WorkId != "grind") Draw(art + "flour", new Point(0, -30.3f), 1.6f, parts);
             }
 
             if (chapter.Done("bake"))

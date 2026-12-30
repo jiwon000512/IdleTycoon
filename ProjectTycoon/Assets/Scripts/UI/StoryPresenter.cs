@@ -269,6 +269,11 @@ namespace ZooTycoon.UI
                     _ => "mill_call"
                 };
                 icon = task == BakeryTask.Work ? chapter.WorkIcon : ErrandIcon(task);
+                if (chapter.AtFieldJob && chapter.Area == m_mall.Active && chapter.WorkId != "specialty")
+                {
+                    key = chapter.FieldLabel(chapter.FieldNext);
+                    icon = chapter.StationIcon(chapter.FieldNext);
+                }
                 if (chapter.Ticket != null && chapter.Area == m_mall.Active)
                 {
                     key = chapter.OrderLabel;
@@ -361,7 +366,11 @@ namespace ZooTycoon.UI
             var scene = m_mall.Scene;
             if (m_noteKey != null && m_noteKey.StartsWith("mill_"))
             {
-                if (m_mall.Chapter.Ticket != null && m_mall.Chapter.Area == m_mall.Active)
+                if (m_mall.Chapter.AtFieldJob && m_mall.Chapter.WorkId != "specialty" && m_mall.Chapter.Area == m_mall.Active)
+                {
+                    if (!m_mall.Chapter.TryFieldStep()) m_mall.Chapter.Guide();
+                }
+                else if (m_mall.Chapter.Ticket != null && m_mall.Chapter.Area == m_mall.Active)
                 {
                     if (!m_mall.Chapter.TryOrderStep()) m_mall.Chapter.Guide();
                 }

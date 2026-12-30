@@ -1,6 +1,6 @@
 {
   "table": "VillageTable",
-  "version": 11,
+  "version": 12,
   "notes": [
     "설계 66 (2026-12-19). 집터는 입주 순서. 후보 셋 중 고르지 않은 이웃은 다음에 다시 만난다. 입주와 집 고치기, 단골, 납품에 함께 쓴다.",
     "version 2 (2026-12-19): 설계 73 장식 하나의 점수(decorPoints), 동선의 기준과 점수(routeThresholds · routeStep), 팁 확률이 오르는 점수 간격과 증가량(pointsPerTip · tipStep).",
@@ -12,12 +12,14 @@
     "version 8 (2026-12-29): 기획 v1.49 빵 창구와 행상단 분납, 단골 세 명",
     "version 9 (2026-12-29): millOrder.work에 1장 현장 작업, 소품과 대화 순서",
     "version 10 (2026-12-30): 제분소 물통 용량과 목표, 반죽 결, 강 건너 노점 주문과 품삯.",
-    "version 11 (2026-12-30): 첫 단체 주문의 세 손님, 메뉴와 역할 분담, 두 개씩 세 봉투."
+    "version 11 (2026-12-30): 첫 단체 주문의 세 손님, 메뉴와 역할 분담, 두 개씩 세 봉투.",
+    "version 12 (2026-12-30): 기획 v1.55 묵은 밭 수문, 흰밀과 붉은밀, 단골 맞춤 빵."
   ],
   "rows": [
     {
       "id": "main",
       "millOrder": {"first": 5, "sales": 30, "plots": 4, "ovens": 2, "shelves": 2, "loafLoad": 6, "lunchSize": 2, "rollLoad": 4, "visits": 3, "bonus": 60, "guests": ["v01", "v04", "v02"],
+        "grainBeds": "WRRW", "loafFinish": "LRL", "rollFinish": "RLR",
         "traders": ["v03", "v07", "v06"],
         "tickets": [
           {"trader": 4, "bread": "b01", "apple": false, "cloth": true, "count": 1, "pay": 10},
@@ -54,6 +56,7 @@
           {"id": "intake_fill", "group": "intake", "site": "1b", "icon": "Sprites/Stories/bank_bucket", "actor": 2, "reply": 2, "slide": true},
           {"id": "intake_float", "group": "intake", "site": "1d", "icon": "Sprites/Mill/shaft", "actor": 2, "reply": 3, "gate": {"large": 3, "small": 2, "target": 1}},
           {"id": "flow", "group": "intake", "site": "1a", "icon": "Sprites/Landings/ripple", "actor": 2, "reply": 2, "other": "1b", "otherIcon": "Sprites/Stories/bank_bucket", "puzzle": true},
+          {"id": "irrigate", "group": "intake", "site": "1b", "icon": "Sprites/Actions/plant", "actor": 2, "reply": 0},
           {"id": "wheel_mark", "group": "axle", "site": "2b", "icon": "Sprites/Actions/thump", "actor": 2, "reply": 2, "gate": {"large": 5, "small": 3, "target": 4}},
           {"id": "wheel_wing", "group": "axle", "site": "2c", "icon": "Sprites/Stories/plank", "actor": 2, "reply": 2, "slide": true},
           {"id": "wheel_bed", "group": "axle", "site": "2d", "icon": "Sprites/Mill/shaft", "actor": 2, "reply": 2, "other": "2c", "otherIcon": "Sprites/Stories/plank", "puzzle": true},
@@ -72,6 +75,7 @@
           {"id": "loft_fine", "group": "recipe", "site": "4b", "icon": "Sprites/Stories/farm_prop_sack", "actor": 2, "reply": 0, "other": "4d", "otherIcon": "Sprites/Items/wheat", "puzzle": true},
           {"id": "loft_bran", "group": "recipe", "site": "4d", "icon": "Sprites/Items/wheat", "actor": 0, "reply": 2},
           {"id": "mesh", "group": "recipe", "site": "4a", "icon": "Sprites/Mill/mesh", "actor": 2, "reply": 0, "slide": true},
+          {"id": "grind", "group": "recipe", "site": "4b", "icon": "Sprites/Mill/mesh", "actor": 0, "reply": 2},
           {"id": "fine", "group": "recipe", "site": "5a", "icon": "Sprites/Interiors/dough_board", "actor": 0, "reply": 0, "slide": true},
           {"id": "fold", "group": "recipe", "site": "5c", "icon": "Sprites/Interiors/dough_board", "actor": 0, "reply": 0, "folds": "LRL"},
           {"id": "coarse", "group": "recipe", "site": "5b", "icon": "Sprites/Items/wheat", "actor": 0, "reply": 0, "slide": true},
@@ -89,6 +93,7 @@
           {"id": "team", "group": "outing", "site": "bench", "icon": "Sprites/Stories/bread_bag", "actor": 0, "reply": 0, "other": "greeting", "otherIcon": "Sprites/Actions/talk"},
           {"id": "greet_line", "group": "outing", "site": "hatch", "icon": "Sprites/Actions/talk", "actor": 0, "reply": 1, "recall": "team"},
           {"id": "share_pack", "group": "first", "site": "bench", "icon": "Sprites/Stories/bread_bag", "actor": 0, "reply": 3, "recall": "picnic", "slide": true},
+          {"id": "specialty", "group": "first", "site": "bench", "icon": "Sprites/Wheatfield/cloud_loaf", "actor": 0, "reply": 3},
           {"id": "separate", "group": "first", "site": "bench", "icon": "Sprites/Shop/Breads/b01", "actor": 0, "reply": 0},
           {"id": "strap", "group": "first", "site": "hatch", "icon": "Sprites/Stories/bread_bag", "actor": 0, "reply": 2, "slide": true},
           {"id": "paper", "group": "wrap", "site": "hatch", "icon": "Sprites/Stories/paper", "actor": 3, "reply": 0, "recall": "fix"},

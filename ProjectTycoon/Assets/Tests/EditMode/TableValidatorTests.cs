@@ -12,9 +12,9 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 11)]
+        [TestCase("VillageTable", 12)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 91)]
+        [TestCase("StringTable", 92)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -76,6 +76,10 @@ namespace ZooTycoon.Tests
             foreach (System.Action<List<MillWorkData>> change in new System.Action<List<MillWorkData>>[]
             {
                 jobs => jobs.RemoveAll(j => j.Group == "shift"),
+                jobs => jobs.RemoveAll(j => j.Id == "grind"),
+                jobs => jobs.First(j => j.Id == "irrigate").Site = "oven",
+                jobs => jobs.First(j => j.Id == "specialty").Slide = true,
+                jobs => jobs.Reverse(jobs.FindIndex(j => j.Id == "share_pack"), 2),
                 jobs => jobs[1].Id = jobs[0].Id,
                 jobs => jobs[0].Site = "9z",
                 jobs => jobs[0].Actor = -1,
@@ -590,6 +594,10 @@ namespace ZooTycoon.Tests
                 t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.Work.Find(w => w.Id == "dough").BranFolds = "up",
                 t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.Work.Find(w => w.Id == "fold").Folds = "LRL\n",
                 t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.LunchSize = 3,
+                t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.GrainBeds = "WWRW",
+                t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.GrainBeds = "XXRR",
+                t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.LoafFinish = "RLR",
+                t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.RollFinish = "RLX",
                 t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.Tickets[0].Pay = 0,
                 t => t.Get<VillageTable>(VillageTable.k_Main).MillOrder.Tickets[1].Trader = 7,
                 t => t.Get<VillageTable>(VillageTable.k_Main).LineSeconds = 0,

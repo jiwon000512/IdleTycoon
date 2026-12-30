@@ -50,6 +50,9 @@ namespace ZooTycoon.Core
         public int Shelves { get; set; }
         public int LoafLoad { get; set; }
         public int LunchSize { get; set; }
+        public string GrainBeds { get; set; }
+        public string LoafFinish { get; set; }
+        public string RollFinish { get; set; }
         public int RollLoad { get; set; }
         public int Visits { get; set; }
         public double Bonus { get; set; }

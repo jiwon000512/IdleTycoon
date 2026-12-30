@@ -7,7 +7,7 @@ namespace ZooTycoon.Core
     {
         // 가장 가까운 작업대에서 행동 버튼을 쓰거나, 손이 닿는 다른 작업대를 바로 짚을 수 있다.
         public int StationCount => Work is MillWorkData job ?
-            job.Gate != null ? 3 : job.Folds != null ? 2 : job.Id == "service" ? 7 : 0 : 0;
+            job.Gate != null ? 3 : job.Folds != null ? 2 : job.Id == "service" ? 7 : FieldStationCount : 0;
         public int Station => ClosestStation(Player);
         public int LargeWater => m_log.LargeWater;
         public int SmallWater => m_log.SmallWater;
@@ -45,6 +45,7 @@ namespace ZooTycoon.Core
         public Vector2 StationPoint(int index)
         {
             MillWorkData job = Work;
+            if (AtFieldJob) return FieldStationPoint(index);
             if (job.Gate != null) return new Vector2((index - 1) * 1.69f, -5.34f - 6f * (job.Site[0] - '0'));
             if (job.Folds != null)
             {
@@ -104,15 +105,15 @@ namespace ZooTycoon.Core
         private static readonly string[] s_Wishes = { "mill_want_loaf", "mill_want_roll", "mill_want_apple", "mill_want_slice",
             "mill_want_cloth", "mill_want_plate", "mill_want_hand" };
 
-        public string StationIcon(int i) => Work.Gate != null ? s_GateIcons[i] : Work.Folds != null ?
+        public string StationIcon(int i) => AtFieldJob ? FieldIcon(i) : Work.Gate != null ? s_GateIcons[i] : Work.Folds != null ?
             i == 0 ? "Sprites/Handwork/turn_left" : "Sprites/Handwork/turn_right" : s_StallIcons[i];
         public bool AtFoldCenter => Work?.Folds != null && Math.Abs(Player.X - FoldCenter.X) <= 0.1f;
         public string OrderLabel => s_StallLabels[NextIngredient];
         public bool TryOrderStep() => Ticket != null && m_mall.Scene.Action == StoryAction.Errand &&
             !m_mall.Mill.Sailing && DoWork(false, NextIngredient);
-        private string StationLabel => Work.Gate != null ? s_GateLabels[Station] : Work.Folds != null ?
+        private string StationLabel => AtFieldJob ? FieldLabel(Station) : Work.Gate != null ? s_GateLabels[Station] : Work.Folds != null ?
             Station == 0 ? "mill_left" : "mill_right" : s_StallLabels[Station];
-        private string StationHint => Work.Gate != null ? "mill_gauge" : Work.Folds != null ?
+        private string StationHint => AtFieldJob ? FieldHint : Work.Gate != null ? "mill_gauge" : Work.Folds != null ?
             FoldPattern[Folded] == 'L' ? "mill_fold_l" : "mill_fold_r" : s_Wishes[NextIngredient];
 
         private bool AdjustWater(MillGateData gate, int index, out bool complete)
@@ -144,6 +145,7 @@ namespace ZooTycoon.Core
         private bool UseStation(MillWorkData job, int index, out bool complete)
         {
             complete = false;
+            if (AtFieldJob) return UseFieldStation(job, index, out complete);
             m_log.StationJob = job.Id;
             if (job.Gate != null) return AdjustWater(job.Gate, index, out complete);
             if (job.Folds != null)

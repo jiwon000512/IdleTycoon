@@ -91,6 +91,10 @@ namespace ZooTycoon.Data
             bool dough = w.Id == "dough";
             bool fold = dough || w.Id == "fold" || w.Id == "patch";
             bool service = w.Id == "service";
+            if (w.Id == "irrigate" || w.Id == "grind" || w.Id == "specialty")
+                return !w.Slide && w.Other == null && w.Gate == null && w.Folds == null && w.BranFolds == null &&
+                    (w.Id == "irrigate" ? w.Group == "intake" && w.Site == "1b" :
+                    w.Id == "grind" ? w.Group == "recipe" && w.Site == "4b" : w.Group == "first" && w.Site == "bench");
             bool Pattern(string pattern) => pattern != null && Regex.IsMatch(pattern, @"\A[LR]{2,6}\z");
             if (gate != (w.Gate != null) || fold != (w.Folds != null) || dough != (w.BranFolds != null)) return false;
             if (!gate && !fold && !service) return true;
@@ -128,6 +132,13 @@ namespace ZooTycoon.Data
                     errors.Add("VillageTable millOrder.work 현장 행동과 대화 확인 " + w.Id);
                 if (other && !w.Puzzle) choices.Add(w.Id);
             }
+            bool Follows(string id, string previous)
+            {
+                int index = jobs.FindIndex(w => w.Id == id);
+                return index > 0 && jobs[index - 1].Id == previous && jobs[index - 1].Group == jobs[index].Group;
+            }
+            if (!Follows("irrigate", "flow") || !Follows("grind", "mesh") || !Follows("specialty", "share_pack"))
+                errors.Add("VillageTable millOrder.work 밀밭과 맞춤 빵 순서 확인");
             if (!jobs.Where(w => w.Group == "outing").Select(w => w.Id)
                 .SequenceEqual(new[] { "sketch_lunch", "tool_lunch", "cart_lunch", "picnic", "team", "greet_line" }))
                 errors.Add("VillageTable millOrder.work 단체 주문 순서 확인");
@@ -157,6 +168,9 @@ namespace ZooTycoon.Data
                     t.Bread != "b01" && t.Bread != "b02" || !foods.Contains(t.Bread) || t.Count < 1 || t.Count > 3 || t.Pay < 1)
                     || order.Tickets.Select(t => t.Trader).Distinct().Count() != 3)
                     errors.Add("VillageTable millOrder.tickets 상인, 품목, 수량, 품삯 확인");
+                if (order?.GrainBeds?.Length != 4 || order.GrainBeds.Count(c => c == 'W') != 2 ||
+                    order.GrainBeds.Count(c => c == 'R') != 2 || order.LoafFinish != "LRL" || order.RollFinish != "RLR")
+                    errors.Add("VillageTable millOrder 밀 두 종류와 모양·굽기 확인");
                 if (order == null || order.First <= 0 || order.Sales < order.First || order.Plots < 1
                     || order.Ovens < 1 || order.Shelves < 2 || order.LoafLoad < 1 || order.RollLoad < 2
                     || order.LunchSize <= 0 || order.LoafLoad % 3 != 0 || order.LoafLoad / 3 != order.LunchSize
@@ -749,6 +763,17 @@ namespace ZooTycoon.Data
         {
             CheckRequired<StringTable>(tables, new[]
             {
+                "mill_field_plant", "mill_hint_plant", "mill_field_water", "mill_hint_water",
+                "mill_field_north", "mill_hint_north", "mill_field_south", "mill_hint_south",
+                "mill_field_east", "mill_hint_east", "mill_field_west", "mill_hint_west",
+                "mill_field_dry", "mill_field_drain", "mill_field_stubble", "mill_field_cut",
+                "mill_hint_cut", "mill_field_white", "mill_hint_white", "mill_field_red",
+                "mill_hint_red", "mill_field_fine", "mill_hint_fine", "mill_field_crack",
+                "mill_hint_crack", "mill_field_soft", "mill_hint_soft", "mill_field_rough",
+                "mill_hint_rough", "mill_field_twist", "mill_hint_twist", "mill_field_flower",
+                "mill_hint_flower", "mill_field_steam", "mill_hint_steam", "mill_field_crisp",
+                "mill_hint_crisp", "mill_flower_done", "mill_twist_done", "mill_seed_white",
+                "mill_seed_red",
                 "mill_picnic_sale", "mill_picnic_pack", "mill_picnic_cloud", "mill_picnic_done", "mill_picnic_loaf", "mill_picnic_roll",
                 "mill_fill", "mill_pour", "mill_empty", "mill_no_fill", "mill_no_pour",
                 "mill_no_empty", "mill_drain", "mill_gauge", "mill_left", "mill_right",

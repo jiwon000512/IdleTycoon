@@ -231,6 +231,9 @@ namespace ZooTycoon.Core
 
         internal bool TouchWork(Vector2 point)
         {
+            // 위쪽 봉투의 진행 표시를 눌러도 아래쪽 가루나 모양이 선택되지 않는다.
+            if (WorkId == "specialty" && point.Y > Bench.Y + 0.34f && Math.Abs(point.X - Bench.X) < 0.84f)
+                return false;
             if (StationCount > 0)
             {
                 int index = ClosestStation(point);
@@ -282,6 +285,7 @@ namespace ZooTycoon.Core
             DragPosition = null;
             m_mall.Wombat.Mover.Face(target);
             Respond(job, "mill_say_" + job.Id + (other || Remember(job) ? "_b" : ""), job.Reply);
+            if (job.Id == "specialty") m_response = ChoseOther("picnic") ? "mill_seed_white" : "mill_seed_red";
             m_answerGuest = speaker;
             Checkpoint();
             return true;
@@ -373,6 +377,7 @@ namespace ZooTycoon.Core
             int first = answering ? m_answerGuest : Ticket?.Trader ?? job.Actor;
             int actor = answering ? m_replyActor : first;
             int second = answering ? m_replyActor : job.Reply;
+            if (!answering && job != null && AtFieldJob) second = first;
             int guest = first == 0 ? second : first;
             int friend = afloat || first == second && first > 0 ? -1 : Math.Min(first, second) == 0 ? 0 : second;
             Vector2 target = answering ? m_answerSpot : AtOther ? OtherPoint : Point;
@@ -391,6 +396,7 @@ namespace ZooTycoon.Core
             if (kneading) target = FoldCenter;
             if (sluice) target = StationPoint(1);
             // 의자와 빵 사이를 걸어도 두 친구는 문 앞 양쪽에서 서로 자리를 지킨다.
+            if (!answering && job?.Id == "specialty") target = (StationPoint(0) + StationPoint(1)) * 0.5f;
             bool sharing = answering ? m_response == "mill_say_seat" || m_response == "mill_say_seat_b" : job.Id == "seat" || job.Id == "picnic";
             float side = target.X > 0f ? -1f : 1f;
             if (guest > 0 && !(m_location == Shop && m_guest?.Customer == guest))

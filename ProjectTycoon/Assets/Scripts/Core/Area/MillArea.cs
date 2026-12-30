@@ -13,6 +13,16 @@ namespace ZooTycoon.Core
         public static Vector2 Entry => new Vector2(2.15f, -2.2f);
         public Vector2 Gate => new Vector2(0f, -2.2f);
         public Vector2 Shortcut => new Vector2(-2.25f, -40.55f);
+        // 취수로 앞에서만 동쪽으로 꺾는다. 다른 층에서는 양쪽 기둥을 피해 가운데 길부터 찾는다.
+        public Vector2 FieldDirection(Vector2 from, bool entering)
+        {
+            float dy = BakeryChapter.FurrowPoint(4).Y - from.Y;
+            if (Math.Abs(dy) <= 0.68f) return entering ? Vector2.UnitX : -Vector2.UnitX;
+            if (Nav.IsLineWalkable(from, new Vector2(from.X, from.Y + dy)))
+                return Vector2.UnitY * Math.Sign(dy);
+            return entering ? -Vector2.UnitX * Math.Sign(from.X) : Vector2.UnitX;
+        }
+
         public static Vector2 Pier => new Vector2(0f, -44.3f);
         public static Vector2 Quay => new Vector2(0f, -61.8f);
         public bool Sailing => WombatPresent && Wombat.Mover.Position.Y < Pier.Y && Wombat.Mover.Position.Y > Quay.Y;
@@ -66,7 +76,13 @@ namespace ZooTycoon.Core
 
         private (BurrowShape.Result, BurrowNav) Layout()
         {
-            var ground = new CellMetrics(Tables).Build(BurrowGrid.Columns(2, 31).ToList());
+            var cells = BurrowGrid.Columns(2, 31).ToList();
+            // 취수로 한가운데로 난 둑길을 따라 동쪽의 버려진 밭으로 간다.
+            cells.Add(new Cell(1, 4));
+            cells.Add(new Cell(1, 5));
+            for (int row = 3; row <= 6; row++)
+                for (int col = 2; col <= 3; col++) cells.Add(new Cell(col, row));
+            var ground = new CellMetrics(Tables).Build(cells);
             var walls = new List<NavRect>();
             foreach (float y in new[] { -5f, -11f, -17f, -23f, -29f, -35f, -40f })
             {
