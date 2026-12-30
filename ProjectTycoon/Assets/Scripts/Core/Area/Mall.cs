@@ -26,6 +26,7 @@ namespace ZooTycoon.Core
         public Payroll Payroll { get; }
         public Village Village { get; }
         public NeighborStories Stories { get; }
+        public MillArea Mill { get; }
         public BakeryChapter Chapter { get; }
         public StoryScene Scene { get; }
         public Delivery Delivery { get; }
@@ -78,6 +79,8 @@ namespace ZooTycoon.Core
             m_areas.Add(Village.First);
             m_areas.Add(Village.Second);
             m_areas.Add(Village.Room);
+            Mill = new MillArea(bakery);
+            m_areas.Add(Mill);
             plaza.ConnectVillage(Village);
             Delivery = new Delivery(this);
             m_regulars = new Regulars(this);
@@ -94,6 +97,7 @@ namespace ZooTycoon.Core
             Requests = new ClerkRequests(this, bakery.Tables, bus);
             Stories = new NeighborStories(this, bus);
             Chapter = new BakeryChapter(this, bus);
+            plaza.ConnectMill(Chapter);
             Scene = new StoryScene(this);
             bus.Subscribe<Events.AreaChanged>(_ => Scene.Clear());
             // 숨는 걸음은 보일 때부터 소문(리뷰: 줄이 길기 전에 「줄이 너무 길어」가 나왔다)
@@ -104,7 +108,7 @@ namespace ZooTycoon.Core
         public void StartNew()
         {
             Village.Enabled = true;
-            Chapter.Restore(new BakeryChapterSave());
+            Chapter.Restore(BakeryChapterSave.NewVillage());
             Bakery.CloseGate();
             SyncDigging();
             Start(PlazaArea.k_Id);

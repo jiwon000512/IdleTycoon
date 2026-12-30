@@ -173,7 +173,7 @@ namespace ZooTycoon.UI
                 Note(m_stories.Moss, village.Connected ? "loc_hill" : village.Count < VillageArea.k_Lots ? "v_tunnel_hint" : "v_tunnel");
                 return;
             }
-            if (m_mall.Chapter.Stage < 8 && m_stories.Tracked == null && !m_stories.AtTable && MillNote()) return;
+            if ((m_mall.Chapter.Stage < 8 || m_mall.Chapter.Work != null) && m_stories.Tracked == null && !scene.AtSupper && MillNote()) return;
             if (!m_stories.Open)
             {
                 CheckoutLesson lesson = m_stories.Lesson;
@@ -250,6 +250,7 @@ namespace ZooTycoon.UI
             {
                 key = task switch
                 {
+                    BakeryTask.Work => chapter.WorkLabel,
                     BakeryTask.Hinge => "mill_hinge",
                     BakeryTask.Repair => "mill_repair",
                     BakeryTask.Grain => "mill_grain",
@@ -261,13 +262,18 @@ namespace ZooTycoon.UI
                     BakeryTask.Pack => chapter.Reserving ? "mill_count" : "mill_pack",
                     BakeryTask.Dispatch => "mill_dispatch",
                     BakeryTask.Bridge => "mill_bridge",
-                    BakeryTask.Mill => "mill_mill",
+                    BakeryTask.Mill => chapter.Delegated ? "mill_return" : "mill_mill",
                     BakeryTask.Wheel => "mill_wheel",
                     BakeryTask.Awning => "mill_awning",
-                    BakeryTask.Cart => "mill_cart",
+                    BakeryTask.Cart => chapter.PushCart ? "mill_mill" : "mill_cart",
                     _ => "mill_call"
                 };
-                icon = ErrandIcon(task);
+                icon = task == BakeryTask.Work ? chapter.WorkIcon : ErrandIcon(task);
+                if (task == BakeryTask.Work && chapter.Area != m_mall.Active)
+                {
+                    if (chapter.Area == m_mall.Mill && m_mall.Active == m_mall.Plaza) key = "mill_enter";
+                    else if (m_mall.Active == m_mall.Mill) key = "mill_back";
+                }
                 if (task == BakeryTask.Pack)
                 {
                     icon = "Sprites/Shop/Breads/" + chapter.Product;

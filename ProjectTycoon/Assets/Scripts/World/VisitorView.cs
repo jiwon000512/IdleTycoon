@@ -290,7 +290,10 @@ namespace ZooTycoon.World
             if (m_storyMall == null || !m_say.enabled) return;
             Camera camera = Camera.main;
             if (camera == null) return;
-            float extent = camera.orthographicSize * camera.aspect - m_say.size.x * 0.5f - 0.12f;
+            var chapter = m_storyMall.Chapter;
+            bool working = chapter.Companion == m_walker || chapter.Partner == m_walker;
+            float aspect = working ? Mathf.Min(camera.aspect, 9f / 16f) : camera.aspect;
+            float extent = camera.orthographicSize * aspect - m_say.size.x * 0.5f - 0.12f;
             float center = camera.transform.position.x - transform.position.x;
             if (m_storyMall.Scene.AtSupper)
             {
@@ -300,7 +303,8 @@ namespace ZooTycoon.World
                 extent -= inset;
             }
             float limit = Mathf.Max(0f, m_say.size.x * 0.5f - 0.19f);
-            float shift = Mathf.Clamp(extent > 0f ? Mathf.Clamp(0f, center - extent, center + extent) : center, -limit, limit);
+            float offset = extent > 0f ? Mathf.Clamp(0f, center - extent, center + extent) : center;
+            float shift = working ? offset : Mathf.Clamp(offset, -limit, limit);
             // 세로 화면에서 안쪽으로 밀린 말풍선이 앞뒤 사람의 얼굴에 겹치면 함께 올린다.
             float bottom = m_height + Bubbles.SayLift;
             void Avoid(System.Numerics.Vector2 foot)
@@ -318,6 +322,8 @@ namespace ZooTycoon.World
             if ((scene.Sharing || scene.AtCafe) && scene.Guest != null && scene.Guest != m_walker) Avoid(scene.Guest.Position);
             if (scene.Cloud != null && scene.Cloud != m_walker) Avoid(scene.Cloud.Position);
             if (scene.Dew != null && scene.Dew != m_walker) Avoid(scene.Dew.Position);
+            if (chapter.Companion != null && chapter.Companion != m_walker) Avoid(chapter.Companion.Position);
+            if (chapter.Partner != null && chapter.Partner != m_walker) Avoid(chapter.Partner.Position);
             for (int i = 0; i < scene.Guests.Count; i++)
             {
                 var guest = scene.Guests[i];
@@ -326,7 +332,8 @@ namespace ZooTycoon.World
             }
             m_say.transform.localPosition = new Vector3(shift, bottom, 0f);
             Transform tail = m_sayTail.transform;
-            tail.position = new Vector3(transform.position.x, tail.position.y, tail.position.z);
+            float tailX = transform.position.x + shift - Mathf.Clamp(shift, -limit, limit);
+            tail.position = new Vector3(tailX, tail.position.y, tail.position.z);
         }
 
         private bool m_offStage;

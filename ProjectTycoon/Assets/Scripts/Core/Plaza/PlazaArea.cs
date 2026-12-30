@@ -69,12 +69,12 @@ namespace ZooTycoon.Core
         public PlazaDoor BakeryDoor => Layout.DoorTo(BakeryArea.k_Id);
         // 설계 64: 새 게임 · 저장에서 돌아올 때는 계단 밑에 선다(문은 주머니를 파야 닿는다)
         protected override Vector2 Entrance => Layout.StairsFloor;
-        protected override IEnumerable<Vector2> Doors => Layout.Doors.Select(door => door.Floor);
+        protected override IEnumerable<Vector2> Doors => Layout.Doors.Select(door => door.Floor).Append(MillArea.Entry);
 
         // 행상 자리도 웜뱃이 곁에 서 있다고 영영 기다리지 않는다(설계 34)
         internal override bool IsPassage(Vector2 p)
         {
-            return Layout.Doors.Any(door => Vector2.DistanceSquared(p, door.Floor) < 1e-4f) || Vector2.DistanceSquared(p, Layout.StairsFloor) < 1e-4f
+            return Layout.Doors.Any(door => Vector2.DistanceSquared(p, door.Floor) < 1e-4f) || Vector2.DistanceSquared(p, MillArea.Entry) < 1e-4f || Vector2.DistanceSquared(p, Layout.StairsFloor) < 1e-4f
                 || Vector2.DistanceSquared(p, Layout.MerchantStall) < 1e-4f
                 || (Layout.StreamVillage && (p == Layout.BankExit(-1) || p == Layout.BankExit(1)));
         }
@@ -84,7 +84,21 @@ namespace ZooTycoon.Core
         {
             bool jetty = FromJetty && from?.Id == FishingArea.k_Id && JettyOpen;
             FromJetty = false;
+            if (from is MillArea mill)
+            {
+                Vector2 at = mill.UsedShortcut ? BakeryDoor.Floor : MillArea.Entry;
+                return Layout.WombatNav.IsWalkable(at) ? at :
+                    Layout.WombatNav.TryNearestFree(at, p => p.Y > at.Y, 2f, out Vector2 free) ? free : Entrance;
+            }
             return jetty ? Layout.Jetty : from == null || from is VillageArea ? Entrance : DoorOf(from).Floor;
+        }
+
+        internal void ConnectMill(BakeryChapter chapter)
+        {
+            Placed.Add(new PassageInteractable(Tables.Get<InteractableTable>(PassageInteractable.k_Door), this, MillArea.Entry, MillArea.k_Id)
+            {
+                Gate = () => chapter.MillOpen
+            });
         }
 
         internal void ConnectVillage(Village village)

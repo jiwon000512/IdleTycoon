@@ -6,6 +6,7 @@ namespace ZooTycoon.World
 {
     public sealed partial class StoryScenery
     {
+        private readonly CastMember m_partner = new CastMember();
         private readonly CastMember m_companion = new CastMember();
 
         private void ShowMill(BakeryChapter chapter)
@@ -14,6 +15,17 @@ namespace ZooTycoon.World
             if (!chapter.Enabled) return;
             Point hero = m_mall.Wombat.Mover.Position;
             BakeryTask task = chapter.Task;
+            if (m_mall.Active == m_mall.Mill) ShowWorkshop(chapter);
+            if (m_mall.Active == m_mall.Plaza)
+            {
+                if (chapter.MillOpen)
+                {
+                    Draw("Sprites/Stories/orchard_wall", chapter.Entry + new Point(-0.64f, 0.61f), 0.58f, 1);
+                    Draw("Sprites/Stories/farm_prop_sack", chapter.Entry + new Point(0.47f, 0.52f), 0.61f, 2);
+                    Draw("Sprites/Waymarks/farm", chapter.Entry + new Point(0, 1.11f), 0.49f, 3);
+                }
+                ShowKeepsakes(chapter);
+            }
             if (m_mall.Active == m_mall.Plaza && chapter.ClerkSale && !chapter.Window)
             {
                 // 이슬이 문 앞에서 냇가로 돌아간 자리에 물방울이 남는다.
@@ -112,17 +124,95 @@ namespace ZooTycoon.World
                 }
                 if (chapter.Stage == 7 && chapter.Shipped < chapter.Total && task != BakeryTask.Cart && !chapter.Cart)
                 {
-                    if (!chapter.WheelDone) Draw(k_Bag, mill + Point.UnitY * 0.42f, 0.38f, 9);
+                    if (!chapter.WheelDone) Draw(k_Bag, chapter.Entry + Point.UnitY * 0.43f, 0.38f, 9);
                     if (!chapter.AwningDone) Draw("Sprites/Interiors/bakery_awning", chapter.Porch + Point.UnitY, 0.4f, 6);
                 }
             }
 
-            if (task == BakeryTask.None || task == BakeryTask.Accept || chapter.Area != m_mall.Active) return;
+            if (task == BakeryTask.None || task == BakeryTask.Accept) return;
             Point next = chapter.Point;
+            if (chapter.Area != m_mall.Active)
+            {
+                if (m_mall.Active == m_mall.Mill)
+                    next = m_mall.Mill.NearShortcut
+                        ? m_mall.Mill.Shortcut : m_mall.Mill.Gate;
+                else if (m_mall.Active == m_mall.Plaza)
+                    next = chapter.Area == m_mall.Mill ? chapter.Entry : m_mall.Plaza.BakeryDoor.Floor;
+                else if (m_mall.Active == m_mall.Bakery) next = m_mall.Bakery.Layout.HoleFloor;
+                else return;
+            }
+            else if (chapter.Work is MillWorkData work)
+            {
+                // 부표는 수면에 이미 그려져 있다. 사물과 길 안내를 같은 자리에 겹치지 않는다.
+                if (work.Site == "red" || work.Site == "blue") return;
+                // 작업대 아래에 서면 부품은 웜뱃 뒤에 남고, 집어 든 동안만 손 앞으로 온다.
+                int Layer(Point at) => !chapter.Dragging && Mathf.Abs(at.X - hero.X) < 0.76f &&
+                    at.Y > hero.Y + 0.14f && at.Y < hero.Y + 1.33f ? -40 : 4051;
+                Draw(work.Icon, chapter.DragPosition ?? next, 0.51f, Layer(next), maxWidth: 0.81f);
+                if (work.Slide && chapter.Here)
+                {
+                    Draw(work.Icon, chapter.SlideEnd, 0.43f, Layer(chapter.SlideEnd) - 1, 0.36f, maxWidth: 0.72f);
+                    Draw(k_Ripple, Point.Lerp(next, chapter.SlideEnd, 0.5f), 0.12f, 4049);
+                }
+                if (chapter.HasSecond)
+                {
+                    Draw(work.OtherIcon, chapter.OtherPoint, 0.51f, Layer(chapter.OtherPoint), maxWidth: 0.81f);
+                    if (chapter.AtOther) next = chapter.OtherPoint;
+                }
+            }
             Point delta = next - hero;
+            if (task == BakeryTask.Work && chapter.Area == m_mall.Active)
+            {
+                if (m_mall.Active == m_mall.Mill && Mathf.Abs(delta.Y) <= 4.6f) return;
+                if (Mathf.Abs(delta.X) <= 2.2f && Mathf.Abs(delta.Y) <= 3.45f) return;
+                Point direction = Point.Normalize(delta);
+                if (Mathf.Abs(delta.X) > Mathf.Abs(delta.Y))
+                {
+                    Draw("Sprites/Quests/go", hero + direction * 1.72f + Point.UnitY * Bob, 0.36f, 4301, flip: delta.X < 0f);
+                    return;
+                }
+                next = hero + direction * 2.12f + Point.UnitY * Bob;
+                Draw(chapter.WorkIcon, next, 0.37f, 4301, maxWidth: 0.58f);
+                return;
+            }
             if (delta.Length() > 1.98f) next = hero + Point.Normalize(delta) * 1.98f;
-            string mark = task == BakeryTask.Pack ? "Sprites/Shop/Breads/" + chapter.Product : k_Note;
-            Draw(mark, next + Point.UnitY * (0.77f + Bob), 0.44f, 4301);
+            string mark = task == BakeryTask.Work ? chapter.WorkIcon : task == BakeryTask.Pack ? "Sprites/Shop/Breads/" + chapter.Product : k_Note;
+            Draw(mark, next + Point.UnitY * (0.77f + Bob), 0.44f, 4301, maxWidth: 0.7f);
+        }
+
+        private void ShowKeepsakes(BakeryChapter chapter)
+        {
+            Point door = chapter.Hatch;
+            if (chapter.Done("seat") && !chapter.Window)
+            {
+                Draw(chapter.ChoseOther("seat") ? "Sprites/Shop/Breads/b01" : "Sprites/Stories/cafe_chair",
+                    door + new Point(-1.84f, 0.32f), 0.52f, 5);
+            }
+            if (chapter.Done("tools"))
+            {
+                bool stand = chapter.ChoseOther("tools");
+                Draw(stand ? "Sprites/Stories/stool" : "Sprites/Relics/lucky_coin",
+                    door + new Point(1.33f, stand ? 0.2f : 1.17f), 0.4f, 11);
+                if (chapter.Done("boots"))
+                    Draw("Sprites/Stories/bank_bucket", door + new Point(1.35f, stand ? 0.45f : 0.89f), 0.27f, 12);
+            }
+            if (chapter.Done("guide"))
+            {
+                if (!chapter.ChoseOther("guide"))
+                    for (int i = 0; i < 3; i++)
+                        Draw(k_Ripple, door + new Point(1.04f + i * 0.34f, -0.38f - (i % 2) * 0.12f), 0.12f, -2);
+                else if (chapter.Done("towel")) Draw(k_Note, door + new Point(-0.96f, 0.56f), 0.4f, 8);
+            }
+            if (chapter.Done("drawing") && !chapter.Memory)
+            {
+                Point table = door - new Point(1.32f, 0.54f);
+                Draw("Sprites/Interiors/dining_table", table, 0.64f, 2);
+                if (chapter.Done("extend")) Draw(k_Plank, table + Point.UnitY * 0.12f, 0.3f, 3);
+                bool bread = chapter.ChoseOther("seat");
+                for (int i = -1; i <= (chapter.Done("third") ? 1 : 0); i++)
+                    Draw(bread ? "Sprites/Shop/Breads/b01" : "Sprites/Stories/cafe_chair",
+                        table + new Point(i * 0.51f, bread ? 0.25f : -0.42f), bread ? 0.28f : 0.4f, 4);
+            }
         }
     }
 }

@@ -75,6 +75,40 @@ namespace ZooTycoon.Data
             return errors;
         }
 
+        private static void ValidateWork(List<MillWorkData> jobs, HashSet<string> labels, List<string> errors)
+        {
+            string[] groups = { "window", "shift", "map", "intake", "axle", "board", "turn", "recipe",
+                "first", "wrap", "bridge", "second", "shelf", "dry", "sort", "slope", "market", "returns", "table" };
+            if (jobs == null || jobs.Any(w => w == null) || !new HashSet<string>(jobs.Select(w => w.Group)).SetEquals(groups))
+            {
+                errors.Add("VillageTable millOrder.work 구간 누락");
+                return;
+            }
+            var known = new HashSet<string>();
+            var choices = new HashSet<string> { "bran" };
+            foreach (MillWorkData w in jobs)
+            {
+                bool other = w.Other != null;
+                bool recall = w.Recall != null;
+                bool Text(string purpose, string extra = "") => labels.Contains("mill_" + purpose + "_" + w.Id + extra);
+                bool Site(string name) => name != null && Regex.IsMatch(name,
+                    "^(bench|counter|shelf|oven|hatch|stone|root|porch|water|axle|cart|path|bridge|east|pier|red|blue|quay|booth|serve|cloth|clay|apple|[0-5][a-d]|6[ab])$");
+                if (string.IsNullOrEmpty(w.Id) || !known.Add(w.Id) || !Site(w.Site) || string.IsNullOrEmpty(w.Icon)
+                    || w.Actor < 0 || w.Actor > 6 || w.Reply < 0 || w.Reply > 6
+                    || !Text("do") || !Text("ask") || !Text("say")
+                    || recall && (!choices.Contains(w.Recall) || !Text("ask", "_b") || !Text("say", "_b"))
+                    || w.Puzzle && !other || other && (w.Slide || recall || !Site(w.Other) || w.Other == w.Site ||
+                        string.IsNullOrEmpty(w.OtherIcon) || !Text("do", "_b") ||
+                        !(w.Puzzle ? Text("miss") : Text("say", "_b"))))
+                    errors.Add("VillageTable millOrder.work 현장 행동과 대화 확인 " + w.Id);
+                if (other && !w.Puzzle) choices.Add(w.Id);
+            }
+            if (!new[] { "seat", "tools", "guide", "fix" }.All(choices.Contains)
+                || !new[] { "flow", "wheel", "lift", "mesh", "bake", "intake_low", "intake_fill", "boots",
+                    "drawing", "extend", "third", "towel", "launch", "dock", "stall", "shade", "bowl", "trade_apple", "land" }.All(known.Contains))
+                errors.Add("VillageTable millOrder.work 기억과 복구 단계 누락");
+        }
+
         private static void ValidateVillage(TableSet tables, List<string> errors)
         {
             CheckRequired<LetterTable>(tables, new[] { LetterTable.k_MillOrder }, errors);
@@ -87,9 +121,12 @@ namespace ZooTycoon.Data
             foreach (VillageTable row in tables.GetAll<VillageTable>())
             {
                 MillOrderData order = row.MillOrder;
+                ValidateWork(order?.Work, labels, errors);
                 if (order == null || order.First <= 0 || order.Sales < order.First || order.Plots < 1
                     || order.Ovens < 1 || order.Shelves < 2 || order.LoafLoad < 1 || order.RollLoad < 2
                     || order.RollLoad % 2 != 0 || order.Visits != 3 || !(order.Bonus >= 0) || double.IsInfinity(order.Bonus)
+                    || order.Traders?.Count != 3 || order.Traders.Distinct().Count() != 3
+                    || order.Traders.Any(id => !tables.GetAll<VisitorTable>().Any(v => v.Id == id))
                     || order.Guests?.Count != 3 || order.Guests.Distinct().Count() != 3
                     || order.Guests.Any(id => !tables.GetAll<VisitorTable>().Any(v => v.Id == id && v.Role == VisitorRole.Customer)))
                     errors.Add("VillageTable millOrder 판매량·설비·빵 상자·단골과 보너스를 확인하세요.");
@@ -684,7 +721,7 @@ namespace ZooTycoon.Data
                 "bag_settings", "music_volume", "effects_volume", "phone_vibration", "vibration_on", "vibration_off",
                 "clerk_tab_restaurant", "eval_restaurant", "eval_max", "news_restaurant", "judge_fresh", "offline_dishes",
                 "rod_level", "rod_reel", "rod_wait", "rod_cost", "rod_need", "rod_max", "rod_locked", "rod_busy", "v_give", "v_given", "v_wait_gift", "v_wishes", "rod_coin",
-                "loc_room", "room_visit", "room_likes", "room_work", "room_displayed", "room_stored", "room_store", "room_favorite",
+                "loc_mill", "mill_enter", "mill_back", "mill_return", "loc_room", "room_visit", "room_likes", "room_work", "room_displayed", "room_stored", "room_store", "room_favorite",
                 "room_buy", "room_place", "room_move", "room_swap", "room_replace", "room_spot", "room_exit", "room_rest",
                 "layout_total", "layout_decor", "layout_route", "layout_tip", "layout_locked",
                 "quest_wait_queue", "quest_wait_plots", "quest_wait_ovens",

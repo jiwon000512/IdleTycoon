@@ -77,6 +77,7 @@ namespace ZooTycoon.World
             m_views[mall.Bakery] = m_shopView;
             m_views[mall.Plaza] = plazaView;
             plazaView.BindDeliveries(mall);
+            m_views[mall.Mill] = plazaView.CreateMill(mall.Mill, m_plazaPrefab, new Vector3(-240f, 60f, 0f));
             m_views[mall.Village.First] = plazaView.CreateNeighborhood(mall.Village.First, m_plazaPrefab, new Vector3(-60f, 60f, 0f));
             m_views[mall.Village.Second] = plazaView.CreateNeighborhood(mall.Village.Second, m_plazaPrefab, new Vector3(-120f, 60f, 0f));
             m_views[mall.Village.Room] = plazaView.CreateRoom(mall.Village.Room, m_plazaPrefab, new Vector3(-180f, 60f, 0f));
@@ -122,7 +123,15 @@ namespace ZooTycoon.World
         public bool DragStory(Vector2 screen, UnityEngine.TouchPhase phase)
         {
             StoryScene scene = m_mall.Scene;
-            if (scene.Beat != StoryBeat.Grafting) return false;
+            if (scene.Beat != StoryBeat.Grafting)
+            {
+                BakeryChapter chapter = m_mall.Chapter;
+                if (phase == UnityEngine.TouchPhase.Began) return chapter.GrabWork(StoryPoint(screen));
+                if (!chapter.Dragging) return false;
+                chapter.DragWork(phase == UnityEngine.TouchPhase.Canceled ? null : StoryPoint(screen),
+                    phase == UnityEngine.TouchPhase.Ended);
+                return true;
+            }
             if (phase == UnityEngine.TouchPhase.Began) return scene.GrabBranch(StoryPoint(screen));
             if (phase == UnityEngine.TouchPhase.Canceled) scene.DropBranch(null);
             else if (phase == UnityEngine.TouchPhase.Ended) scene.DropBranch(StoryPoint(screen));
@@ -240,6 +249,7 @@ namespace ZooTycoon.World
         {
             IAreaView view = m_views[m_mall.Active];
             Func<Vector2, Vector2> framing = view is PlazaView plaza ? plaza.FrameShore : null;
+            if (m_mall.Active is MillArea) framing = at => new Vector2(view.Origin.x, at.y);
 #if !UNITY_STANDALONE
             if (m_mall.Active is VillageArea || m_mall.Active is RoomArea)
             {
@@ -247,7 +257,7 @@ namespace ZooTycoon.World
             }
 #endif
             m_camera.Follow(view.Wombat, view.Bounds, framing,
-                m_mall.Active is BakeryArea || m_mall.Active is RestaurantArea || m_mall.Active is FarmArea);
+                m_mall.Active is BakeryArea || m_mall.Active is RestaurantArea || m_mall.Active is FarmArea, m_mall.Active is MillArea);
         }
 
         // 굴을 팠다(빵집 · 농장 층): 웜뱃이 있는 곳의 카메라 경계를 다시 잰다

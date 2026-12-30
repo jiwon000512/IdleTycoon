@@ -33,13 +33,104 @@ namespace ZooTycoon.Tests
             Assert.That(mall.Scene.TryAction(StoryAction.Errand), Is.True, task.ToString());
         }
 
+        private static void FinishWork(Mall mall, bool other = false)
+        {
+            var chapter = mall.Chapter;
+            int count = 0;
+            while (chapter.Task == BakeryTask.Work)
+            {
+                string id = chapter.WorkId;
+                WombatArea destination = chapter.Area;
+                Vector2 point = other && chapter.Alternative ? chapter.OtherPoint : chapter.Point;
+                mall.Start(destination.Id);
+                mall.Wombat.Mover.Place(point);
+                Assert.That(chapter.WorkId, Is.EqualTo(id));
+                Assert.That(mall.Scene.TryTap(point), Is.True, id);
+                Assert.That(chapter.Done(id), Is.True, id);
+                Assert.That(++count, Is.LessThanOrEqualTo(mall.Village.Config.MillOrder.Work.Count));
+            }
+        }
+
         private static BakeryChapterSave ToWindow(TestGame game, SaveData data)
         {
             BakeryChapterSave log = data.Village.BakeryChapter;
             log.Loaves = log.Sold = game.Mall.Chapter.SaleTarget;
             log.OwnerSale = log.ClerkSale = log.QueueSeen = true;
             data.Stars[BakeryArea.k_Id] = 1;
+            // 구 버전에서 첫 별을 얻은 파일을 불러온다.
+            log.Finished = null;
             return log;
+        }
+
+        [Test]
+        public void Ferry_RequiresCastingOffAndMooringBeforeOpeningTheStall()
+        {
+            var game = new TestGame();
+            var start = Start(game);
+            var log = ToWindow(game, start);
+            Mall mall = game.Mall;
+            log.Shipped = mall.Chapter.Total;
+            log.Window = log.Accepted = log.Opened = log.Equipped = true;
+            Restore(game, start);
+            var chapter = mall.Chapter;
+            mall.Start(mall.Mill.Id);
+            var player = mall.Wombat.Mover;
+            Assert.That(chapter.WorkId, Is.EqualTo("launch"));
+            player.Place(MillArea.Pier - Vector2.UnitY);
+            mall.Tick(0.05);
+            Assert.That(player.Position, Is.EqualTo(MillArea.Pier));
+            Visit(mall, BakeryTask.Work);
+            var next = chapter.Point;
+            Assert.That(mall.Mill.Nav.FindPath(player.Position, next), Is.Not.Empty);
+            foreach (Vector2 rock in MillArea.Rocks)
+                Assert.That(mall.Mill.Nav.IsWalkable(rock), Is.False);
+            player.Place(next);
+            Assert.That(mall.Mill.Sailing, Is.True);
+            mall.Tick(0.05);
+            Assert.That(chapter.Companion?.Line, Is.EqualTo("mill_ask_buoy1"));
+            var seat = chapter.Companion.Position - player.Position;
+            player.Place(next + Vector2.UnitX * 0.25f);
+            mall.Tick(0.05);
+            Assert.That(Vector2.Distance(chapter.Companion.Position - player.Position, seat), Is.LessThan(0.001f));
+            Visit(mall, BakeryTask.Work);
+            Restore(game, GameSave.Capture(game.State, mall));
+            Assert.That(chapter.WorkId, Is.EqualTo("buoy2"));
+            Visit(mall, BakeryTask.Work);
+            player.Place(MillArea.Quay - Vector2.UnitY);
+            mall.Tick(0.05);
+            Assert.That(player.Position, Is.EqualTo(MillArea.Quay));
+            Assert.That(chapter.WorkId, Is.EqualTo("dock"));
+            player.Place(MillArea.Quay + Vector2.UnitY * 0.18f);
+            Assert.That(chapter.GrabWork(chapter.Point), Is.True);
+            mall.Tick(0.05);
+            mall.Tick(0.05);
+            chapter.DragWork(chapter.SlideEnd, true);
+            Assert.That(chapter.WorkId, Is.EqualTo("stall"));
+            double before = game.State.Coins;
+            for (int i = 0; chapter.WorkId != "land" && i < 20; i++) Visit(mall, BakeryTask.Work);
+            Assert.That(chapter.WorkId, Is.EqualTo("land"));
+            var saved = GameSave.Capture(game.State, mall);
+            mall.Start(PlazaArea.k_Id);
+            Restore(game, saved);
+            Assert.That(player.Position, Is.EqualTo(MillArea.Quay));
+            Assert.That(mall.Scene.TryAction(StoryAction.Errand), Is.False);
+            FinishWork(mall);
+            Assert.That(chapter.Done("land"), Is.True);
+            Assert.That(chapter.Shipped, Is.EqualTo(chapter.Total));
+            Assert.That(game.State.Coins, Is.EqualTo(before));
+        }
+
+        [Test]
+        public void StampedBag_ReturnsToTheInvitationAtTheBakeryDoor()
+        {
+            var game = new TestGame();
+            var save = Start(game);
+            save.Village.GuestCloudStory = StoryStage.Done;
+            save.Village.SupperBread = "b01";
+            save.Area = BakeryArea.k_Id;
+            Restore(game, save);
+            Assert.That(game.Mall.Stories.CanInviteDew, Is.True);
+            Assert.That(game.Mall.Wombat.Mover.Position, Is.EqualTo(game.Mall.Stories.InvitationPoint));
         }
 
         [Test]
@@ -67,6 +158,96 @@ namespace ZooTycoon.Tests
             Restore(game, data);
             Assert.That(mall.Chapter.Enabled, Is.False);
             Assert.That(mall.Stories.Track(mall.Stories.Cloud), Is.True);
+        }
+
+        [Test]
+        public void ThreeAnswers_SurviveEachHandoffAndChangeTheNextMeeting()
+        {
+            TestGame game = new TestGame();
+            SaveData start = Start(game);
+            Mall mall = game.Mall;
+            var chapter = mall.Chapter;
+            var log = start.Village.BakeryChapter;
+            log.Loaves = log.Sold = chapter.SaleTarget;
+            log.OwnerSale = log.ClerkSale = log.QueueSeen = true;
+            start.Stars[BakeryArea.k_Id] = 1;
+            foreach (int mask in Enumerable.Range(0, 8))
+            {
+                Restore(game, start);
+                while (chapter.Stage < 4)
+                {
+                    var job = chapter.Work;
+                    Assert.That(job, Is.Not.Null);
+                    int bit = job.Id == "seat" ? 1 : job.Id == "tools" ? 2 : job.Id == "guide" ? 4 : 0;
+                    bool second = (mask & bit) != 0;
+                    mall.Start(chapter.Area.Id);
+                    mall.Wombat.Mover.Place(second ? chapter.OtherPoint : chapter.Point);
+                    Assert.That(chapter.AtOther, Is.EqualTo(second), job.Id);
+                    Assert.That(mall.Scene.TryAction(StoryAction.Errand), Is.True, job.Id);
+                    Assert.That(chapter.ChoseOther(job.Id), Is.EqualTo(second));
+                    if (bit != 0) Restore(game, GameSave.Capture(game.State, mall));
+                }
+                Assert.That(chapter.MillOpen, Is.True);
+                foreach (MillWorkData job in mall.Village.Config.MillOrder.Work.Where(w => w.Recall != null))
+                {
+                    int bit = job.Recall == "seat" ? 1 : job.Recall == "tools" ? 2 : job.Recall == "guide" ? 4 : 0;
+                    Assert.That(chapter.Remember(job), Is.EqualTo((mask & bit) != 0), job.Id);
+                }
+            }
+        }
+
+        [Test]
+        public void Intake_CancelWrongSideAndReloadKeepThePinnedWaterway()
+        {
+            TestGame game = new TestGame();
+            SaveData start = Start(game);
+            ToWindow(game, start);
+            Mall mall = game.Mall;
+            BakeryChapter chapter = mall.Chapter;
+            Restore(game, start);
+            mall.Start(mall.Mill.Id);
+            Visit(mall, BakeryTask.Work);
+            Visit(mall, BakeryTask.Work);
+            Assert.That(chapter.WorkId, Is.EqualTo("intake_low"));
+            mall.Wombat.Mover.Place(chapter.Point);
+            Assert.That(chapter.GrabWork(chapter.Point), Is.True);
+            chapter.DragWork(chapter.SlideEnd, false);
+            chapter.DragWork(null, true);
+            Assert.That(chapter.WaterLevel, Is.Zero);
+            Assert.That(chapter.DragPosition, Is.Null);
+            Assert.That(chapter.GrabWork(chapter.Point), Is.True);
+            chapter.DragWork(chapter.SlideEnd, true);
+            Assert.That(chapter.WaterLevel, Is.EqualTo(-1));
+            Visit(mall, BakeryTask.Work);
+            Restore(game, GameSave.Capture(game.State, mall));
+            Assert.That(mall.Active, Is.SameAs(mall.Mill));
+            Assert.That(chapter.Done("intake_pin"), Is.True);
+            Assert.That(chapter.WaterLevel, Is.EqualTo(-1));
+            Visit(mall, BakeryTask.Work);
+            Visit(mall, BakeryTask.Work);
+            Assert.That(chapter.WaterLevel, Is.EqualTo(1));
+            mall.Wombat.Mover.Place(chapter.OtherPoint);
+            Assert.That(mall.Scene.TryTap(chapter.OtherPoint), Is.False);
+            mall.Tick(0.02);
+            Assert.That(chapter.Companion?.Line, Is.EqualTo("mill_miss_flow"));
+            Assert.That(chapter.WorkId, Is.EqualTo("flow"));
+            Visit(mall, BakeryTask.Work);
+            Assert.That(chapter.WaterLevel, Is.Zero);
+            Assert.That(chapter.Task, Is.EqualTo(BakeryTask.Hinge));
+        }
+
+        [Test]
+        public void EarlyOvens_KeepTheMillLockedUntilTheBakeryIsReady()
+        {
+            var game = new TestGame();
+            SaveData start = Start(game);
+            var log = start.Village.BakeryChapter;
+            log.Equipped = true;
+            log.Finished = null;
+            Restore(game, start);
+            Assert.That(game.Mall.Chapter.MillOpen, Is.False);
+            Assert.That(game.Mall.Chapter.Done("wheel"), Is.False);
+            Assert.That(game.Mall.Chapter.Done("bake"), Is.False);
         }
 
         [Test]
@@ -101,14 +282,18 @@ namespace ZooTycoon.Tests
             mall.Start(PlazaArea.k_Id);
             mall.Wombat.Mover.Place(mall.Chapter.Point + Vector2.UnitY * 10);
             Assert.That(mall.Scene.TryAction(StoryAction.Errand), Is.False);
+            FinishWork(mall);
             Visit(mall, BakeryTask.Hinge);
+            FinishWork(mall);
             Visit(mall, BakeryTask.Repair);
+            FinishWork(mall);
             Visit(mall, BakeryTask.Plank);
             Assert.That(mall.Scene.TryTap(mall.Chapter.BoardCenter), Is.True);
             Restore(game, GameSave.Capture(game.State, mall));
             Visit(mall, BakeryTask.Plank);
             Restore(game, GameSave.Capture(game.State, mall));
             Assert.That(mall.Chapter.Plank && mall.Chapter.Repaired, Is.True);
+            FinishWork(mall);
             Visit(mall, BakeryTask.Window);
             Assert.That(mall.Scene.Cloud.Line, Is.EqualTo("mill_fold"));
             Assert.That(mall.Scene.Dew, Is.Not.Null);
@@ -122,6 +307,7 @@ namespace ZooTycoon.Tests
             Letter order = mall.Mailbox.Unread.Single(l => l.Id == LetterTable.k_MillOrder);
             Assert.That(mall.Mailbox.TryRead(order), Is.True);
             Assert.That(mall.Mailbox.TryRead(order), Is.False);
+            FinishWork(mall);
             Assert.That(mall.Chapter.Task, Is.EqualTo(BakeryTask.None));
         }
 
@@ -145,6 +331,7 @@ namespace ZooTycoon.Tests
             Visit(mall, BakeryTask.Pack);
             double wallet = game.State.Coins;
             mall.Chapter.ConsumeCheckpoint();
+            FinishWork(mall);
             Visit(mall, BakeryTask.Dispatch);
             Assert.That(mall.Chapter.ConsumeCheckpoint(), Is.True);
             Assert.That(mall.Chapter.Packed, Is.Zero);
@@ -172,15 +359,22 @@ namespace ZooTycoon.Tests
             mall.Start(PlazaArea.k_Id);
             mall.Wombat.Mover.Place(wheel ? mall.Chapter.Mill : mall.Chapter.Porch);
             double wallet = game.State.Coins;
+            FinishWork(mall);
             Visit(mall, wheel ? BakeryTask.Wheel : BakeryTask.Awning);
             Restore(game, GameSave.Capture(game.State, mall));
             Assert.That(mall.Chapter.Packed, Is.EqualTo(log.Packed / 2));
+            FinishWork(mall);
             Visit(mall, wheel ? BakeryTask.Awning : BakeryTask.Wheel);
             Assert.That(game.State.Coins - wallet, Is.EqualTo(log.Packed * game.Tables.Get<BreadTable>("b02").Price));
             SaveData finale = GameSave.Capture(game.State, mall);
             finale.Village.BakeryChapter.Packed = log.Packed;
             Restore(game, finale);
             Visit(mall, BakeryTask.Cart);
+            Assert.That(mall.Chapter.Delegated, Is.True);
+            Assert.That(mall.Chapter.Shipped, Is.LessThan(mall.Chapter.Total));
+            FinishWork(mall);
+            Visit(mall, BakeryTask.Mill);
+            FinishWork(mall);
             double paid = game.State.Coins;
             Restore(game, GameSave.Capture(game.State, mall));
             Assert.That(mall.Chapter.Shipped, Is.EqualTo(mall.Chapter.Total));

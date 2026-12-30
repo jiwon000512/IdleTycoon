@@ -35,7 +35,7 @@ namespace ZooTycoon.UI
         {
             m_view.Show(area is RoomArea room ? m_tables.Format("loc_room", room.Owner.Name)
                 : area is FarmArea farm ? m_tables.Format("loc_farm", farm.Number) : m_tables.Text("loc_" + area.Id),
-                area is RoomArea ? "village" : area is FarmArea ? "farm" : area.Id);
+                area is RoomArea ? "village" : area is FarmArea || area is MillArea ? "farm" : area.Id);
         }
     }
 }

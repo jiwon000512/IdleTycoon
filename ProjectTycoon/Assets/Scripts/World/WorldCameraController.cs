@@ -41,6 +41,7 @@ namespace ZooTycoon.World
         private float m_spotLeft;
         private float m_spotZoomNow = 1f;
         private bool m_wide;
+        private bool m_mill;
 #if UNITY_STANDALONE
         private bool m_workshop;
 #endif
@@ -66,10 +67,11 @@ namespace ZooTycoon.World
             }
         }
 
-        public void Follow(Transform target, Rect bounds, Func<Vector2, Vector2> framing = null, bool workshop = false)
+        public void Follow(Transform target, Rect bounds, Func<Vector2, Vector2> framing = null, bool workshop = false, bool mill = false)
         {
             m_target = target;
             m_framing = framing;
+            m_mill = mill;
             m_bounds = bounds;
 #if UNITY_STANDALONE
             m_workshop = workshop;
@@ -147,6 +149,8 @@ namespace ZooTycoon.World
             float goal = spot ? m_size / m_spotZoomNow : m_wide ? wideSize : m_size;
             // 좁은 밭에서 얼굴과 대사를 담을 너비를 남긴다. 추적 대상은 계속 주인공이다.
             bool neighbors = Story != null && (Story.Helping || Story.AtSupper || Story.InOrchard || Story.AtCafe);
+            // 세로로 긴 물길에서도 양쪽 수문과 부표가 함께 보이게 한다.
+            if (m_mill) goal = Mathf.Max(goal, 3.02f / m_camera.aspect);
             if (neighbors) goal = Mathf.Max(goal, (Story.InOrchard || Story.AtCafe ? 2.52f : 2.15f) / m_camera.aspect);
             m_camera.orthographicSize = Mathf.SmoothDamp(m_camera.orthographicSize, goal, ref m_sizeVelocity, m_spotSeconds, Mathf.Infinity,
                 Time.unscaledDeltaTime);

@@ -1,12 +1,13 @@
 using System;
 using System.Numerics;
+using System.Collections.Generic;
 using GameKit.Events;
 
 namespace ZooTycoon.Core
 {
     public enum BakeryTask
     {
-        None, Hinge, Repair, Plank, Window, Wrap, Accept, Grain, Sift, Pack, Dispatch, Bridge, Mill, Wheel, Awning, Cart, Call
+        None, Hinge, Repair, Plank, Window, Wrap, Accept, Grain, Sift, Pack, Dispatch, Bridge, Mill, Wheel, Awning, Cart, Call, Work
     }
 
     // 영구 기록과 현재 배달 중인 짐을 함께 담는다. 길 위의 좌표나 손님 객체는 저장하지 않는다.
@@ -17,6 +18,15 @@ namespace ZooTycoon.Core
         public bool OwnerSale, ClerkSale, QueueSeen, CroissantSold, BothDisplayed;
         public bool Hinge, Plank, AtAxle, Window, Opened, Accepted, Equipped, Bridge, Wheel, Awning, Cart, Delegated;
         public bool Wind, Paper, Reserving, Repaired, Grain, Sifted, Bran, Legacy;
+        public HashSet<string> Finished;
+        public HashSet<string> Answers;
+        public bool LastRoute;
+        public int WaterLevel;
+        public static BakeryChapterSave NewVillage() => new BakeryChapterSave
+        {
+            Finished = new HashSet<string>(),
+            Answers = new HashSet<string>()
+        };
         public double[] Seconds = new double[8];
         public double[] Moving = new double[8];
         public double[] HandsOn = new double[8];
@@ -24,6 +34,8 @@ namespace ZooTycoon.Core
         internal BakeryChapterSave Copy()
         {
             var copy = (BakeryChapterSave)MemberwiseClone();
+            copy.Finished = Finished == null ? null : new HashSet<string>(Finished);
+            copy.Answers = Answers == null ? null : new HashSet<string>(Answers);
             copy.Seconds = CopyTimes(Seconds);
             copy.Moving = CopyTimes(Moving);
             copy.HandsOn = CopyTimes(HandsOn);
@@ -34,7 +46,7 @@ namespace ZooTycoon.Core
             times?.Length == 8 ? (double[])times.Clone() : new double[8];
     }
 
-    public sealed class BakeryChapter
+    public sealed partial class BakeryChapter
     {
         private readonly Mall m_mall;
         private BakeryChapterSave m_log = new BakeryChapterSave();
@@ -60,8 +72,8 @@ namespace ZooTycoon.Core
         }
 
         public bool Enabled { get; private set; }
-        public bool Active => Enabled && (m_log.Legacy ? Shipped < Total || Friends < RegularTarget : !m_mall.Stories.DewInvited);
-        public bool Sealed => Active && !m_log.Legacy && Stage < 8;
+        public bool Active => Enabled && (m_log.Legacy ? Shipped < Total || Friends < RegularTarget || !Finished("returns") : !m_mall.Stories.DewInvited);
+        public bool Sealed => Active && !m_log.Legacy && (Stage < 8 || !Finished("table"));
         public bool WaitingForInvitation => Enabled && !m_log.Legacy && !m_mall.Stories.DewInvited;
         public bool CanRevisit => !Enabled && m_mall.Stories.Open && !m_mall.Stories.InvitationPending
             && m_mall.Active == m_mall.Plaza && m_mall.Bakery.GateOpen;
@@ -86,7 +98,9 @@ namespace ZooTycoon.Core
         public bool TryRevisit()
         {
             if (!CanRevisit || Vector2.Distance(Player, Hatch) > m_mall.Village.Config.StoryRange) return false;
-            Restore(new BakeryChapterSave { Legacy = true });
+            var visit = BakeryChapterSave.NewVillage();
+            visit.Legacy = true;
+            Restore(visit);
             CheckDisplay();
             Checkpoint();
             return true;
@@ -119,6 +133,7 @@ namespace ZooTycoon.Core
             return true;
         }
 
+        public bool PushCart => Task == BakeryTask.Cart && m_mall.Active == m_mall.Plaza && Player.X > Hatch.X + 0.2f;
         public bool Cart => m_log.Cart && m_mall.Active == m_mall.Plaza;
         public bool Wind => m_log.Wind && !m_log.Paper && !m_log.Grain;
         public bool Paper => m_log.Paper || m_log.Grain;
@@ -146,14 +161,14 @@ namespace ZooTycoon.Core
                 if (!Active) return 9;
                 if (!SideStory)
                 {
-                    if (!m_log.OwnerSale || Loaves < FirstTarget) return 1;
-                    if (!QueueSeen || !ClerkSale) return 2;
-                    if (Sold < SaleTarget || !FirstStar) return 3;
+                    if (!m_log.OwnerSale || Loaves < FirstTarget || !Finished("window")) return 1;
+                    if (!QueueSeen || !ClerkSale || !Finished("shift")) return 2;
+                    if (Sold < SaleTarget || !FirstStar || !Finished("map")) return 3;
                 }
                 if (!m_log.Opened) return 4;
-                if (!m_log.Accepted || !m_log.Equipped) return 5;
+                if (!m_log.Accepted || !m_log.Equipped || !Finished("recipe")) return 5;
                 if (Shipped < Halfway) return 6;
-                if (Shipped < Total || Friends < RegularTarget) return 7;
+                if (Shipped < Total || Friends < RegularTarget || !Finished("returns")) return 7;
                 return 8;
             }
         }
@@ -162,6 +177,12 @@ namespace ZooTycoon.Core
         {
             m_mall = mall;
             Shop.Chapter = this;
+            foreach (MillWorkData work in Order.Work)
+            {
+                if (!m_groups.TryGetValue(work.Group, out List<MillWorkData> jobs))
+                    m_groups.Add(work.Group, jobs = new List<MillWorkData>());
+                jobs.Add(work);
+            }
             bus.Subscribe<Events.BakeryVisitorLeft>(e => { if (e.Visitor == m_guest) m_guest = null; });
             bus.Subscribe<Events.LetterRead>(e =>
             {
@@ -184,6 +205,7 @@ namespace ZooTycoon.Core
         {
             Enabled = data != null;
             m_log = data?.Copy() ?? new BakeryChapterSave();
+            RestoreWork();
             m_previousArea = null;
             m_touch = false;
             Companion = null;
@@ -218,19 +240,17 @@ namespace ZooTycoon.Core
             m_previousArea = m_mall.Active;
             m_previousPosition = Player;
             if (moved) m_log.Moving[stage - 1] += dt;
-            var scene = m_mall.Scene;
-            if (moved || m_touch || m_mall.Wombat.Busy || scene.Beat == StoryBeat.Lesson ||
-                scene.Outside && scene.Beat != StoryBeat.Waiting) m_log.HandsOn[stage - 1] += dt;
+            if (moved || m_touch || m_mall.Wombat.Busy) m_log.HandsOn[stage - 1] += dt;
             m_touch = false;
             if (!QueueSeen && GoalCounter.Prepared("queue", m_mall) >= m_queue) m_log.QueueSeen = true;
             if (!m_log.Equipped && CroissantSold && BothDisplayed && Shop.Ovens.Count >= Ovens
                 && Shop.Shelves.Count >= Shelves && Farmland >= Plots) m_log.Equipped = true;
-            if (stage == 8 && m_mall.Stories.Tracked == null && !m_mall.Stories.InvitationPending
-                && m_mall.Active == Shop) m_mall.Stories.Track(m_mall.Stories.Cloud);
+            if (stage == 8 && !Sealed && m_mall.Stories.Tracked == null && !m_mall.Stories.InvitationPending) m_mall.Stories.Track(m_mall.Stories.Cloud);
         }
 
         private void Escort(double dt)
         {
+            if (WorkTogether(dt)) return;
             if (m_mall.Active != m_mall.Plaza || m_mall.Scene.Beat != StoryBeat.None || !Active)
             {
                 Companion = null;
@@ -240,7 +260,7 @@ namespace ZooTycoon.Core
             int customer = task switch
             {
                 BakeryTask.Repair or BakeryTask.Plank or BakeryTask.Window => 2,
-                BakeryTask.Wrap or BakeryTask.Awning or BakeryTask.Wheel => 1,
+                BakeryTask.Wrap or BakeryTask.Awning => 1,
                 BakeryTask.Hinge or BakeryTask.Dispatch or BakeryTask.Bridge or BakeryTask.Mill or BakeryTask.Cart => 3,
                 _ => 0
             };
@@ -250,7 +270,7 @@ namespace ZooTycoon.Core
                 return;
             }
             var nav = Road.WombatNav;
-            Vector2 anchor = Point;
+            Vector2 anchor = task == BakeryTask.Cart ? Hatch - Vector2.UnitX * 1.55f : Point;
             if (Plank)
             {
                 Vector2 end = Player + Vector2.UnitX * (Player.X > 0f ? -1.62f : 1.62f);
@@ -294,7 +314,8 @@ namespace ZooTycoon.Core
         }
 
         public string Favorite(int guest) => guest == 3 && m_log.Penguin > 0 || guest == 1 && m_log.Rabbit == 2 ? "b02" : "b01";
-        public VisitorTable Look(int guest) => Shop.Tables.Get<VisitorTable>(Order.Guests[guest - 1]);
+        public VisitorTable Look(int guest) =>
+            Shop.Tables.Get<VisitorTable>(guest <= Order.Guests.Count ? Order.Guests[guest - 1] : Order.Traders[guest - Order.Guests.Count - 1]);
         public int Guest => m_guest?.Customer ?? NextGuest();
 
         internal int Book()
@@ -329,7 +350,8 @@ namespace ZooTycoon.Core
         public Vector2 Water => new Vector2(Road.Stream.XMax + 0.38f, Crossing.Y);
         public Vector2 Porch => Road.StairsFloor + new Vector2(-1.37f, -0.88f);
         public Vector2 Bench => Shop.Layout.HoleFloor + new Vector2(1.27f, -1.03f);
-        public Vector2 Drop => m_log.Wheel || !m_log.Awning && Nearer(Porch, Mill) ? Porch : Mill;
+        public Vector2 Drop => m_log.Wheel || !m_log.Awning &&
+            (Started("dry") || !Started("shelf") && Nearer(Porch, Mill)) ? Porch : Mill;
         private bool Nearer(Vector2 a, Vector2 b)
         {
             float near = Vector2.DistanceSquared(Player, a);
@@ -344,6 +366,7 @@ namespace ZooTycoon.Core
             get
             {
                 int stage = Stage;
+                if (Work != null) return BakeryTask.Work;
                 if (stage == 4)
                 {
                     if (!m_log.Hinge) return BakeryTask.Hinge;
@@ -359,15 +382,17 @@ namespace ZooTycoon.Core
                 if (Shipped == 0) return BakeryTask.Dispatch;
                 if (stage == 6) return !Bridge ? BakeryTask.Bridge : BakeryTask.Mill;
                 if (!m_log.Awning || !m_log.Wheel) return Drop == Porch ? BakeryTask.Awning : BakeryTask.Wheel;
-                return m_log.Cart ? BakeryTask.Mill : BakeryTask.Cart;
+                return m_log.LastRoute || m_log.Cart ? BakeryTask.Mill : BakeryTask.Cart;
             }
         }
 
-        public WombatArea Area => Task == BakeryTask.Pack ? Shop : m_mall.Plaza;
+        public WombatArea Area => Work is MillWorkData work ? SiteArea(work.Site)
+            : Task == BakeryTask.Pack ? Shop : Task == BakeryTask.Wheel ? m_mall.Mill : m_mall.Plaza;
         public Vector2 Point
         {
             get
             {
+                if (Work != null) return WorkPoint(false);
                 Vector2 at = Task switch
                 {
                     BakeryTask.Hinge => Water,
@@ -377,19 +402,20 @@ namespace ZooTycoon.Core
                     BakeryTask.Plank => Rack,
                     BakeryTask.Pack => Bench,
                     BakeryTask.Bridge => Crossing - Vector2.UnitX * 0.99f,
-                    BakeryTask.Mill => Mill,
+                    BakeryTask.Mill => m_log.Delegated ? Hatch : Mill,
                     BakeryTask.Awning => Porch,
-                    BakeryTask.Wheel => Mill,
+                    BakeryTask.Wheel => MillStation("2d"),
                     _ => Hatch
                 };
-                var nav = Area == Shop ? Shop.Layout.WombatNav : Road.WombatNav;
+                var nav = Area.ClerkNav;
                 if (!nav.IsWalkable(at) && nav.TryNearestFree(at, _ => false, m_mall.Village.Config.StoryRange, out Vector2 free))
                     return free;
                 return at;
             }
         }
 
-        public bool Here => Task != BakeryTask.None && Area == m_mall.Active && Vector2.Distance(Player, Point) <= m_mall.Village.Config.StoryRange;
+        public bool Here => Task != BakeryTask.None && Area == m_mall.Active && (Work != null ? CloseToWork(Point) || HasSecond && CloseToWork(OtherPoint)
+                : Vector2.Distance(Player, Point) <= m_mall.Village.Config.StoryRange);
         public int Stock => Shop.StockOf(Shop.Tables.Get<BreadTable>(Product));
         public bool Ready => Here && (Task switch
         {
@@ -445,7 +471,8 @@ namespace ZooTycoon.Core
 
         public void Guide()
         {
-            if (Task == BakeryTask.Accept)
+            if (Work != null) m_mall.Guide.TryStart(Area.Id, null, null, null);
+            else if (Task == BakeryTask.Accept)
                 Shop.Bus.Publish(new Events.MenuPointed(QuestTable.k_MenuMail));
             else if (Task == BakeryTask.Wrap && !WrapPaid || Task == BakeryTask.Call && m_guest != null || Stage <= 3)
                 m_mall.Guide.TryStart(Shop.Id, CounterInteractable.k_Id, GoalCounter.k_Sell, null);
@@ -466,6 +493,7 @@ namespace ZooTycoon.Core
             if (!Ready) return false;
             switch (Task)
             {
+                case BakeryTask.Work: return DoWork(carry);
                 case BakeryTask.Hinge: m_log.Hinge = true; break;
                 case BakeryTask.Repair: m_log.Repaired = true; break;
                 case BakeryTask.Plank: m_log.Plank = true; break;
@@ -500,12 +528,9 @@ namespace ZooTycoon.Core
                     HandOver(Order.RollLoad / 2);
                     break;
                 case BakeryTask.Cart:
-                    if (carry) m_log.Cart = true;
-                    else
-                    {
-                        m_log.Delegated = true;
-                        HandOver(Packed);
-                    }
+                    m_log.LastRoute = true;
+                    m_log.Cart = carry;
+                    m_log.Delegated = !carry;
                     break;
                 case BakeryTask.Call:
                     Shop.Admit(Look(NextGuest()));

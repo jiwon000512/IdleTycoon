@@ -63,7 +63,7 @@ namespace ZooTycoon.World
             m_unpack = 2.6f;
         }
 
-        private void Draw(string path, Point at, float height, int order = 4, float alpha = 1f, bool flip = false, Color? tint = null)
+        private void Draw(string path, Point at, float height, int order = 4, float alpha = 1f, bool flip = false, Color? tint = null, float maxWidth = float.PositiveInfinity)
         {
             if (!m_sprites.TryGetValue(path, out Sprite sprite))
             {
@@ -83,7 +83,7 @@ namespace ZooTycoon.World
             art.sortingOrder = order;
             art.color = tint ?? new Color(1f, 1f, 1f, alpha);
             art.flipX = flip;
-            float scale = height / sprite.bounds.size.y;
+            float scale = Mathf.Min(height / sprite.bounds.size.y, maxWidth / sprite.bounds.size.x);
             Vector3 center = sprite.bounds.center * scale;
             art.transform.localScale = Vector3.one * scale;
             art.transform.localRotation = Quaternion.identity;
@@ -209,9 +209,10 @@ namespace ZooTycoon.World
         {
             StoryScene scene = m_mall.Scene;
             StoryBeat beat = scene.Beat;
-            if (beat == StoryBeat.None && m_lastBeat == beat && m_mall.Chapter.Companion == null)
+            if (beat == StoryBeat.None && m_lastBeat == beat && m_mall.Chapter.Companion == null && m_mall.Chapter.Partner == null)
             {
                 m_companion.Sync(this, null);
+                m_partner.Sync(this, null);
                 return;
             }
             if (m_stage == null)
@@ -224,6 +225,7 @@ namespace ZooTycoon.World
             m_dew.Sync(this, scene.Dew);
             m_guest.Sync(this, scene.Guest);
             m_companion.Sync(this, Editing ? null : m_mall.Chapter.Companion);
+            m_partner.Sync(this, Editing ? null : m_mall.Chapter.Partner);
             Neighbors(scene);
 
             if (beat != m_lastBeat)

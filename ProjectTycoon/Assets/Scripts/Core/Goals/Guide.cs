@@ -199,7 +199,7 @@ namespace ZooTycoon.Core
 
             if (route.Count > 0)
             {
-                Pointed = route[0];
+                Pointed = here is MillArea mill && mill.NearShortcut ? mill.ShortExit : route[0];
                 Toward = m_area;
             }
             else

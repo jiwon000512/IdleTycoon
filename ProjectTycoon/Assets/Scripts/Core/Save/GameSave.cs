@@ -153,6 +153,7 @@ namespace ZooTycoon.Core
             {
                 string area = data.Area ?? BakeryArea.k_Id;
                 bool locked = area == mall.Village.First.Id && !mall.Village.Open || area == mall.Village.Second.Id && !mall.Village.Connected;
+                if (area == MillArea.k_Id) locked = !mall.Chapter.MillOpen;
                 if (area == RoomArea.k_Id)
                 {
                     locked = !mall.Village.Room.Prepare(mall.Village.Find(data.Village?.Visiting));
@@ -162,6 +163,15 @@ namespace ZooTycoon.Core
             }
 
             mall.Stories.Restore(data.Village);
+            if (mall.Chapter.Enabled && mall.Stories.InvitationPending)
+            {
+                mall.Start(PlazaArea.k_Id);
+                mall.Wombat.Mover.Place(mall.Stories.InvitationPoint);
+            }
+            else if (mall.Active == mall.Mill && mall.Chapter.Done("dock") && !mall.Chapter.Done("land"))
+            {
+                mall.Wombat.Mover.Place(MillArea.Quay);
+            }
             if (data.Village?.ClosingGuests != null && mall.Restaurant.Visitors.Count == 0)
                 foreach (ClosingGuestSave guest in data.Village.ClosingGuests)
                     mall.Restaurant.RestoreGuest(guest, Find<VisitorTable>(tables, guest?.Look), Find<DishTable>(tables, guest?.Dish));

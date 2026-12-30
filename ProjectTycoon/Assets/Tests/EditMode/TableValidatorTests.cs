@@ -12,9 +12,9 @@ namespace ZooTycoon.Tests
     // 데이터-테이블-규칙 7장
     public sealed class TableValidatorTests
     {
-        [TestCase("VillageTable", 8)]
+        [TestCase("VillageTable", 9)]
         [TestCase("VisitorTable", 16)]
-        [TestCase("StringTable", 88)]
+        [TestCase("StringTable", 89)]
         [TestCase("ClerkTable", 6)]
         [TestCase("ClerkConfigTable", 11)]
         [TestCase("BubbleTable", 5)]
@@ -68,6 +68,32 @@ namespace ZooTycoon.Tests
             {
                 Assert.That(errors.Any(e => e.Contains("VillageTable " + field)), Is.True, field);
             }
+        }
+
+        [Test]
+        public void MillWork_RequiresRoutesSitesDistinctAnswersAndDialogue()
+        {
+            foreach (System.Action<List<MillWorkData>> change in new System.Action<List<MillWorkData>>[]
+            {
+                jobs => jobs.RemoveAll(j => j.Group == "shift"),
+                jobs => jobs[1].Id = jobs[0].Id,
+                jobs => jobs[0].Site = "9z",
+                jobs => jobs[0].Actor = -1,
+                jobs => jobs[0].Actor = 7,
+                jobs => jobs[0].Icon = null,
+                jobs => jobs[0].Puzzle = true,
+                jobs => jobs.First(j => j.Id == "seat").Other = null,
+                jobs => jobs.First(j => j.Id == "picture").Recall = "later"
+            })
+            {
+                TableSet tables = TestTables.Load();
+                change(tables.Get<VillageTable>(VillageTable.k_Main).MillOrder.Work);
+                Assert.That(TableValidator.Validate(tables).Any(e => e.Contains("millOrder.work")), Is.True);
+            }
+            Assert.That(TableValidator.Validate(TestTables.LoadWithout("StringTable", "mill_say_seat_b")), Is.Not.Empty);
+            TableSet invalidTrader = TestTables.Load();
+            invalidTrader.Get<VillageTable>(VillageTable.k_Main).MillOrder.Traders[0] = "missing";
+            Assert.That(TableValidator.Validate(invalidTrader).Any(e => e.Contains("millOrder")), Is.True);
         }
 
         [Test]

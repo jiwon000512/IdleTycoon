@@ -650,7 +650,7 @@ namespace ZooTycoon.World
 
         private void Bus_TargetChanged(Events.TargetChanged e)
         {
-            if (e.Area == m_plaza && m_plaza.Target is PassageInteractable passage)
+            if (e.Area == m_plaza && m_plaza.Target is PassageInteractable passage && passage.To != MillArea.k_Id)
             {
                 StartCoroutine(Fx.Bounce(passage.To == VillageArea.k_Id ? m_stairs : Art(passage.To).Root));
             }

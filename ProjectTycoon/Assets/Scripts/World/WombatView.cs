@@ -208,7 +208,8 @@ namespace ZooTycoon.World
             bool present = m_area.WombatPresent;
             m_renderer.enabled = present;
             bool wading = present && m_inWater != null && m_inWater();
-            m_shadow.enabled = present && !wading;
+            bool sailing = m_area is MillArea mill && mill.Sailing;
+            m_shadow.enabled = present && !wading && !sailing;
             m_carry[0].transform.parent.gameObject.SetActive(present);
 
             if (!present)
@@ -221,7 +222,7 @@ namespace ZooTycoon.World
 
             System.Numerics.Vector2 p = m_area.Wombat.Mover.Position;
             transform.position = m_origin.position + new Vector3(p.X, p.Y, 0f);
-            bool moving = m_area.Wombat.Moving;
+            bool moving = m_area.Wombat.Moving && !sailing;
             Facing facing = m_area.Wombat.Mover.Facing;
             m_dustTimer = moving && !wading ? m_dustTimer - Time.deltaTime : 0f;
 
@@ -295,7 +296,7 @@ namespace ZooTycoon.World
             // 서 있으면 가끔 딴짓을 한 번(멈춘 뒤 적어도 m_fidgetEvery.x초 뒤, 숨쉬기 한 바퀴가 끝날 때 시작)
             m_fidgetIn = moving ? Mathf.Max(m_fidgetIn, m_fidgetEvery.x) : m_fidgetIn - Time.deltaTime;
 
-            if (!moving && m_fidgetIn <= 0f)
+            if (!moving && !sailing && m_fidgetIn <= 0f)
             {
                 m_fidgetIn = Random.Range(m_fidgetEvery.x, m_fidgetEvery.y);
                 m_animator.Interject(facing == Facing.Down ? m_frontFidget : facing == Facing.Up ? m_backFidget : m_sideFidget, m_fidgetFrameSeconds);

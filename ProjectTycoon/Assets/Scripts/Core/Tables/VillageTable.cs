@@ -53,6 +53,24 @@ namespace ZooTycoon.Core
         public int Visits { get; set; }
         public double Bonus { get; set; }
         public List<string> Guests { get; set; }
+        public List<string> Traders { get; set; }
+        public List<MillWorkData> Work { get; set; }
+    }
+
+    // 같은 구간의 일은 표 순서대로, 이미 마친 개별 동작은 건너뛴다.
+    public sealed class MillWorkData
+    {
+        public string Id { get; set; }
+        public string Group { get; set; }
+        public string Site { get; set; }
+        public string Icon { get; set; }
+        public string Other { get; set; }
+        public string OtherIcon { get; set; }
+        public string Recall { get; set; }
+        public int Actor { get; set; }
+        public int Reply { get; set; }
+        public bool Slide { get; set; }
+        public bool Puzzle { get; set; }
     }
 
     public sealed class FurnitureData

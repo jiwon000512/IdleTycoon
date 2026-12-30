@@ -199,6 +199,7 @@ namespace ZooTycoon.Core
         {
             var chapter = m_mall.Chapter;
             if (m_editing) return false;
+            if (chapter.Work != null && Action == StoryAction.Errand) return chapter.TouchWork(point);
             if (chapter.TryRestPlank(point)) return true;
             if (chapter.CanRevisit && Vector2.Distance(point, chapter.Hatch) < 0.85f && chapter.TryRevisit()) return true;
             if (chapter.Wind && Vector2.Distance(point, chapter.Porch) < 0.87f && chapter.TryPaper()) return true;
@@ -255,7 +256,7 @@ namespace ZooTycoon.Core
         public bool TryAction(StoryAction expected)
         {
             if (expected == StoryAction.None || expected != Action) return false;
-            if (expected == StoryAction.Errand) return WorkAtMill(false);
+            if (expected == StoryAction.Errand) return WorkAtMill(m_mall.Chapter.AtOther || m_mall.Chapter.PushCart);
             switch (expected)
             {
                 case StoryAction.PlaceChair:
