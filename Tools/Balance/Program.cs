@@ -139,7 +139,8 @@ namespace Balance
             {
                 int first = args.Length > 2 ? int.Parse(args[2]) : 1;
                 int count = args.Length > 3 ? int.Parse(args[3]) : 5;
-                all[cmd] = JToken.FromObject(ChapterBot.Run(first, count));
+                double tap = args.Length > 4 ? double.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture) : Sim.Tap;
+                all[cmd] = JToken.FromObject(ChapterBot.Run(first, count, tap));
                 File.WriteAllText(file, all.ToString(Formatting.Indented));
                 Console.WriteLine(file);
                 return;
