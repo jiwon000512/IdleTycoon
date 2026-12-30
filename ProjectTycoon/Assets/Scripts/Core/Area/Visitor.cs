@@ -140,8 +140,10 @@ namespace ZooTycoon.Core
             // 갈 곳이 웜뱃 둘레 안이면 돌아가도 소용없다: 통로면 기다렸다 지나가고, 아니면 웜뱃이 비킬 때까지 선다
             bool cornered = Vector2.Distance(Mover.Destination, Area.Wombat.Mover.Position) < k_YieldRadius;
 
-            // 도마를 함께 쓰는 주인은 비키지 않아도 된다. 좁은 통로처럼 잠시 기다린 뒤 지나간다.
-            if (cornered && !Area.IsPassage(Mover.Destination) && !(this is Clerk chef && chef.Thing is CuttingBoardInteractable))
+            // 도마 점원과 줄 맨 앞 손님은 정해진 자리 하나를 써야 한다. 좁은 통로처럼 잠시 기다린 뒤 지나간다.
+            if (cornered && !Area.IsPassage(Mover.Destination) &&
+                !(this is Clerk chef && chef.Thing is CuttingBoardInteractable) &&
+                !(this is BakeryVisitor buyer && buyer.LeadsQueue()))
             {
                 return true;
             }

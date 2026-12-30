@@ -49,12 +49,31 @@ namespace ZooTycoon.Core
         public int Ovens { get; set; }
         public int Shelves { get; set; }
         public int LoafLoad { get; set; }
+        public int LunchSize { get; set; }
         public int RollLoad { get; set; }
         public int Visits { get; set; }
         public double Bonus { get; set; }
         public List<string> Guests { get; set; }
         public List<string> Traders { get; set; }
         public List<MillWorkData> Work { get; set; }
+        public List<StallTicketData> Tickets { get; set; }
+    }
+
+    public sealed class MillGateData
+    {
+        public int Large { get; set; }
+        public int Small { get; set; }
+        public int Target { get; set; }
+    }
+
+    public sealed class StallTicketData
+    {
+        public int Trader { get; set; }
+        public string Bread { get; set; }
+        public bool Apple { get; set; }
+        public bool Cloth { get; set; }
+        public int Count { get; set; }
+        public int Pay { get; set; }
     }
 
     // 같은 구간의 일은 표 순서대로, 이미 마친 개별 동작은 건너뛴다.
@@ -70,6 +89,9 @@ namespace ZooTycoon.Core
         public int Actor { get; set; }
         public int Reply { get; set; }
         public bool Slide { get; set; }
+        public MillGateData Gate { get; set; }
+        public string Folds { get; set; }
+        public string BranFolds { get; set; }
         public bool Puzzle { get; set; }
     }
 

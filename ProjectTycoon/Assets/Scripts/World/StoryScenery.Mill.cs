@@ -40,7 +40,9 @@ namespace ZooTycoon.World
                 if (chapter.Stage >= 6 && chapter.Shipped < chapter.Total)
                 {
                     Draw("Sprites/Interiors/bread_basket", chapter.Bench, 0.57f, 8);
-                    if (chapter.Packed > 0)
+                    if (chapter.PackingLunch && chapter.Work == null)
+                        DrawLunch(chapter);
+                    else if (chapter.Packed > 0)
                     {
                         Draw(k_Bag, chapter.Bench + Point.UnitY * 0.98f, 0.47f, 4095);
                         Draw("Sprites/Shop/Breads/" + chapter.Product, chapter.Bench + Point.UnitY * 0.93f, 0.21f, 4096);
@@ -141,6 +143,11 @@ namespace ZooTycoon.World
                 else if (m_mall.Active == m_mall.Bakery) next = m_mall.Bakery.Layout.HoleFloor;
                 else return;
             }
+            else if (chapter.StationCount > 0)
+            {
+                DrawStations(chapter, hero);
+                if (chapter.Ticket != null) next = chapter.StationPoint(chapter.NextIngredient);
+            }
             else if (chapter.Work is MillWorkData work)
             {
                 // 부표는 수면에 이미 그려져 있다. 사물과 길 안내를 같은 자리에 겹치지 않는다.
@@ -163,7 +170,7 @@ namespace ZooTycoon.World
             Point delta = next - hero;
             if (task == BakeryTask.Work && chapter.Area == m_mall.Active)
             {
-                if (m_mall.Active == m_mall.Mill && Mathf.Abs(delta.Y) <= 4.6f) return;
+                if (m_mall.Active == m_mall.Mill && chapter.Ticket == null && Mathf.Abs(delta.Y) <= 4.6f) return;
                 if (Mathf.Abs(delta.X) <= 2.2f && Mathf.Abs(delta.Y) <= 3.45f) return;
                 Point direction = Point.Normalize(delta);
                 if (Mathf.Abs(delta.X) > Mathf.Abs(delta.Y))
@@ -172,9 +179,10 @@ namespace ZooTycoon.World
                     return;
                 }
                 next = hero + direction * 2.12f + Point.UnitY * Bob;
-                Draw(chapter.WorkIcon, next, 0.37f, 4301, maxWidth: 0.58f);
+                Draw(chapter.Ticket == null ? chapter.WorkIcon : chapter.StationIcon(chapter.NextIngredient), next, 0.37f, 4301, maxWidth: 0.58f);
                 return;
             }
+            if (task == BakeryTask.Pack && chapter.PackingLunch && chapter.Here) return;
             if (delta.Length() > 1.98f) next = hero + Point.Normalize(delta) * 1.98f;
             string mark = task == BakeryTask.Work ? chapter.WorkIcon : task == BakeryTask.Pack ? "Sprites/Shop/Breads/" + chapter.Product : k_Note;
             Draw(mark, next + Point.UnitY * (0.77f + Bob), 0.44f, 4301, maxWidth: 0.7f);

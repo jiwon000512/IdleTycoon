@@ -199,11 +199,13 @@ namespace ZooTycoon.Core
         {
             var chapter = m_mall.Chapter;
             if (m_editing) return false;
+            // 봉투를 풀 공간이 없어도 같은 탭이 포장 버튼으로 이어지지 않는다.
+            if (chapter.Packed > 0 && m_mall.Active == m_mall.Bakery &&
+                Vector2.Distance(point, chapter.Bench + Vector2.UnitY) < 0.55f) return chapter.TryUnpack();
             if (chapter.Work != null && Action == StoryAction.Errand) return chapter.TouchWork(point);
             if (chapter.TryRestPlank(point)) return true;
             if (chapter.CanRevisit && Vector2.Distance(point, chapter.Hatch) < 0.85f && chapter.TryRevisit()) return true;
             if (chapter.Wind && Vector2.Distance(point, chapter.Porch) < 0.87f && chapter.TryPaper()) return true;
-            if (chapter.Packed > 0 && Vector2.Distance(point, chapter.Bench + Vector2.UnitY) < 0.55f && chapter.TryUnpack()) return true;
             if (Action == StoryAction.None) return false;
             if (Action == StoryAction.Errand && Vector2.Distance(point, chapter.Point) <= Config.StoryRange)
                 return WorkAtMill(chapter.Task == BakeryTask.Cart && point.X > chapter.Point.X || chapter.Task == BakeryTask.Sift && point.X < chapter.Point.X);

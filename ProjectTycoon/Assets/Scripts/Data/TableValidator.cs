@@ -75,9 +75,34 @@ namespace ZooTycoon.Data
             return errors;
         }
 
+        private static bool ValidGate(MillGateData gate)
+        {
+            if (gate == null || gate.Small < 2 || gate.Large <= gate.Small || gate.Large > 7 ||
+                gate.Target < 1 || gate.Target >= gate.Large) return false;
+            int a = gate.Large;
+            int b = gate.Small;
+            while (b != 0) (a, b) = (b, a % b);
+            return gate.Target % a == 0;
+        }
+
+        private static bool ValidStations(MillWorkData w)
+        {
+            bool gate = w.Id == "intake_float" || w.Id == "wheel_mark" || w.Id == "lift_split";
+            bool dough = w.Id == "dough";
+            bool fold = dough || w.Id == "fold" || w.Id == "patch";
+            bool service = w.Id == "service";
+            bool Pattern(string pattern) => pattern != null && Regex.IsMatch(pattern, @"\A[LR]{2,6}\z");
+            if (gate != (w.Gate != null) || fold != (w.Folds != null) || dough != (w.BranFolds != null)) return false;
+            if (!gate && !fold && !service) return true;
+            if (w.Slide || w.Other != null || w.Site == null) return false;
+            if (service) return w.Group == "market" && w.Site == "booth";
+            if (dough) return w.Site == "bench" && Pattern(w.Folds) && Pattern(w.BranFolds) && w.Folds != w.BranFolds;
+            return Regex.IsMatch(w.Site, "^[1-5][a-d]$") && (gate ? ValidGate(w.Gate) : Pattern(w.Folds));
+        }
+
         private static void ValidateWork(List<MillWorkData> jobs, HashSet<string> labels, List<string> errors)
         {
-            string[] groups = { "window", "shift", "map", "intake", "axle", "board", "turn", "recipe",
+            string[] groups = { "window", "shift", "map", "intake", "axle", "board", "turn", "recipe", "outing",
                 "first", "wrap", "bridge", "second", "shelf", "dry", "sort", "slope", "market", "returns", "table" };
             if (jobs == null || jobs.Any(w => w == null) || !new HashSet<string>(jobs.Select(w => w.Group)).SetEquals(groups))
             {
@@ -92,8 +117,8 @@ namespace ZooTycoon.Data
                 bool recall = w.Recall != null;
                 bool Text(string purpose, string extra = "") => labels.Contains("mill_" + purpose + "_" + w.Id + extra);
                 bool Site(string name) => name != null && Regex.IsMatch(name,
-                    "^(bench|counter|shelf|oven|hatch|stone|root|porch|water|axle|cart|path|bridge|east|pier|red|blue|quay|booth|serve|cloth|clay|apple|[0-5][a-d]|6[ab])$");
-                if (string.IsNullOrEmpty(w.Id) || !known.Add(w.Id) || !Site(w.Site) || string.IsNullOrEmpty(w.Icon)
+                    "^(greeting|bench|counter|shelf|oven|hatch|stone|root|porch|water|axle|cart|path|bridge|east|pier|red|blue|quay|booth|serve|cloth|clay|apple|[0-5][a-d]|6[ab])$");
+                if (!ValidStations(w) || string.IsNullOrEmpty(w.Id) || !known.Add(w.Id) || !Site(w.Site) || string.IsNullOrEmpty(w.Icon)
                     || w.Actor < 0 || w.Actor > 6 || w.Reply < 0 || w.Reply > 6
                     || !Text("do") || !Text("ask") || !Text("say")
                     || recall && (!choices.Contains(w.Recall) || !Text("ask", "_b") || !Text("say", "_b"))
@@ -103,9 +128,15 @@ namespace ZooTycoon.Data
                     errors.Add("VillageTable millOrder.work 현장 행동과 대화 확인 " + w.Id);
                 if (other && !w.Puzzle) choices.Add(w.Id);
             }
-            if (!new[] { "seat", "tools", "guide", "fix" }.All(choices.Contains)
+            if (!jobs.Where(w => w.Group == "outing").Select(w => w.Id)
+                .SequenceEqual(new[] { "sketch_lunch", "tool_lunch", "cart_lunch", "picnic", "team", "greet_line" }))
+                errors.Add("VillageTable millOrder.work 단체 주문 순서 확인");
+            if (!new[] { "seat", "tools", "guide", "fix", "picnic", "team" }.All(choices.Contains)
                 || !new[] { "flow", "wheel", "lift", "mesh", "bake", "intake_low", "intake_fill", "boots",
-                    "drawing", "extend", "third", "towel", "launch", "dock", "stall", "shade", "bowl", "trade_apple", "land" }.All(known.Contains))
+                    "drawing", "extend", "third", "towel", "launch", "dock", "stall", "shade", "bowl", "trade_apple", "service", "sail", "land",
+                    "intake_float", "wheel_mark", "lift_split", "fold", "patch", "dough" }.All(known.Contains)
+                || jobs.FindIndex(w => w.Id == "service") <= jobs.FindIndex(w => w.Id == "trade_apple")
+                || jobs.FindIndex(w => w.Id == "sail") <= jobs.FindIndex(w => w.Id == "service"))
                 errors.Add("VillageTable millOrder.work 기억과 복구 단계 누락");
         }
 
@@ -122,8 +153,13 @@ namespace ZooTycoon.Data
             {
                 MillOrderData order = row.MillOrder;
                 ValidateWork(order?.Work, labels, errors);
+                if (order?.Tickets?.Count != 6 || order.Tickets.Any(t => t == null || t.Trader < 4 || t.Trader > 6 ||
+                    t.Bread != "b01" && t.Bread != "b02" || !foods.Contains(t.Bread) || t.Count < 1 || t.Count > 3 || t.Pay < 1)
+                    || order.Tickets.Select(t => t.Trader).Distinct().Count() != 3)
+                    errors.Add("VillageTable millOrder.tickets 상인, 품목, 수량, 품삯 확인");
                 if (order == null || order.First <= 0 || order.Sales < order.First || order.Plots < 1
                     || order.Ovens < 1 || order.Shelves < 2 || order.LoafLoad < 1 || order.RollLoad < 2
+                    || order.LunchSize <= 0 || order.LoafLoad % 3 != 0 || order.LoafLoad / 3 != order.LunchSize
                     || order.RollLoad % 2 != 0 || order.Visits != 3 || !(order.Bonus >= 0) || double.IsInfinity(order.Bonus)
                     || order.Traders?.Count != 3 || order.Traders.Distinct().Count() != 3
                     || order.Traders.Any(id => !tables.GetAll<VisitorTable>().Any(v => v.Id == id))
@@ -713,6 +749,14 @@ namespace ZooTycoon.Data
         {
             CheckRequired<StringTable>(tables, new[]
             {
+                "mill_picnic_sale", "mill_picnic_pack", "mill_picnic_cloud", "mill_picnic_done", "mill_picnic_loaf", "mill_picnic_roll",
+                "mill_fill", "mill_pour", "mill_empty", "mill_no_fill", "mill_no_pour",
+                "mill_no_empty", "mill_drain", "mill_gauge", "mill_left", "mill_right",
+                "mill_fold_swipe", "mill_fold_l", "mill_fold_r", "mill_loaf_pick", "mill_roll_pick", "mill_fruit_pick",
+                "mill_slice", "mill_cloth", "mill_plate", "mill_hand", "mill_want_loaf",
+                "mill_want_roll", "mill_want_apple", "mill_want_slice", "mill_want_cloth", "mill_want_plate",
+                "mill_want_hand", "mill_paid", "mill_need_loaf", "mill_need_roll",
+                "mill_need_apple", "mill_need_slice", "mill_need_cloth", "mill_need_plate", "mill_need_hand",
                 "edit_bread", "edit_clerk", "edit_both", "edit_keep", "edit_store",
                 "edit_counter", "edit_board", "edit_tank", "edit_busy", "edit_space",
                 "edit_failed", "edit_floor", "edit_overlap", "edit_path", "clerk_counter_first",

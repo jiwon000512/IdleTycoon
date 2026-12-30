@@ -120,15 +120,26 @@ namespace ZooTycoon.World
             m_mall.Scene.TryTap(StoryPoint(screen));
         }
 
+        private Vector2 m_foldScreen;
+        private System.Numerics.Vector2 m_foldWorld;
+
         public bool DragStory(Vector2 screen, UnityEngine.TouchPhase phase)
         {
             StoryScene scene = m_mall.Scene;
             if (scene.Beat != StoryBeat.Grafting)
             {
                 BakeryChapter chapter = m_mall.Chapter;
-                if (phase == UnityEngine.TouchPhase.Began) return chapter.GrabWork(StoryPoint(screen));
+                if (phase == UnityEngine.TouchPhase.Began)
+                {
+                    m_foldScreen = screen;
+                    m_foldWorld = StoryPoint(screen);
+                    return chapter.GrabWork(m_foldWorld);
+                }
                 if (!chapter.Dragging) return false;
-                chapter.DragWork(phase == UnityEngine.TouchPhase.Canceled ? null : StoryPoint(screen),
+                // 반죽은 손가락의 이동량만 반영한다. 걷는 동안 카메라가 따라온 거리만큼 접히지 않는다.
+                var point = StoryPoint(screen);
+                if (chapter.Work?.Folds != null) point = m_foldWorld + (point - StoryPoint(m_foldScreen));
+                chapter.DragWork(phase == UnityEngine.TouchPhase.Canceled ? null : point,
                     phase == UnityEngine.TouchPhase.Ended);
                 return true;
             }

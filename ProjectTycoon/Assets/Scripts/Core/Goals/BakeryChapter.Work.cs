@@ -86,7 +86,11 @@ namespace ZooTycoon.Core
                         return Next(Plank ? "turn" : "board");
                     case 5: return m_log.Accepted ? Next("recipe") : null;
                     case 6:
-                        if (Shipped == 0) return Packed >= Need ? Next("first") : null;
+                        if (Shipped == 0)
+                    {
+                        if (!m_log.PlainLoad && Next("outing") is MillWorkData lunch) return lunch;
+                        return Packed >= Need && !NeedsSale ? Next("first") : null;
+                    }
                         if (!Sifted) return null;
                         if (!Finished("wrap")) return Next("wrap");
                         if (Packed < Need) return null;
@@ -114,13 +118,13 @@ namespace ZooTycoon.Core
         public bool AtOther => HasSecond && m_mall.Active == Area &&
             Vector2.DistanceSquared(Player, OtherPoint) < Vector2.DistanceSquared(Player, Point);
         public Vector2 OtherPoint => HasSecond ? WorkPoint(true) : Point;
-        public string WorkIcon => AtOther ? Work.OtherIcon : Work?.Icon;
-        public string WorkLabel => "mill_do_" + WorkId + (AtOther ? "_b" : "");
+        public string WorkIcon => AtFoldCenter ? Work.Icon : StationCount > 0 ? StationIcon(Station) : AtOther ? Work.OtherIcon : Work?.Icon;
+        public string WorkLabel => AtFoldCenter ? "mill_fold_swipe" : StationCount > 0 && Here ? StationLabel : "mill_do_" + WorkId + (AtOther ? "_b" : "");
         public bool Remember(MillWorkData job) => job.Recall == "bran" ? Bran : job.Recall != null && ChoseOther(job.Recall);
 
         private WombatArea SiteArea(string site) => site switch
         {
-            "bench" or "counter" or "shelf" or "oven" => Shop,
+            "greeting" or "bench" or "counter" or "shelf" or "oven" => Shop,
             "hatch" or "stone" or "root" or "porch" or "water" or "axle" or "cart" or "path" or "bridge" or "east" => m_mall.Plaza,
             _ => m_mall.Mill
         };
@@ -132,6 +136,7 @@ namespace ZooTycoon.Core
             Vector2 at = site switch
             {
                 "bench" => Bench,
+                "greeting" => Bench - Vector2.UnitX * 1.8f,
                 "counter" when Shop.Counters.Count > 0 => Shop.Counters[0].Position - Vector2.UnitY * 0.66f,
                 "oven" when Shop.Ovens.Count > 0 => Shop.Ovens[0].Position - Vector2.UnitY * 0.66f,
                 "shelf" when Shop.Shelves.Count > 0 => Shop.Shelves[0].Position - Vector2.UnitY * 0.66f,
@@ -173,25 +178,43 @@ namespace ZooTycoon.Core
 
         private bool CloseToWork(Vector2 at) => Vector2.DistanceSquared(Player, at) <= 1.25f * 1.25f;
         private MillWorkData m_drag;
+        private Vector2 m_origin;
         private WombatArea m_dragArea;
         public Vector2? DragPosition { get; private set; }
         public Vector2 SlideEnd => Point + new Vector2(Point.X > 0f ? -0.98f : 0.98f, 0.12f);
 
         public bool GrabWork(Vector2 tap)
         {
-            if (m_mall.Scene.Action != StoryAction.Errand || Work?.Slide != true || !CloseToWork(Point)
-                || Vector2.Distance(tap, Point) > 0.82f) return false;
+            if (m_mall.Scene.Action != StoryAction.Errand || Work == null || !CloseToWork(Point)) return false;
+            if (Work.Folds != null)
+            {
+                if (Vector2.Distance(tap, FoldCenter) > 0.49f || Math.Abs(tap.X - FoldCenter.X) > 0.34f) return false;
+            }
+            else if (!Work.Slide || Vector2.Distance(tap, Point) > 0.82f) return false;
+            m_origin = tap;
             m_drag = Work;
             m_dragArea = m_mall.Active;
-            DragPosition = Point;
+            DragPosition = Work.Folds == null ? Point : FoldCenter;
             return true;
         }
 
+        public Vector2 FoldCenter => (StationPoint(0) + StationPoint(1)) * 0.5f;
         public bool Dragging => m_drag != null;
         public void DragWork(Vector2? tap, bool release)
         {
             if (m_drag == null) return;
             bool valid = tap.HasValue && Work == m_drag && m_mall.Scene.Action == StoryAction.Errand && CloseToWork(Point);
+            if (valid && m_drag.Folds != null)
+            {
+                Vector2 delta = tap.Value - m_origin;
+                DragPosition = FoldCenter + Vector2.UnitX * Math.Clamp(delta.X, -0.52f, 0.52f);
+                if (!release) return;
+                m_drag = null;
+                DragPosition = null;
+                if (Math.Abs(delta.X) >= 0.32f && Math.Abs(delta.X) > Math.Abs(delta.Y))
+                    DoWork(false, delta.X < 0 ? 0 : 1, true);
+                return;
+            }
             bool reached = false;
             if (valid)
             {
@@ -208,12 +231,17 @@ namespace ZooTycoon.Core
 
         internal bool TouchWork(Vector2 point)
         {
+            if (StationCount > 0)
+            {
+                int index = ClosestStation(point);
+                return Vector2.Distance(point, StationPoint(index)) <= 0.83f && DoWork(false, index);
+            }
             bool other = HasSecond && Vector2.DistanceSquared(point, OtherPoint) < Vector2.DistanceSquared(point, Point);
             if (Vector2.Distance(point, other ? OtherPoint : Point) > 0.83f) return false;
             return DoWork(other);
         }
 
-        private bool DoWork(bool other)
+        private bool DoWork(bool other, int index = -1, bool swipe = false)
         {
             MillWorkData job = Work;
             if (job == null || !Ready || other && !HasSecond || !CloseToWork(other ? OtherPoint : Point)) return false;
@@ -223,8 +251,30 @@ namespace ZooTycoon.Core
                 return false;
             }
             Vector2 target = other ? OtherPoint : Point;
+            int speaker = Ticket?.Trader ?? job.Actor;
+            if (StationCount > 0)
+            {
+                if (index < 0 && AtFoldCenter)
+                {
+                    Respond(job, StationHint, job.Actor);
+                    return false;
+                }
+                if (index < 0) index = Station;
+                target = StationPoint(index);
+                if (!swipe && !CloseToWork(target)) return false;
+                m_speaking = 0;
+                if (!UseStation(job, index, out bool complete)) return false;
+                if (!complete)
+                {
+                    m_mall.Wombat.Mover.Face(target);
+                    Checkpoint();
+                    return true;
+                }
+                ClearStation();
+            }
             if (!m_log.Finished.Add(job.Id)) return false;
             if (other) m_log.Answers.Add(job.Id);
+            if (job.Id == "greet_line" && CloudPacks) PackLunch();
             if (job.Id == "intake_low") m_log.WaterLevel = -1;
             if (job.Id == "intake_fill") m_log.WaterLevel = 1;
             if (job.Id == "flow") m_log.WaterLevel = 0;
@@ -232,6 +282,7 @@ namespace ZooTycoon.Core
             DragPosition = null;
             m_mall.Wombat.Mover.Face(target);
             Respond(job, "mill_say_" + job.Id + (other || Remember(job) ? "_b" : ""), job.Reply);
+            m_answerGuest = speaker;
             Checkpoint();
             return true;
         }
@@ -262,7 +313,7 @@ namespace ZooTycoon.Core
         {
             m_speaking = m_mall.Village.Config.LineSeconds;
             m_response = text;
-            m_answerGuest = job.Actor;
+            m_answerGuest = Ticket?.Trader ?? job.Actor;
             m_replyActor = reply;
             m_answerSpot = Player;
             m_location = m_mall.Active;
@@ -310,14 +361,17 @@ namespace ZooTycoon.Core
                 }
                 if (answering && m_replyActor != 3) answering = false;
             }
+            if (!afloat && !answering && job == null && PackingLunch && m_mall.Active == Shop &&
+                m_mall.Scene.Cloud == null) return LunchTogether(dt);
             if (!afloat && !answering && (job == null || Area != m_mall.Active ||
                 Vector2.DistanceSquared(Player, Point) > 12.25f && (!HasSecond || Vector2.DistanceSquared(Player, OtherPoint) > 12.25f)))
             {
                 EndConversation();
                 return false;
             }
-            int actor = answering ? m_replyActor : job.Actor;
-            int first = answering ? m_answerGuest : job.Actor;
+            bool trading = Ticket != null && Area == m_mall.Active;
+            int first = answering ? m_answerGuest : Ticket?.Trader ?? job.Actor;
+            int actor = answering ? m_replyActor : first;
             int second = answering ? m_replyActor : job.Reply;
             int guest = first == 0 ? second : first;
             int friend = afloat || first == second && first > 0 ? -1 : Math.Min(first, second) == 0 ? 0 : second;
@@ -330,8 +384,14 @@ namespace ZooTycoon.Core
             m_talking = true;
             m_location = m_mall.Active;
             string line = answering ? m_response : Here ? "mill_ask_" + job.Id + (Remember(job) ? "_b" : "") : null;
+            if (!answering && Here && StationCount > 0) line = StationHint;
+            bool kneading = job?.Folds != null && m_mall.Active == Area;
+            bool sluice = job?.Gate != null && m_mall.Active == Area;
+            if (trading) target = StationPoint(6);
+            if (kneading) target = FoldCenter;
+            if (sluice) target = StationPoint(1);
             // 의자와 빵 사이를 걸어도 두 친구는 문 앞 양쪽에서 서로 자리를 지킨다.
-            bool sharing = answering ? m_response == "mill_say_seat" || m_response == "mill_say_seat_b" : job.Id == "seat";
+            bool sharing = answering ? m_response == "mill_say_seat" || m_response == "mill_say_seat_b" : job.Id == "seat" || job.Id == "picnic";
             float side = target.X > 0f ? -1f : 1f;
             if (guest > 0 && !(m_location == Shop && m_guest?.Customer == guest))
             {
@@ -341,6 +401,8 @@ namespace ZooTycoon.Core
                     Companion.Mover.Place(Player + new Vector2(0.78f, 0.18f));
                     Companion.Mover.Face(Here ? Player : Point);
                 }
+                else if (sluice) Approach(Companion, target, side, dt, target + Vector2.UnitY * 0.63f);
+                else if (trading) Approach(Companion, target, side, dt, target + Vector2.UnitY * 0.36f);
                 else Approach(Companion, target, side, dt, sharing ? Hatch + new Vector2(0.18f, 0.66f) : (Vector2?)null);
                 Companion.Line = actor == guest ? line : null;
             }
@@ -357,10 +419,14 @@ namespace ZooTycoon.Core
                 Resident cloud = friend == 0 ? m_mall.Stories.Cloud : null;
                 if (cloud != null) cloud.OnStage = true;
                 float position = guest == 0 || Math.Abs(target.X) > 1.15f || answering && m_response == "mill_say_seat" ? side : -side;
-                Partner ??= WalkIn(cloud, cloud?.Look ?? Look(friend), target, position);
+                // 상인은 노점을 지킨다. 아래 작업대에서 헤매면 함께 내려온 구름이 옆에서 알려 준다.
+                Vector2? helper = trading && NearFruitStand ? StationPoint(2) + new Vector2(1.28f, 1.17f) : (Vector2?)null;
+                Partner ??= WalkIn(cloud, cloud?.Look ?? Look(friend), helper ?? target, position);
                 Vector2 spacing = new Vector2(m_location == m_mall.Mill ? side * 0.72f : 0f, -1.08f);
                 Approach(Partner, position == side && guest != 0 ? target + spacing : target, position, dt,
-                    sharing ? Hatch + new Vector2(-1.58f, 0.66f) : (Vector2?)null);
+                    kneading ? target + new Vector2(target.X > 0.2f ? -1.72f : 1.72f, 0.54f)
+                    : sluice ? target + new Vector2(-0.99f, 0.71f)
+                    : sharing ? Hatch + new Vector2(-1.58f, 0.66f) : helper);
                 Partner.Line = actor == friend ? line : null;
                 Partner.Sit(answering && m_response == "mill_say_seat");
             }

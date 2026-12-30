@@ -133,8 +133,8 @@ namespace ZooTycoon.World
             Draw("Sprites/Interiors/dough_board", new Point(1.57f, -67.65f), 0.66f, floor + 1);
             if (chapter.Done("shade"))
                 Draw("Sprites/Interiors/bakery_awning", booth + Point.UnitY * 0.63f, 0.54f, floor + 2);
-            if (chapter.Done("bowl")) Draw("Sprites/Stories/bowl", booth + new Point(0.43f, 0.09f), 0.34f, floor + 3);
-            if (chapter.Done("trade_apple"))
+            if (chapter.Ticket == null && chapter.Done("bowl")) Draw("Sprites/Stories/bowl", booth + new Point(0.43f, 0.09f), 0.34f, floor + 3);
+            if (chapter.Ticket == null && chapter.Done("trade_apple"))
                 Draw("Sprites/Stories/orchard_fruit", booth - new Point(0.24f, -0.1f), 0.29f, floor + 3);
         }
     }

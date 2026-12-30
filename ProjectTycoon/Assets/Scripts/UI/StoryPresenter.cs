@@ -269,6 +269,11 @@ namespace ZooTycoon.UI
                     _ => "mill_call"
                 };
                 icon = task == BakeryTask.Work ? chapter.WorkIcon : ErrandIcon(task);
+                if (chapter.Ticket != null && chapter.Area == m_mall.Active)
+                {
+                    key = chapter.OrderLabel;
+                    icon = chapter.StationIcon(chapter.NextIngredient);
+                }
                 if (task == BakeryTask.Work && chapter.Area != m_mall.Active)
                 {
                     if (chapter.Area == m_mall.Mill && m_mall.Active == m_mall.Plaza) key = "mill_enter";
@@ -278,12 +283,22 @@ namespace ZooTycoon.UI
                 {
                     icon = "Sprites/Shop/Breads/" + chapter.Product;
                     value = chapter.Need - chapter.Packed;
+                    if (chapter.PackingLunch)
+                    {
+                        key = chapter.Product == "b01" ? "mill_picnic_loaf" : "mill_picnic_roll";
+                        value = chapter.BagLeft;
+                    }
                 }
                 if (task == BakeryTask.Call && chapter.Guest != 0)
                 {
                     icon = chapter.Look(chapter.Guest).Sprite;
                     if (!chapter.Ready) key = chapter.Favorite(chapter.Guest) == "b02" ? "mill_roll" : "mill_loaf";
                 }
+            }
+            else if (chapter.NeedsSale)
+            {
+                key = "mill_picnic_sale";
+                icon = "Sprites/Relics/lucky_coin";
             }
             else if (chapter.Stage == 1 && chapter.Sold > 0 && !chapter.QueueSeen)
             {
@@ -346,7 +361,11 @@ namespace ZooTycoon.UI
             var scene = m_mall.Scene;
             if (m_noteKey != null && m_noteKey.StartsWith("mill_"))
             {
-                if (scene.Action == StoryAction.Errand) scene.TryAction(scene.Action);
+                if (m_mall.Chapter.Ticket != null && m_mall.Chapter.Area == m_mall.Active)
+                {
+                    if (!m_mall.Chapter.TryOrderStep()) m_mall.Chapter.Guide();
+                }
+                else if (scene.Action == StoryAction.Errand) scene.TryAction(scene.Action);
                 else m_mall.Chapter.Guide();
                 return;
             }

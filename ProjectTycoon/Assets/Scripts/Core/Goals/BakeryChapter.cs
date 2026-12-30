@@ -21,7 +21,11 @@ namespace ZooTycoon.Core
         public HashSet<string> Finished;
         public HashSet<string> Answers;
         public bool LastRoute;
+        public bool PlainLoad, PicnicSale;
         public int WaterLevel;
+        public string StationJob;
+        public int LargeWater, SmallWater, Folded, Prepared, OrdersServed;
+        public double StallCoins;
         public static BakeryChapterSave NewVillage() => new BakeryChapterSave
         {
             Finished = new HashSet<string>(),
@@ -142,7 +146,7 @@ namespace ZooTycoon.Core
         public int Halfway => Order.LoafLoad * 2;
         public int Total => Halfway + Order.RollLoad * 2;
         public int Load => Shipped < Halfway ? Order.LoafLoad : Order.RollLoad;
-        public string Product => Shipped < Halfway ? "b01" : "b02";
+        public string Product => PackingLunch ? LunchBread(Math.Min(Packed, Load - 1)) : Shipped < Halfway ? "b01" : "b02";
         public int Need => Halfway > Shipped ? Load : Shipped < Halfway + Load ? Halfway + Load - Shipped : Load;
         public int Farmland => GoalCounter.Prepared("plots", m_mall);
         public int FirstTarget => Order.First;
@@ -206,6 +210,10 @@ namespace ZooTycoon.Core
             Enabled = data != null;
             m_log = data?.Copy() ?? new BakeryChapterSave();
             RestoreWork();
+            RestoreStations();
+            if (Enabled && !Done("team") && (Shipped > 0 || Packed > 0 || Reserving || Done("separate")))
+                m_log.PlainLoad = true;
+            if (Enabled && m_log.PlainLoad) m_log.Finished.Add("share_pack");
             m_previousArea = null;
             m_touch = false;
             Companion = null;
@@ -233,6 +241,8 @@ namespace ZooTycoon.Core
         {
             Escort(dt);
             if (!Active) return;
+            // 오프라인 정산은 진열 이벤트 없이 선반을 채운다.
+            if (Reserving && PackingLunch && Task == BakeryTask.Pack && Stock > 0) PackLunch();
             int stage = Stage;
             if (stage > 8) return;
             m_log.Seconds[stage - 1] += dt;
@@ -329,6 +339,11 @@ namespace ZooTycoon.Core
         internal void Paid(BakeryVisitor visitor, bool clerk)
         {
             if (!Active || Stage >= 8) return;
+            if (PackingLunch && !PicnicSale)
+            {
+                m_log.PicnicSale = true;
+                Checkpoint();
+            }
             m_log.Sold += visitor.Quantity;
             if (clerk) m_log.ClerkSale = true;
             else m_log.OwnerSale = true;
@@ -379,6 +394,7 @@ namespace ZooTycoon.Core
                 if (Shipped >= Total) return BakeryTask.Call;
                 if (Shipped == Order.LoafLoad && !m_log.Sifted) return m_log.Grain ? BakeryTask.Sift : BakeryTask.Grain;
                 if (Packed < Need) return BakeryTask.Pack;
+                if (NeedsSale) return BakeryTask.None;
                 if (Shipped == 0) return BakeryTask.Dispatch;
                 if (stage == 6) return !Bridge ? BakeryTask.Bridge : BakeryTask.Mill;
                 if (!m_log.Awning || !m_log.Wheel) return Drop == Porch ? BakeryTask.Awning : BakeryTask.Wheel;
@@ -392,7 +408,7 @@ namespace ZooTycoon.Core
         {
             get
             {
-                if (Work != null) return WorkPoint(false);
+                if (Work != null) return StationCount > 0 ? StationPoint(Station) : WorkPoint(false);
                 Vector2 at = Task switch
                 {
                     BakeryTask.Hinge => Water,
@@ -437,6 +453,11 @@ namespace ZooTycoon.Core
 
         private void Pack()
         {
+            if (PackingLunch)
+            {
+                PackLunch();
+                return;
+            }
             m_log.Reserving = true;
             foreach (var shelf in Shop.Shelves)
             {
@@ -450,6 +471,7 @@ namespace ZooTycoon.Core
         public bool TryUnpack()
         {
             if (m_mall.Active != Shop || Packed <= 0 || m_log.Cart || Vector2.Distance(Player, Bench) > m_mall.Village.Config.StoryRange) return false;
+            if (PackingLunch) return UnpackLunch();
             var bread = Shop.Tables.Get<BreadTable>(Product);
             int before = Packed;
             foreach (var shelf in Shop.Shelves)
@@ -462,6 +484,11 @@ namespace ZooTycoon.Core
         private void HandOver(int count)
         {
             double pay = Shop.Tables.Get<BreadTable>(Product).Price * count;
+            if (PackingLunch)
+            {
+                pay = (count - PicnicRolls) * Shop.Tables.Get<BreadTable>("b01").Price +
+                    PicnicRolls * Shop.Tables.Get<BreadTable>("b02").Price;
+            }
             m_log.Packed -= count;
             m_log.Shipped += count;
             m_log.Cart = false;
@@ -471,7 +498,8 @@ namespace ZooTycoon.Core
 
         public void Guide()
         {
-            if (Work != null) m_mall.Guide.TryStart(Area.Id, null, null, null);
+            if (NeedsSale) m_mall.Guide.TryStart(Shop.Id, CounterInteractable.k_Id, GoalCounter.k_Sell, null);
+            else if (Work != null) m_mall.Guide.TryStart(Area.Id, null, null, null);
             else if (Task == BakeryTask.Accept)
                 Shop.Bus.Publish(new Events.MenuPointed(QuestTable.k_MenuMail));
             else if (Task == BakeryTask.Wrap && !WrapPaid || Task == BakeryTask.Call && m_guest != null || Stage <= 3)

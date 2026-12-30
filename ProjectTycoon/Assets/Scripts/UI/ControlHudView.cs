@@ -231,6 +231,16 @@ namespace ZooTycoon.UI
             m_worldPointer = null;
         }
 
+        // 월드에서 잡은 물체는 투명 조이스틱 위에서 손을 떼도 놓는다. 실제 버튼·팝업 위는 취소한다.
+        private bool BlockedDrop(int pointerId)
+        {
+            EventSystem events = EventSystem.current;
+            if (!events.IsPointerOverGameObject(pointerId)) return false;
+            if (!(events.currentInputModule is InputSystemUIInputModule input)) return true;
+            GameObject hit = input.GetLastRaycastResult(pointerId).gameObject;
+            return hit == null || !hit.transform.IsChildOf(m_joystick.transform);
+        }
+
         // 아래쪽은 조이스틱이 탭과 드래그를 구분한다. 그 밖의 월드와 PC 클릭도 같은 동작으로 보낸다.
         private void LateUpdate()
         {
@@ -259,7 +269,7 @@ namespace ZooTycoon.UI
             {
                 if (pointer.press.wasReleasedThisFrame)
                 {
-                    WorldDrag?.Invoke(at, EventSystem.current.IsPointerOverGameObject(id)
+                    WorldDrag?.Invoke(at, BlockedDrop(id)
                         ? UnityEngine.TouchPhase.Canceled : UnityEngine.TouchPhase.Ended);
                     m_worldPointer = null;
                     m_worldDrag = false;

@@ -29,6 +29,14 @@ namespace ZooTycoon.Core
         // 설계 24: 똥에 길이 막혀 빵을 포기했다
         public bool Disgusted { get; private set; }
         public bool Paid { get; private set; }
+
+        internal bool LeadsQueue()
+        {
+            if (Phase != VisitorPhase.ToQueue && Phase != VisitorPhase.Queued) return false;
+            foreach (CounterInteractable counter in Bakery.Counters)
+                if (counter.Queue.Count > 0 && counter.Queue[0] == this) return true;
+            return false;
+        }
         // 진열대 앞 서는 자리를 잡고 있다(다른 손님이 같은 자리에 서지 않게 곳이 본다)
         public bool HasSpot { get; private set; }
         public Vector2 Spot { get; private set; }

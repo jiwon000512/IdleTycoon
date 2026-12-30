@@ -173,6 +173,24 @@ namespace ZooTycoon.Tests
             Assert.That(Vector2.Distance(visitor.Position, visitor.Spot), Is.LessThan(0.01f));
         }
 
+        [Test]
+        public void FirstBuyer_CanReachCheckoutWhenOwnerStaysOnTheSlot()
+        {
+            BakeryArea shop = Create();
+            shop.Shelves[0].Put(shop.Tables.Get<BreadTable>("b01"), 4);
+            BakeryVisitor buyer = WalkingVisitor(shop);
+            shop.Wombat.Mover.Place(shop.Layout.QueueSlots(shop.Counter)[0]);
+            bool waited = false;
+            for (double t = 0; t < 20 && !shop.Counter.HeadWaiting; t += k_Dt)
+            {
+                shop.Tick(k_Dt);
+                waited |= buyer.Yielding;
+            }
+            Assert.That(waited, Is.True);
+            Assert.That(shop.Counter.HeadWaiting, Is.True);
+            Assert.That(shop.Counter.Queue[0], Is.SameAs(buyer));
+        }
+
         // 웜뱃이 서 있는 곳 둘레의 진열대 자리는 찬 자리다
         [Test]
         public void FreeSpot_SkipsTheSpotUnderTheWombat()
