@@ -3,7 +3,7 @@
 dotnet run -c Release --project Tools/Balance -- chapter Tools/Balance/bin/chapter 1 20
 dotnet run -c Release --project Tools/Balance -- chapter Tools/Balance/bin/chapter-fast 1 20 0.2
 별도 측정은 rates.json 경로를 인자로 준다. 진행 실패와 분량 미달은 따로 표시한다.
---csv Tools/Balance/bin/ch154-seeds.csv --before Tools/Balance/bin/chapter-v153/rates.json Tools/Balance/bin/chapter-fast-v153/rates.json
+--csv Tools/Balance/bin/ch155-seeds.csv --before Tools/Balance/bin/chapter-v154/rates.json Tools/Balance/bin/chapter-fast-v154/rates.json
 """
 import argparse
 from collections import Counter
@@ -17,6 +17,8 @@ import sys
 GATES = ("intake_float", "wheel_mark", "lift_split")
 FOLDS = ("fold", "patch", "dough")
 STATIONS = (*GATES, *FOLDS, "service")
+MILL_FIELD = ("irrigate", "grind")
+FIELD = (*MILL_FIELD, "specialty")
 TRADERS = (4, 5, 6)
 
 
@@ -27,8 +29,9 @@ def verify_picnic(row, before):
         if before and row["shipping"] != before["shipping"]:
             return "기준 대비 납품 대금 변화"
         return
-    if [j["id"] for j in jobs.values() if j["group"] in ("outing", "first")] != [
-            "sketch_lunch", "tool_lunch", "cart_lunch", "picnic", "team", "greet_line", "share_pack", "separate", "strap"]:
+    # 중간에 새 작업이 있어도 원래 부탁·선택·첫 배송 순서는 유지한다.
+    required = ["sketch_lunch", "tool_lunch", "cart_lunch", "picnic", "team", "greet_line", "share_pack", "separate", "strap"]
+    if [name for name, j in jobs.items() if name in required and j["group"] in ("outing", "first")] != required:
         return "단체 주문 또는 첫 배송 이야기 누락"
     rolls = row["picnicRolls"]
     if rolls not in (2, 4) or rolls != plan["picnicRolls"] or jobs["picnic"]["other"] != (rolls == 4):
@@ -62,13 +65,27 @@ def verify_work(row):
     # v1.52 원본에는 작업별 탭과 노점 주문 기록이 없다.
     if "ordersServed" not in row and "service" not in jobs and not any("taps" in j for j in jobs.values()):
         return
-    if set(STATIONS) != {name for name, j in jobs.items() if j.get("stations")}:
+    expected = set(STATIONS)
+    if "fieldTaps" in row or any(name in jobs for name in FIELD):
+        expected.update(FIELD)
+        if not all(name in jobs and jobs[name]["stage"] == stage for stage, name in enumerate(FIELD, 4)):
+            return "밀밭·제분·맞춤빵 누락 또는 장면 오류"
+        if not row.get("crossedFieldPath") or not row.get("enteredField"):
+            return "밀밭 통로 또는 밭 진입 누락"
+        if [jobs[name]["area"] for name in FIELD] != ["mill", "mill", "bakery"]:
+            return "밀밭·제분·맞춤빵 작업 장소 오류"
+        if row["finishStep"] != jobs["specialty"]["taps"] or min(row["whiteLeft"], row["redLeft"]) < 0:
+            return "맞춤빵 완성 단계 또는 남은 밀가루 오류"
+        if row.get("fieldTaps") != sum(jobs[name].get("taps", 0) for name in FIELD):
+            return "밀밭·제분·맞춤빵 탭 합계 불일치"
+    if expected != {name for name, j in jobs.items() if j.get("stations")}:
         return "작업대 기록 누락 또는 분류 오류"
     for name, job in jobs.items():
         steps = job.get("stations") or []
         if job.get("taps") != (len(steps) or 1) or abs(job["taps"] * row["tapSeconds"] - job["input"]) > .001:
             return "작업 탭 수 불일치 " + name
-        if (name in GATES and not set(steps) <= {0, 1, 2}) or (name in FOLDS and not set(steps) <= {0, 1}):
+        if any(i < 0 for i in steps) or (name in GATES and not set(steps) <= {0, 1, 2}) or (
+                name in FOLDS and not set(steps) <= {0, 1}):
             return "작업대 번호 오류 " + name
     market = [name for name, j in jobs.items() if j["group"] == "market"]
     if "service" not in market:
@@ -123,6 +140,20 @@ def verify(row, before=None):
             return "제분소 합계 불일치 " + key
     if abs(sum(s["mill"] for s in stages) - row["mill"]["active"]) > .001:
         return "장면별 제분소 합계 불일치"
+    if "fieldTaps" in row or "millTotal" in row:
+        if any(j["mill"] and j["id"] in FIELD for j in jobs):
+            return "기존 제분소 지표에 새 작업 포함"
+        if any(j.get("millTotal") != (j["mill"] or j["id"] in MILL_FIELD) for j in jobs):
+            return "제분소 전체 작업 분류 오류"
+        extra = [j for j in jobs if j["id"] in MILL_FIELD]
+        for key in ("active", "walk", "input"):
+            expected = row["mill"][key] + sum(j[key] for j in extra)
+            if abs(row.get("millTotal", {}).get(key, -1) - expected) > .001:
+                return "제분소 전체 합계 불일치 " + key
+        for stage in stages:
+            expected = sum(j["active"] for j in jobs if j["stage"] == stage["stage"] and j["millTotal"])
+            if abs(stage.get("millTotal", -1) - expected) > .001:
+                return f"{stage['stage']}장면 제분소 전체 합계 불일치"
     for exit_ in row.get("millExits", []):
         if exit_["shortcut"] != (exit_["open"] and exit_["fromY"] < exit_["midpoint"]) or exit_["shortcut"] != exit_["atBakery"]:
             return "제분소 출구 또는 도착 위치 불일치"
@@ -153,6 +184,9 @@ def verify(row, before=None):
         return "진열·결제·장부 확인 필요"
     if before and any(row.get(k) != before[k] for k in ("shipped", "friends", "stallCoins", "ordersServed") if k in before):
         return "기준 대비 납품 수량·단골 결제·노점 정산 변화"
+    if before and "fieldTaps" in row and "picnicRolls" in before and any(
+            row[k] != before[k] for k in ("picnicRolls", "firstCount", "firstPay", "shipping", "loafPrice", "rollPrice")):
+        return "기준 대비 첫 상자 구성·빵 단가·납품액 변화"
     return verify_picnic(row, before)
 
 
@@ -171,6 +205,14 @@ def report(rows, old):
     best = min(ok, key=lambda r: r["active"])
     print(f"  최단 {best['seed']}번 {best['active']:.2f}초 (이동 {best['walk']:.2f} + 입력 {best['input']:.2f})"
           f" · 제분소 최단 {min(r['mill']['active'] for r in ok):.2f}초")
+    if "millTotal" in best:
+        totals = [r["millTotal"] for r in ok]
+        print(f"  기존 제분소 활동 중앙값 {median(r['mill']['active'] for r in ok):.2f}초 · "
+              f"제분소 전체 활동(밀밭·제분 포함) 최단 {min(t['active'] for t in totals):.2f}초 · "
+              f"12분 {sum(t['active'] >= 720 for t in totals)}/{len(rows)}")
+        print("  제분소 전체 중앙값(초)", " · ".join(
+            f"{label} {median(t[key] for t in totals):.2f}" for key, label in
+            (("active", "활동"), ("walk", "이동"), ("input", "입력"))))
     print("  중앙값(초)", " · ".join(f"{name} {median(r[key] for r in ok):.2f}" for key, name in
           (("gameSeconds", "경과"), ("active", "활동"), ("wait", "대기"), ("story", "연출"), ("excluded", "재시도 등"))))
     if old:
@@ -178,13 +220,25 @@ def report(rows, old):
             f"{name} {median(r[key] - old[r['mode'], r['seed']][key] for r in ok):+.2f}{unit}"
             for key, name, unit in (("gameSeconds", "경과", "초"), ("active", "활동", "초"), ("wait", "대기", "초"),
                                     ("taps", "입력", "탭"), ("coins", "잔액", "코인"))))
+        if "fieldTaps" in best:
+            prior = [old[r["mode"], r["seed"]] for r in ok]
+            for label, key in (("활동", "active"), ("대기", "wait")):
+                base = [sum(s[key] for s in r["stages"][3:6]) for r in prior]
+                now = [sum(s[key] for s in r["stages"][3:6]) for r in ok]
+                print(f"  ④~⑥ {label} 중앙값 {median(base):.2f}초 → {median(now):.2f}초 · "
+                      f"시드별 증감 중앙값 {median(n - b for n, b in zip(now, base)):+.2f}초")
+            print("  매장 매출·급여 중앙값(코인)", " · ".join(
+                f"{label} {median(r[key] for r in prior):.1f} → {median(r[key] for r in ok):.1f}"
+                for label, key in (("매출", "sales"), ("급여", "wages"))))
     print("  장면별 활동 중앙값(초)", *(f"{median(r['stages'][i]['active'] for r in ok):.2f}" for i in range(8)))
     if "market" in best:
         print("  장터 중앙값(초)", *(f"{label} {median(r['market'][key] for r in ok):.2f}" for key, label in
               (("gameSeconds", "경과"), ("active", "활동"), ("walk", "이동"), ("input", "입력"), ("wait", "대기"))))
     if "ordersServed" in best:
-        for name in STATIONS:
+        for name in (*STATIONS, *FIELD):
             jobs = [j for r in ok for j in r["work"] if j["id"] == name]
+            if not jobs:
+                continue
             counts = "/".join(str(n) for n in sorted({j["taps"] for j in jobs}))
             print(f"  {name} {counts}탭 · 중앙값(초)", " · ".join(
                 f"{label} {median(j[key] for j in jobs):.2f}" for key, label in
@@ -242,14 +296,33 @@ def seed_row(row, before):
             result[key + " 이전"] = before[key]
             result[key + " 증감"] = round(row[key] - before[key], 2)
     result["제분소 활동"] = row["mill"]["active"]
+    for key, label in (("active", "활동"), ("walk", "이동"), ("input", "입력")):
+        result["제분소 전체 " + label] = row.get("millTotal", {}).get(key)
     result["지름길 귀환"] = sum(e["shortcut"] for e in row.get("millExits", []))
     for key, value in row.get("market", {}).items():
         result["장터 " + key] = value
     jobs = {j["id"]: j for j in row["work"]}
-    for name in STATIONS:
+    for name in (*STATIONS, *FIELD):
         job = jobs.get(name, {})
         result[name + " 탭"] = job.get("taps", 1 if job else None)
         result[name + " 활동"] = job.get("active")
+        if name in FIELD:
+            result[name + " 이동"] = job.get("walk")
+            result[name + " 입력"] = job.get("input")
+            result[name + " 대기"] = job.get("wait")
+    result["밀밭 통로 통과"] = row.get("crossedFieldPath")
+    result["밀밭 진입"] = row.get("enteredField")
+    result["세 작업 탭"] = row.get("fieldTaps")
+    result["맞춤빵 완성 단계"] = row.get("finishStep")
+    result["남은 흰밀 가루"] = row.get("whiteLeft")
+    result["남은 붉은밀 가루"] = row.get("redLeft")
+    for label, key in (("활동", "active"), ("대기", "wait")):
+        current = sum(s[key] for s in row["stages"] if 4 <= s["stage"] <= 6)
+        result["④~⑥ " + label] = round(current, 2)
+        if before:
+            prior = sum(s[key] for s in before["stages"][3:6])
+            result["④~⑥ " + label + " 이전"] = round(prior, 2)
+            result["④~⑥ " + label + " 증감"] = round(current - prior, 2)
     for group in ("outing", "first"):
         work = [j for j in row["work"] if j["group"] == group]
         result[group + " 탭"] = sum(j.get("taps", 1) for j in work)
@@ -278,6 +351,8 @@ def seed_row(row, before):
     result["자금 보충 경과"] = round(sum(s["seconds"] for s in row["shortfalls"]), 2)
     result["다음 급여 차감 최저액"] = min((s["minAfterWages"] for s in row["stages"] if s["minAfterWages"] is not None), default=None)
     result["급여 미지급"] = row["unpaid"]
+    result["매장 매출"] = row["sales"]
+    result["급여"] = row["wages"]
     result["납품 수량"] = row["shipped"]
     result["납품 대금"] = row["shipping"]
     result["단골 결제"] = row["friends"]

@@ -11,6 +11,8 @@ namespace Balance
     // 경과는 Sim.Run → Mall.Tick. 직접은 계산만, 자동화는 첫 점원 판매 직후 농장과 첫 오븐까지 맡긴다.
     internal sealed class ChapterBot
     {
+        private const int k_MaxFieldSteps = 512;
+
         private readonly Sim m_sim;
         private readonly List<object> m_trace = new List<object>();
         private readonly BreadTable m_loaf;
@@ -36,6 +38,9 @@ namespace Balance
         private double m_wrapPayment;
         private int m_picnicSales;
         private int m_picnicPackTaps;
+        private int m_fieldTaps;
+        private bool m_crossedFieldPath;
+        private bool m_enteredField;
         private int m_firstCount;
         private double m_firstPay;
         private int m_picnicLoafBatches;
@@ -54,6 +59,8 @@ namespace Balance
         private double m_excluded;
         private double m_millWalk;
         private double m_millInput;
+        private double m_millTotalWalk;
+        private double m_millTotalInput;
         private double m_marketWalk;
         private double m_marketInput;
         private double m_marketWait;
@@ -67,7 +74,7 @@ namespace Balance
         private double m_letters;
         private string m_action;
         private (double time, double walk, double input, double wait, double story, int taps, double excluded,
-            double mill, double travelWait) m_previous;
+            double mill, double millTotal, double travelWait) m_previous;
         private (double walk, double input, int taps)? m_evaluation;
 
         private Mall Mall => m_sim.Mall;
@@ -155,6 +162,8 @@ namespace Balance
                 Check(Chapter.Done("seat") && Chapter.Done("tools") && Chapter.Done("guide") && Answers == m_answers,
                     "세 단골 대답 누락");
                 Check(Chapter.WheelDone && Chapter.AwningDone, "두 일행 인계 누락");
+                Check(Chapter.RestoredField && Chapter.Done("grind") && Chapter.SpecialBags,
+                    "밀밭 복구·제분·맞춤빵 미완료");
                 Check(Chapter.Done("launch") && Chapter.Done("land") && MarketActive > 0, "장터 왕복 누락");
                 Check(Chapter.ChoseOther("fix") == m_fix, "반죽 조정 선택 불일치");
                 foreach (MillWorkData job in Mall.Village.Config.MillOrder.Work)
@@ -191,6 +200,7 @@ namespace Balance
 
             string mode = m_auto ? "자동화" : "직접";
             Console.WriteLine($"{mode} {seed} · 장면 {Chapter.Stage} · 경과 {m_sim.Time:F2}초 · 활동 {Active:F2}초 · 제분소 {MillActive:F2}초 · " +
+                $"제분소 전체 {MillTotalActive:F2}초 · " +
                 $"판매 {m_owner + m_clerk} · 첫 상자 크루아상 {Chapter.PicnicRolls}개 · {(Chapter.CloudPacks ? "구름" : "내가")} 포장 · " +
                 $"포장 {m_picnicPackTaps}탭 · 납품 {Chapter.Shipped}개 {m_shipping:F0}코인 · 단골 {Chapter.Friends} · " +
                 $"노점 주문 {Chapter.OrdersServed}건 {Chapter.StallCoins:F0}코인 · 잔액 {Coins:F0}" +
@@ -201,12 +211,15 @@ namespace Balance
                 gameSeconds = Round(m_sim.Time), active = Round(Active), stages = m_stages,
                 tapSeconds = m_tap, excluded = Round(m_excluded), unpaid = m_unpaid,
                 mill = new { active = Round(MillActive), walk = Round(m_millWalk), input = Round(m_millInput) },
+                millTotal = new { active = Round(MillTotalActive), walk = Round(m_millTotalWalk), input = Round(m_millTotalInput) },
                 market = new
                 {
                     active = Round(MarketActive), walk = Round(m_marketWalk), input = Round(m_marketInput),
                     wait = Round(m_marketWait), gameSeconds = Round(MarketActive + m_marketWait)
                 },
-                millExits = m_millExits,
+                millExits = m_millExits, fieldTaps = m_fieldTaps,
+                crossedFieldPath = m_crossedFieldPath, enteredField = m_enteredField,
+                whiteLeft = Chapter.Sacks(false), redLeft = Chapter.Sacks(true), finishStep = Chapter.FinishStep,
                 plan = new { answers = m_answers, bran = m_bran, delegated = m_delegate, fix = m_fix,
                     picnicRolls = m_picnicRolls, cloudPacks = m_cloudPacks },
                 answers = Answers, delegated = Chapter.Delegated, fix = Chapter.ChoseOther("fix"), work = m_jobs,
@@ -240,6 +253,7 @@ namespace Balance
         private string Flour => !Chapter.Sifted ? null : Chapter.Bran ? "거친 가루" : "고운 가루";
         private double Active => m_walk + m_input;
         private double MillActive => m_millWalk + m_millInput;
+        private double MillTotalActive => m_millTotalWalk + m_millTotalInput;
         private double MarketActive => m_marketWalk + m_marketInput;
         private int Answers => (Chapter.ChoseOther("seat") ? 1 : 0) | (Chapter.ChoseOther("tools") ? 2 : 0)
             | (Chapter.ChoseOther("guide") ? 4 : 0);
@@ -259,6 +273,7 @@ namespace Balance
                 stage, at = Round(m_sim.Time), gameSeconds = Round(elapsed),
                 active = Round(active), market = Round(market), nonMarketActive = Round(active - market),
                 excluded = Round(m_excluded - m_previous.excluded), mill = Round(MillActive - m_previous.mill),
+                millTotal = Round(MillTotalActive - m_previous.millTotal),
                 minAfterWages = double.IsPositiveInfinity(m_lowReserve) ? (double?)null : Round(m_lowReserve),
                 emptyShelfSeconds = Round(m_emptySeconds), wheatShortSeconds = Round(m_wheatSeconds),
                 gaveUp = m_sim["gaveUp"] - m_gaveUp,
@@ -267,7 +282,7 @@ namespace Balance
                 travelWait = Round(travelWait), standby = Round(waiting - travelWait),
                 story = Round(m_story - m_previous.story), wait = Round(waiting), coins = Coins
             });
-            m_previous = (m_sim.Time, m_walk, m_input, m_wait, m_story, m_taps, m_excluded, MillActive, m_travelWait);
+            m_previous = (m_sim.Time, m_walk, m_input, m_wait, m_story, m_taps, m_excluded, MillActive, MillTotalActive, m_travelWait);
             m_lowReserve = double.PositiveInfinity;
             m_emptySeconds = m_wheatSeconds = 0;
             m_gaveUp = m_sim["gaveUp"];
@@ -293,6 +308,7 @@ namespace Balance
                 queue = Shop.Counter.Queue.Count, hires = Mall.Payroll.Clerks.Count(),
                 paydayIn = Round(Mall.Payroll.UntilPayday), afterWages = Coins - Mall.Payroll.Clerks.Sum(c => c.Wage),
                 unpaid = m_unpaid, excluded = Round(m_excluded), mill = Round(MillActive),
+                millTotal = Round(MillTotalActive),
                 plots = Chapter.Farmland, ovens = Shop.Ovens.Count, shelves = Shop.Shelves.Count,
                 stock = Shop.StockOf(m_loaf), pastry = Shop.StockOf(m_croissant), stars = Stars,
                 hands = m_sim.Wombat.Worker.Hands.Count, ready = Shop.Ovens.Sum(o => o.Ready),
@@ -366,6 +382,12 @@ namespace Balance
                 string quest = Quests.Current?.Id;
                 SampleEconomy();
                 m_sim.Run(Sim.Dt);
+                // 경로는 Core에 맡기고, 동쪽 통로를 거쳐 실제 밭까지 걸어 들어갔는지만 기록한다.
+                if (m_action == "irrigate" && Mall.Active == Mall.Mill && activity == Activity.Travel)
+                {
+                    m_crossedFieldPath |= Position.X is >= 3.375f and <= 6.75f && Position.Y is >= -14f and <= -9.2f;
+                    m_enteredField |= m_crossedFieldPath && Position.X is >= 7.38f and <= 11.38f && Position.Y is >= -14.06f and <= -9.54f;
+                }
                 m_yielding = Mall.Active == Shop && Position == before && Shop.Clerks.Any(c => c.Yielding)
                     ? m_yielding + Sim.Dt : 0;
                 CountTick(activity, area == Mall.Active && Position != before && m_sim.Wombat.Walked > 0);
@@ -785,6 +807,8 @@ namespace Balance
             Mark("주문 수락");
         }
 
+        private static bool FieldJob(string id) => id is "irrigate" or "grind" or "specialty";
+
         private static bool MillJob(string id)
         {
             return id == "flow" || id == "wheel" || id == "lift" || id == "mesh" ||
@@ -838,8 +862,9 @@ namespace Balance
                 if (mover.Moving) mover.Follow(Array.Empty<Vector2>(), mover.Facing);
             }
             else Walk(target);
-            Check(CanAnswer() && Mall.Active == area,
-                $"작업 위치 확인 {id} · {Mall.Active.Id} {Position} → {target} · 현재 {Chapter.WorkId}");
+            if (!CanAnswer() || Mall.Active != area)
+                throw new InvalidOperationException($"작업 위치 확인 {id} · 지점 {station} · {Mall.Active.Id} {Position} → {target}" +
+                    $" · 현재 {Chapter.WorkId} · 목표 보행 가능 {Nav.IsWalkable(target)}");
             Tap();
             // 걷거나 누르는 동안 매장 매출·급여가 발생할 수 있어 실제 행동 직전에 지갑을 읽는다.
             double before = Coins;
@@ -860,7 +885,37 @@ namespace Balance
                 steps.Add(station);
             }
 
-            if (job.Gate != null)
+            if (FieldJob(job.Id))
+            {
+                int packed = Chapter.Packed, rolls = Chapter.PicnicRolls, taps = m_taps;
+                // 한 지점을 여러 번 누를 수도 있다. 다음 지점은 매번 Core에서 다시 읽는다.
+                while (Chapter.WorkId == job.Id)
+                {
+                    if (steps.Count >= k_MaxFieldSteps)
+                        throw new InvalidOperationException(
+                            $"작업 반복 한도 초과 {job.Id} · {steps.Count}탭 · 다음 지점 {Chapter.FieldNext} · 위치 {Position}");
+                    Press(Chapter.FieldNext);
+                }
+                Check(steps.Count > 0 && Chapter.Done(job.Id), "작업 미완료 " + job.Id);
+                MillOrderData order = Mall.Village.Config.MillOrder;
+                if (job.Id == "irrigate")
+                    Check(m_enteredField && Enumerable.Range(0, order.GrainBeds.Length).All(i => Chapter.BedPhase(i) == 4),
+                        "밀밭 통로 진입 또는 수확 누락");
+                if (job.Id == "grind")
+                    Check(Chapter.Hopper == 0 && Chapter.Sacks(false) == order.GrainBeds.Count(c => c == 'W') &&
+                        Chapter.Sacks(true) == order.GrainBeds.Count(c => c == 'R'), "제분 후 밀가루 수량 불일치");
+                if (job.Id == "specialty")
+                {
+                    Check(packed == order.LoafLoad && Chapter.Packed == packed && Chapter.PicnicRolls == rolls && Chapter.Shipped == 0,
+                        "맞춤빵 완성 중 첫 상자 구성 또는 인계 상태 변경");
+                    int red = rolls / Chapter.BagSize, white = (packed - rolls) / Chapter.BagSize;
+                    Check(Chapter.FinishStep == white * order.LoafFinish.Length + red * order.RollFinish.Length &&
+                        Chapter.Sacks(false) == order.GrainBeds.Count(c => c == 'W') - white &&
+                        Chapter.Sacks(true) == order.GrainBeds.Count(c => c == 'R') - red, "맞춤빵 완성 또는 남은 가루 불일치");
+                }
+                m_fieldTaps += m_taps - taps;
+            }
+            else if (job.Gate != null)
             {
                 foreach (int station in GateSteps(job.Gate.Large, job.Gate.Small, job.Gate.Target)) Press(station);
             }
@@ -921,8 +976,10 @@ namespace Balance
                 if (bit != 0 || id is "fix" or "picnic" or "team")
                     Check(Chapter.Alternative, "두 번째 선택지 없음 " + id);
                 bool mill = MillJob(id);
+                // 이전 판과 비교할 mill은 그대로 두고 밀밭과 제분만 더한다. 맞춤빵은 빵집 작업이다.
+                bool millTotal = mill || id is "irrigate" or "grind";
                 bool market = job.Group == "market";
-                if (market) Check(stage == 7 && !mill && Chapter.Shipped == Chapter.Total && Chapter.Area == Mall.Mill,
+                if (market) Check(stage == 7 && !millTotal && Chapter.Shipped == Chapter.Total && Chapter.Area == Mall.Mill,
                     "장터 진입 조건 확인 " + id);
                 double travel = m_walk;
                 // 첫 수령처는 현재 위치에 따라 바뀐다. 문 앞에서 잠시 다른 쪽이 가까워져도 목적지는 유지한다.
@@ -939,6 +996,7 @@ namespace Balance
                 }
                 else
                 {
+                    Check(!FieldJob(id), "작업 지점 누락 " + id);
                     if (market && Position.Y > Mall.Mill.Shortcut.Y && target.Y < Mall.Mill.Shortcut.Y)
                     {
                         Walk(new Vector2(Mall.Mill.Gate.X, Mall.Mill.Shortcut.Y));
@@ -953,6 +1011,11 @@ namespace Balance
                     m_millWalk += m_walk - walk;
                     m_millInput += m_input - input;
                 }
+                if (millTotal)
+                {
+                    m_millTotalWalk += m_walk - walk;
+                    m_millTotalInput += m_input - input;
+                }
                 else if (market)
                 {
                     m_marketWalk += m_walk - walk;
@@ -961,7 +1024,7 @@ namespace Balance
                 }
                 m_jobs.Add(new
                 {
-                    stage, id, group = job.Group, area = Mall.Active.Id, mill, other, recall = job.Recall, remembered,
+                    stage, id, group = job.Group, area = Mall.Active.Id, mill, millTotal, other, recall = job.Recall, remembered,
                     at = Round(m_sim.Time), taps = m_taps - taps, stations,
                     travel = Round(walk - travel), walk = Round(m_walk - walk), input = Round(m_input - input),
                     active = Round(Active - walk - input), gameSeconds = Round(m_sim.Time - start),
